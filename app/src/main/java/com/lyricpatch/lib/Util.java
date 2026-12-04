@@ -49,6 +49,13 @@ public final class Util {
     private static volatile boolean sWatching;
     /** 已注册的配置/PING 接收器：热更新前要摘掉，否则旧代码一直被系统引用着 */
     private static volatile android.content.BroadcastReceiver sWatcher;
+
+    /** 配置变化后的回调：模块用它重新取当前这首歌的歌词 */
+    public interface ConfChangedListener {
+        void onConfChanged();
+    }
+
+    private static volatile ConfChangedListener sConfChangedListener;
     private static final Object CONF_LOCK = new Object();
     private static final Properties EMPTY_CONF = new Properties();
     private static final AtomicBoolean sFetching = new AtomicBoolean();
@@ -261,6 +268,11 @@ public final class Util {
         }
     }
 
+    /** 注册配置变化回调；传 null 取消 */
+    public static void setConfChangedListener(ConfChangedListener listener) {
+        sConfChangedListener = listener;
+    }
+
     /** 让 hook 顺手把 SystemUI 的 Context 递进来（反射拿不到时的兜底） */
     public static void setContext(Context ctx) {
         if (ctx != null && sContext == null) sContext = ctx;
@@ -299,6 +311,22 @@ public final class Util {
                     }
                     sConfAt = 0L;          // 0 = 作废，下次读重新拉
                     scheduleFetch();
+
+                    if (intent != null && ACTION_CONF_CHANGED.equals(intent.getAction())) {
+                        ConfChangedListener listener = sConfChangedListener;
+                        if (listener != null) {
+                            Runnable callback = listener::onConfChanged;
+                            try {
+                                if (Looper.myLooper() == Looper.getMainLooper()) {
+                                    callback.run();
+                                } else {
+                                    new android.os.Handler(Looper.getMainLooper()).post(callback);
+                                }
+                            } catch (Throwable ignored) {
+                                // 重新取词失败不影响下次换歌
+                            }
+                        }
+                    }
                 }
             };
             sWatcher = receiver;
@@ -322,6 +350,7 @@ public final class Util {
         android.content.BroadcastReceiver receiver = sWatcher;
         sWatcher = null;
         sWatching = false;
+        sConfChangedListener = null;
         sConf = null;
         sConfAt = 0L;
         Context ctx = sContext;

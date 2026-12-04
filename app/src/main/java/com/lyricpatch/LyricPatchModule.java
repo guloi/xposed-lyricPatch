@@ -9,6 +9,7 @@ import com.lyricpatch.lib.Util;
 import com.lyricpatch.source.LyricFetcher;
 import android.graphics.Canvas;
 import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -66,6 +67,11 @@ public final class LyricPatchModule extends XposedModule {
     private static Map<Executable, XposedInterface.HookHandle> sOldHooks;
     private static ClassLoader sClassLoader;
     private static volatile boolean sInstalled;
+
+    /** 当前歌词控制器：配置变化时用它重新取当前这首歌的歌词 */
+    private static volatile java.lang.ref.WeakReference<Object> sController;
+    private static final Handler sConfHandler = new Handler(Looper.getMainLooper());
+    private static final Runnable sConfRefresh = LyricPatchModule::refreshCurrentLyrics;
 
     @Override
     public void onModuleLoaded(XposedModuleInterface.ModuleLoadedParam param) {
@@ -218,6 +224,9 @@ public final class LyricPatchModule extends XposedModule {
 
         // hook 都装上了，告诉 App 侧“我活着”：设置页那个「已启用」就是看这个
         Util.startReporting(VERSION);
+
+        // 配置保存后立刻重取当前这首歌，翻译 / 源 / 逐字设置不用等下一首
+        Util.setConfChangedListener(LyricPatchModule::requestConfRefresh);
     }
 
     /**
@@ -511,6 +520,36 @@ public final class LyricPatchModule extends XposedModule {
         }
     }
 
+    /** 配置保存后延迟合并一次，避免连续开关触发多次重新取词 */
+    private static void requestConfRefresh() {
+        LyricFetcher.clearCache();
+        sConfHandler.removeCallbacks(sConfRefresh);
+        sConfHandler.postDelayed(sConfRefresh, 220L);
+    }
+
+    /**
+     * 用当前 controller 重新走一遍取词。
+     * 优先 updateCurrentSession()；拿不到就退到 selectActiveSession()。
+     */
+    private static void refreshCurrentLyrics() {
+        Object controller = sController != null ? sController.get() : null;
+        if (controller == null) return;
+
+        Method update = findMethod(controller, "updateCurrentSession");
+        if (update == null) update = findMethod(controller, "selectActiveSession");
+        if (update == null) {
+            Util.w("config changed, no refresh method on LyricViewController");
+            return;
+        }
+        try {
+            update.setAccessible(true);
+            update.invoke(controller);
+            Util.d("config changed, refreshed current lyrics");
+        } catch (Throwable t) {
+            Util.logw("refresh current lyrics failed", t);
+        }
+    }
+
     /**
      * 修 SystemUI 自己的一个 bug：换歌后上一首的翻译会留在状态栏上。
      *
@@ -538,6 +577,7 @@ public final class LyricPatchModule extends XposedModule {
             mount(stop, chain -> {
                 Object result = chain.proceed();
                 Object self = chain.getThisObject();
+                sController = new java.lang.ref.WeakReference<>(self);
                 clearSubtitle(readField(self, "mOverlayLyricViewHolder"));
                 clearSubtitle(readField(self, "mInlineLyricViewHolder"));
                 return result;
@@ -667,6 +707,7 @@ public final class LyricPatchModule extends XposedModule {
                 Object text = args != null && args.size() > 0 ? args.get(0) : null;
                 Object translated = args != null && args.size() > 1 ? args.get(1) : null;
                 Object self = chain.getThisObject();
+                sController = new java.lang.ref.WeakReference<>(self);
 
                 // 顺手把 SystemUI 的 Context 递过去：配置就是靠它走 provider 读的
                 Object ctx = readField(self, "mContext");

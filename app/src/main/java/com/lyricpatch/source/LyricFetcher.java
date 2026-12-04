@@ -59,6 +59,11 @@ public final class LyricFetcher {
     public static void setUpstream(String setting) {
         sUpstream = setting;
     }
+
+    /** 配置变化后清掉结果缓存，避免新设置仍读到旧配置取回的结果 */
+    public static void clearCache() {
+        CACHE.clear();
+    }
     private static final long OK_TTL = 6L * 3600 * 1000;
     /**
      * 没取到只缓 30 秒。
