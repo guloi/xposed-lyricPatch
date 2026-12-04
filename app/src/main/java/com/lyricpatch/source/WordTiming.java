@@ -32,6 +32,10 @@ public final class WordTiming {
             long begin = Math.max(0L, times.get(i));
             long end = i + 1 < texts.size() ? times.get(i + 1) : begin + 5000L;
             long dur = end - begin;
+            // 两行之间可能是很长的一段间奏。把整段都算进这一行会让逐字一直拖到下一句，
+            // 这里按字数估一个“唱完”的时间，只在不比行间隙长时收短。
+            long estimated = estimateLineMs(texts.get(i));
+            if (estimated > 0L && dur > estimated) dur = estimated;
             if (dur < 600L) dur = 600L;
             if (dur > 12000L) dur = 12000L;
 
@@ -52,6 +56,23 @@ public final class WordTiming {
             sb.append('\n');
         }
         return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /**
+     * 按字数估一个合理的演唱时长，用来给“没有真逐字”的行兜底。
+     * 汉字/假名按 2 个字重，其他字符按 1 个；短句至少 0.9 秒，长句最多 5 秒。
+     * 它只用于收窄行间隙，不会把逐字拖到下一句。
+     */
+    public static long estimateLineMs(String text) {
+        if (Util.isEmpty(text)) return 0L;
+        int weight = 0;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            weight += isCjk(cp) ? 2 : 1;
+            i += Character.charCount(cp);
+        }
+        long ms = 700L + weight * 160L;
+        return Math.max(900L, Math.min(5000L, ms));
     }
 
     /** 中文/假名按字切，拉丁按词切，空格单独成词 */
@@ -82,7 +103,13 @@ public final class WordTiming {
     }
 
     private static boolean isCjk(char c) {
-        return (c >= '\u4E00' && c <= '\u9FFF') || (c >= '\u3040' && c <= '\u30FF');
+        return isCjk((int) c);
+    }
+
+    private static boolean isCjk(int cp) {
+        return (cp >= 0x4E00 && cp <= 0x9FFF)
+                || (cp >= 0x3040 && cp <= 0x30FF)
+                || (cp >= 0x3400 && cp <= 0x4DBF);
     }
 
     private static int weight(String w) {
