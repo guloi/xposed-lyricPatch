@@ -49,7 +49,7 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 ```json
 {
   "schema": 2,
-  "appVersion": "5.16",
+  "appVersion": "5.17",
   "updatedAt": 1764,
   "values": {
     "providers": "netease,lrclib",

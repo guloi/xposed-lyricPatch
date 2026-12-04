@@ -33,13 +33,16 @@ public final class Netease {
     private static LyricFetcher.Bundle enrich(String id, LyricFetcher.Bundle b,
                                               boolean withTranslation) {
         if (b == null) return null;
-        if (!Util.isEmpty(b.yrc) && !Util.isEmpty(b.lrc)) return b;
 
-        // 依次试两个接口，谁先给出逐字就用谁
-        if (Util.isEmpty(b.yrc)) {
+        // 经典接口可能只给逐字、不给翻译（或反过来）。
+        // 只要还缺逐字或缺译文，就再问一次新版 / PC 接口。
+        boolean needTranslation = withTranslation && Util.isEmpty(b.tlyric);
+        if (!Util.isEmpty(b.yrc) && !Util.isEmpty(b.lrc) && !needTranslation) return b;
+
+        if (Util.isEmpty(b.yrc) || needTranslation) {
             merge(b, fetchLyric(NeteaseApi.LYRIC_V1, id, withTranslation), withTranslation, "lyric/v1");
         }
-        if (Util.isEmpty(b.yrc)) {
+        if (Util.isEmpty(b.yrc) || (withTranslation && Util.isEmpty(b.tlyric))) {
             merge(b, fetchLyric(NeteaseApi.LYRIC_PC, id, withTranslation), withTranslation, "lyric?os=pc");
         }
         if (Util.isEmpty(b.yrc)) {
@@ -266,14 +269,9 @@ public final class Netease {
     }
 
     private static String tlyricById(String id) {
-        try {
-            String res = Util.get(String.format(NeteaseApi.LYRIC, Util.enc(id)), NeteaseApi.REFERER);
-            if (Util.isEmpty(res)) return null;
-            String tl = sub(new JSONObject(res), "tlyric");
-            return Util.isEmpty(tl) ? null : tl;
-        } catch (Throwable t) {
-            return null;
-        }
+        // 走完整的 byId（会补新版 / PC 接口），经典接口没译文时也能拿到
+        LyricFetcher.Bundle b = byId(id, true);
+        return b == null || Util.isEmpty(b.tlyric) ? null : b.tlyric;
     }
 
     /** 只要逐字：按 id 依次试三个接口 */
