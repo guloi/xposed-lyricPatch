@@ -7,6 +7,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -463,8 +464,9 @@ public final class Util {
     }
 
     /**
-     * 配置文本：新版是 JSON（`{"values":{...}}`），旧版是 key=value。
-     * 两种都认，所以 App 升级 / 热更新期间不会出现“读不到配置”的空窗。
+     * 配置文本：新版是扁平 JSON（键直接放顶层，值可以是数组/布尔/数字/字符串），
+     * 旧的 `{"values":{...}}` 和 key=value 都还认，
+     * 所以 App 升级 / 热更新期间不会出现“读不到配置”的空窗。
      */
     private static Properties parseConf(String text) {
         String body = text == null ? "" : text.trim();
@@ -510,13 +512,25 @@ public final class Util {
         }
     }
 
-    /** JSON 里的 bool / number 统一成字符串，后面照旧按字符串读 */
+    /** JSON 里的 bool / number / array 统一成字符串，后面照旧按字符串读 */
     private static String jsonText(Object value) {
         if (value instanceof Boolean) return ((Boolean) value) ? "true" : "false";
         if (value instanceof Number) {
             double d = ((Number) value).doubleValue();
             if (d == (long) d) return Long.toString((long) d);
             return value.toString();
+        }
+        // 列表统一拼回逗号分隔，和界面里的字符串形式一致
+        if (value instanceof JSONArray) {
+            JSONArray arr = (JSONArray) value;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < arr.length(); i++) {
+                String item = jsonText(arr.opt(i)).trim();
+                if (item.isEmpty()) continue;
+                if (sb.length() > 0) sb.append(',');
+                sb.append(item);
+            }
+            return sb.toString();
         }
         return String.valueOf(value);
     }

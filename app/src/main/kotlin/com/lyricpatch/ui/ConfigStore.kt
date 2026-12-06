@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.lib.splitList
 import kotlinx.coroutines.delay
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -15,20 +17,22 @@ import java.io.FileOutputStream
  * 文件在模块 App 自己的内部存储：
  *   /data/user/0/com.lyricpatch/files/lyricpatch.json
  *
- * 格式（JSON，schema = 2）：
+ * 格式（扁平 JSON，键直接放顶层，值用原生类型）：
  * ```json
  * {
- *   "schema": 2,
- *   "appVersion": "4.75",
- *   "updatedAt": 1764…,
- *   "values": { "providers": "netease,lrclib", "translation": "true" }
+ *   "providers": ["netease", "lrclib"],
+ *   "translation": true,
+ *   "word_scroll_delay": 500
  * }
  * ```
+ * 列表型配置写成数组，开关写布尔，数字写数字，其余写字符串。
+ * 没有 schema / values 这层私有包装，别的工具可以直接读写。
  *
  * 规则：
  *  - 读取时把 [ORDER] 里缺的键补成 [DEFAULTS]，页面拿到的永远是完整配置；
  *  - 写入时先写 `.tmp` 再 rename，SystemUI 侧随时来读都不会读到半截文件；
- *  - 旧版 `lyricpatch.conf` 仍能读，[LoadResult.migratedFrom] 非空表示需要迁移；
+ *  - 旧版嵌套 `{"values":{...}}`、顶层字符串键值和 `lyricpatch.conf` 都还能读，
+ *    下次保存时统一重写成扁平 JSON；
  *  - 旧文件里的未知键、手写键原样保留，不会因为一次保存被抹掉。
  *
  * SystemUI 进程不直接读这个文件（内部存储是私有的），而是通过 ConfigProvider 拿文本。
@@ -37,7 +41,6 @@ object ConfigStore {
 
     const val FILE_NAME = "lyricpatch.json"
     const val LEGACY_FILE_NAME = "lyricpatch.conf"
-    const val SCHEMA = 2
 
     const val AUTHORITY = "com.lyricpatch.config"
     const val METHOD_READ = "read"
@@ -51,7 +54,7 @@ object ConfigStore {
     const val ACTION_PING = "com.lyricpatch.PING"
     const val SYSTEMUI_PACKAGE = "com.android.systemui"
 
-    // JSON 顶层字段（hook 侧 Util.parseConf 认同一套）
+    // 旧版嵌套 JSON 的顶层字段，只用于读取时跳过；新文件不再写这些
     const val JSON_SCHEMA = "schema"
     const val JSON_APP_VERSION = "appVersion"
     const val JSON_UPDATED_AT = "updatedAt"
@@ -117,6 +120,22 @@ object ConfigStore {
         ConfKeys.DEBUG_LOG to "false",
     )
 
+    /** 逗号分隔的列表型键：文件里写成 JSON 数组 */
+    val LIST_KEYS: Set<String> = setOf(
+        ConfKeys.PROVIDERS,
+        ConfKeys.TRANSLATION_PROVIDERS,
+        ConfKeys.APP_WHITELIST,
+        ConfKeys.APP_BLACKLIST,
+    )
+
+    /** 开关型键：文件里写 true / false（直接由默认值判断，新增键不用再登记） */
+    private val BOOL_KEYS: Set<String> =
+        DEFAULTS.filterValues { it == "true" || it == "false" }.keys
+
+    /** 数字型键：文件里写数字；默认值不是数字的键保持字符串 */
+    private val INT_KEYS: Set<String> =
+        DEFAULTS.filterValues { it.trim().toLongOrNull() != null }.keys
+
     class LoadResult(
         val values: Map<String, String>,
         val path: String,
@@ -159,7 +178,8 @@ object ConfigStore {
                 return LoadResult(
                     values = normalize(parsed.values),
                     path = target.absolutePath,
-                    updatedAt = parsed.updatedAt,
+                    // 新格式不存 updatedAt，退回文件修改时间
+                    updatedAt = parsed.updatedAt.takeIf { it > 0L } ?: target.lastModified(),
                     exists = true,
                 )
             }
@@ -205,7 +225,7 @@ object ConfigStore {
         val target = file(context)
         val clean = normalize(values)
         val now = System.currentTimeMillis()
-        val content = serialize(clean, appVersion(context), now)
+        val content = serialize(clean)
 
         return try {
             val dir = target.parentFile ?: context.filesDir
@@ -275,9 +295,10 @@ object ConfigStore {
     private class Parsed(val values: Map<String, String>, val updatedAt: Long)
 
     /**
-     * 兼容两种写法：
-     *  - 标准结构：`{"values": {...}}`
-     *  - 手写简化：顶层直接放键值（跳过 schema / updatedAt 等元数据）
+     * 兼容三种写法：
+     *  - 现在的扁平结构：顶层直接放键值，值可以是数组 / 布尔 / 数字 / 字符串
+     *  - 旧版嵌套结构：`{"schema":2,"values":{...}}`
+     *  - 手写简化：扁平但值全是字符串
      */
     private fun parseJson(text: String): Parsed? {
         if (text.isBlank()) return null
@@ -301,6 +322,11 @@ object ConfigStore {
             val d = value.toDouble()
             if (d == d.toLong().toDouble()) d.toLong().toString() else value.toString()
         }
+        // 数组就是逗号分隔的列表，和界面里的存储形式一致
+        is JSONArray -> (0 until value.length())
+            .map { jsonText(value.opt(it)).trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(",")
         else -> value.toString()
     }
 
@@ -317,50 +343,44 @@ object ConfigStore {
         return out
     }
 
-    fun serialize(
-        values: Map<String, String>,
-        appVersion: String = "",
-        updatedAt: Long = System.currentTimeMillis(),
-    ): String {
+    /** 写出一份扁平 JSON：列表写数组，开关写布尔，数字写数字，其余写字符串 */
+    fun serialize(values: Map<String, String>): String {
         val clean = normalize(values)
         val root = JSONObject()
-        root.put(JSON_SCHEMA, SCHEMA)
-        root.put(JSON_APP_VERSION, appVersion)
-        root.put(JSON_UPDATED_AT, updatedAt)
-        val body = JSONObject()
-        for ((key, value) in clean) body.put(key, value)
-        root.put(JSON_VALUES, body)
+        for ((key, value) in clean) root.put(key, jsonValue(key, value))
         return root.toString(2) + "\n"
+    }
+
+    private fun jsonValue(key: String, raw: String): Any {
+        if (key in LIST_KEYS) return JSONArray(splitList(raw))
+        if (key in BOOL_KEYS) {
+            return when (raw.trim().lowercase()) {
+                "1", "true", "yes", "on" -> true
+                "0", "false", "no", "off" -> false
+                else -> raw
+            }
+        }
+        if (key in INT_KEYS) return raw.trim().toLongOrNull() ?: raw
+        return raw
     }
 
     /**
      * 解析导入的配置：只认 [ORDER] 里登记过的键，未知键忽略。
+     * 新（扁平 + 原生类型）旧（values 嵌套、全字符串）两种都认。
      * 不是 JSON / 一个有效键都没有时返回 null。
      */
     fun parseImported(text: String): Map<String, String>? = runCatching {
         val root = JSONObject(text)
-        val body = root.optJSONObject("values") ?: root
+        val body = root.optJSONObject(JSON_VALUES) ?: root
         val out = linkedMapOf<String, String>()
         for (key in ORDER) {
             if (!body.has(key)) continue
             val value = body.opt(key)
             if (value == null || value == JSONObject.NULL) continue
-            out[key] = when (value) {
-                is Boolean -> value.toString()
-                is Number -> if (value.toDouble() == value.toLong().toDouble()) {
-                    value.toLong().toString()
-                } else {
-                    value.toString()
-                }
-                else -> value.toString()
-            }
+            out[key] = jsonText(value)
         }
         out.ifEmpty { null }
     }.getOrNull()
-
-    private fun appVersion(context: Context): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull().orEmpty()
 
     private fun broadcastChanged(context: Context) {
         runCatching {

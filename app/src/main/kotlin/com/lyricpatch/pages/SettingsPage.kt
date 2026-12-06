@@ -111,11 +111,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val conf = ConfigStore.serialize(
-                    ConfigSession.values.toMap(),
-                    version,
-                    System.currentTimeMillis(),
-                )
+                val conf = ConfigStore.serialize(ConfigSession.values.toMap())
                 val ui = UiPrefs.toJson().toString(2)
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {

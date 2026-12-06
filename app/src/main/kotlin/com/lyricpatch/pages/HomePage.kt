@@ -98,7 +98,7 @@ fun HomePage(modifier: Modifier = Modifier) {
                 RowDivider()
                 InfoLine("配置文件", session.configPath, mono = true)
                 RowDivider()
-                InfoLine("存储格式", "JSON")
+                InfoLine("存储格式", "JSON · 扁平")
                 RowDivider()
                 InfoLine("上次保存", savedText)
             }
