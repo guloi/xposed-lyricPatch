@@ -283,11 +283,6 @@ private fun Dial(
 
     // 圆环只画 135°→405°（下方缺 90°）；点在缺口里不改变数值，
     // 否则正下方的点会被算成 405°，进度直接拉满。
-    fun distanceOf(offset: Offset): Float {
-        val c = sizePx / 2f
-        return hypot(offset.x - c, offset.y - c)
-    }
-
     fun pick(offset: Offset): Int? {
         val c = sizePx / 2f
         var deg = Math.toDegrees(
@@ -331,9 +326,8 @@ private fun Dial(
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
-                        if (change.positionChanged() && distanceOf(change.position) in
-                            (sizePx * 0.32f)..(sizePx * 0.54f)
-                        ) {
+                        // 一旦在圆环上按下，后续拖动不再判断距离，手指拖出去也继续控制
+                        if (change.positionChanged()) {
                             pick(change.position)?.let(onChange)
                         }
                         change.consume()
