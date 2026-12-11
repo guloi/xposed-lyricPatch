@@ -3,22 +3,31 @@ package com.lyricpatch.lib
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import com.lyricpatch.ui.UiPrefs
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * 全局统一的“Q 弹”弹簧：用于高度、位移这类有实际距离的动画。
+ * 全局统一的“Q 弹”弹簧：用于高度、位移、缩放这类有实际距离的动画。
+ * 阻尼压得比较低，松手后会明显过冲再回到原位。
  */
 fun <T> bouncy(): SpringSpec<T> = spring(
-    dampingRatio = 0.68f,
-    stiffness = Spring.StiffnessMediumLow,
+    dampingRatio = 0.55f,
+    stiffness = 700f,
 )
 
 /**
@@ -26,7 +35,7 @@ fun <T> bouncy(): SpringSpec<T> = spring(
  * 行程很短，用 bouncy() 那套阻尼根本看不出回弹，所以单独调强一点。
  */
 fun <T> bouncyExpand(): SpringSpec<T> = spring(
-    dampingRatio = 0.55f,
+    dampingRatio = 0.5f,
     stiffness = Spring.StiffnessMedium,
 )
 
@@ -58,4 +67,34 @@ fun rememberPopScale(key: Any?, factor: Float = 1f): Float {
     }
     if (amplitude <= 0f) return 1f
     return 1f + amplitude * sin(PI * anim.value).toFloat()
+}
+
+/**
+ * 可点行的按压反馈：按下缩一点，松手用弹簧弹回原大小。
+ * 缩放只走 graphicsLayer，不触发布局；设置里把「回弹幅度」拖到 0 就退回普通点击。
+ */
+@Composable
+fun Modifier.bouncyClick(
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bounce = UiPrefs.bounceScale > 0f
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && bounce) 0.965f else 1f,
+        animationSpec = bouncy(),
+        label = "press-scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
 }

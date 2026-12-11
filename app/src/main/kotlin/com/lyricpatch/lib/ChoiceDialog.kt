@@ -1,6 +1,5 @@
 package com.lyricpatch.lib
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,7 +47,7 @@ fun ChoiceDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelect(value); onDismiss() }
+                            .bouncyClick { onSelect(value); onDismiss() }
                             .padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

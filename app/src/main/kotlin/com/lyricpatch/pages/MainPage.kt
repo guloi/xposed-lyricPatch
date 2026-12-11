@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -45,6 +46,13 @@ fun MainPage(reloadKey: Int) {
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    // 切标签时整页轻轻弹一下；关掉「标签切换动画」就不播
+    val pagePop = remember { Animatable(1f) }
+    LaunchedEffect(tab) {
+        pagePop.snapTo(0.97f)
+        pagePop.animateTo(1f, animationSpec = bouncy())
+    }
 
     // 首次进入 / 从分类设置页返回：重新读一次磁盘
     LaunchedEffect(reloadKey) { session.load() }
@@ -121,12 +129,20 @@ fun MainPage(reloadKey: Int) {
             }
         }
 
-        if (UiPrefs.tabAnimation) {
-            Crossfade(targetState = tab, animationSpec = tween(180), label = "tab") {
-                content(it)
+        Box(
+            Modifier.graphicsLayer {
+                val scale = if (UiPrefs.tabAnimation) pagePop.value else 1f
+                scaleX = scale
+                scaleY = scale
+            },
+        ) {
+            if (UiPrefs.tabAnimation) {
+                Crossfade(targetState = tab, animationSpec = tween(180), label = "tab") {
+                    content(it)
+                }
+            } else {
+                content(tab)
             }
-        } else {
-            content(tab)
         }
     }
 }

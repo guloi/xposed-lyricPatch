@@ -1,6 +1,5 @@
 package com.lyricpatch.lib
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +29,7 @@ fun ValueRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clickable(enabled = enabled, onClick = onClick)
+            .bouncyClick(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -2,7 +2,6 @@ package com.lyricpatch.lib
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontFamily
@@ -104,8 +104,14 @@ fun AccentPicker() {
 private fun AccentSwatch(color: AccentColor, modifier: Modifier = Modifier) {
     val selected = UiPrefs.accent.equals(color.hex, ignoreCase = true)
     val swatch = remember(color.hex) { accentColor(color.hex) }
+    val pop = rememberPopScale(selected, 0.8f)
     Column(
-        modifier = modifier.clickable { UiPrefs.updateAccent(color.hex) },
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = pop
+                scaleY = pop
+            }
+            .bouncyClick { UiPrefs.updateAccent(color.hex) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

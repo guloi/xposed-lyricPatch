@@ -2,7 +2,6 @@ package com.lyricpatch.pages
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.ui.ConfigSession
@@ -146,7 +146,7 @@ fun HomePage(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable {
+                        .bouncyClick {
                             runCatching {
                                 uriHandler.openUri("https://github.com/guloi/xposed-lyricPatch")
                             }
@@ -184,7 +184,7 @@ private fun HomeHero(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(gradient)
-            .padding(horizontal = 24.dp, vertical = 22.dp),
+            .padding(horizontal = 20.dp, vertical = 22.dp),
     ) {
         Text(
             "歌词补丁",

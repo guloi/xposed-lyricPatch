@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 fun CardNote(text: String) {
     Text(
         text,
-        modifier = Modifier.padding(start = 26.dp, end = 26.dp, top = 10.dp),
+        modifier = Modifier.padding(start = 36.dp, end = 36.dp, top = 10.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

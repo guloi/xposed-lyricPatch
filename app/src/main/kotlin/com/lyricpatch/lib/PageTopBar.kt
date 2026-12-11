@@ -42,7 +42,7 @@ fun PageTopBar(
             val backInteraction = remember { MutableInteractionSource() }
             val backPressed by backInteraction.collectIsPressedAsState()
             val backScale by animateFloatAsState(
-                targetValue = if (backPressed) 0.84f else 1f,
+                targetValue = if (backPressed) 0.8f else 1f,
                 animationSpec = bouncy(),
                 label = "back-scale",
             )

@@ -69,11 +69,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
         if (!session.loaded) session.load()
     }
 
-    // 首次进入才从磁盘读；首页 / 设置页共用同一份 ConfigSession
-    LaunchedEffect(Unit) {
-        if (!session.loaded) session.load()
-    }
-
     // 每 10 秒探一次：在 LSPosed 里刚启用、或重启过 SystemUI，界面会自动变过来
     LaunchedEffect(Unit) {
         while (true) {

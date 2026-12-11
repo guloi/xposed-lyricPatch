@@ -14,6 +14,6 @@ fun SectionLabel(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 26.dp, end = 26.dp, top = 18.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 36.dp, end = 36.dp, top = 18.dp, bottom = 8.dp),
     )
 }

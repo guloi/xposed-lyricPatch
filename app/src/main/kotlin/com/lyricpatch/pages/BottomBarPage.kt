@@ -1,12 +1,9 @@
 package com.lyricpatch.pages
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -39,11 +36,12 @@ fun BottomBarPage(onBack: () -> Unit) {
             )
         },
     ) { inner ->
-        Column(
-            Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()),
+        LazyColumn(
+            Modifier.fillMaxSize().padding(inner),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
         ) {
-            Column(Modifier.padding(top = 6.dp)) {
-                SectionLabel("配色")
+            item { SectionLabel("配色") }
+            item {
                 SettingsCard {
                     SwitchRow(
                         title = "莫奈取色",
@@ -70,8 +68,10 @@ fun BottomBarPage(onBack: () -> Unit) {
                         onClick = { pickSpec = true },
                     )
                 }
+            }
 
-                SectionLabel("底栏")
+            item { SectionLabel("底栏") }
+            item {
                 SettingsCard {
                     SwitchRow(
                         title = "MD3 样式",
@@ -94,8 +94,10 @@ fun BottomBarPage(onBack: () -> Unit) {
                         onCheckedChange = { UiPrefs.updateBottomBarLabels(it) },
                     )
                 }
+            }
 
-                SectionLabel("动画")
+            item { SectionLabel("动画") }
+            item {
                 SettingsCard {
                     SwitchRow(
                         title = "首页背景渐变",
@@ -120,7 +122,7 @@ fun BottomBarPage(onBack: () -> Unit) {
                     RowDivider()
                     SliderRow(
                         title = "回弹幅度",
-                        subtitle = "开关拇指弹一下的幅度，0 为关闭",
+                        subtitle = "按钮、开关和选项弹一下的幅度，0 为关闭",
                         value = UiPrefs.bouncePercent,
                         range = 0f..30f,
                         steps = 29,
@@ -129,10 +131,9 @@ fun BottomBarPage(onBack: () -> Unit) {
                         onChange = { UiPrefs.updateBounce(it) },
                     )
                 }
-
-                CardNote("改完立即生效。")
             }
-            Spacer(Modifier.height(24.dp))
+
+            item { CardNote("改完立即生效。") }
         }
 
         if (pickStyle) {

@@ -2,7 +2,6 @@ package com.lyricpatch.lib
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,7 @@ fun SwitchRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .bouncyClick { onCheckedChange(!checked) }
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -66,7 +65,7 @@ fun SwitchRow(
                     animationSpec = tween(160),
                     label = "thumb-progress",
                 )
-                val pop = rememberPopScale(checked)
+                val pop = rememberPopScale(checked, 1.2f)
                 Box(
                     Modifier.size(SwitchDefaults.IconSize)
                         .graphicsLayer {
