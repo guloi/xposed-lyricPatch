@@ -15,13 +15,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
 
 /**
  * 嵌套的触控区域，坐标是相对外层框的 0..1 比例。
@@ -32,7 +29,6 @@ data class TouchDebugZone(
     val top: Float,
     val right: Float,
     val bottom: Float,
-    val hueShift: Float = 120f,
 )
 
 /** 收集所有可点区域的屏幕坐标，统一由 overlay 画在最上层 */
@@ -76,13 +72,13 @@ fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList()): Modifier {
 /** 覆盖在页面最上层的描边层：随主题色偏移，按位置变换色相 */
 @Composable
 fun TouchDebugOverlay(state: TouchDebugState) {
-    val base = MaterialTheme.colorScheme.primary
+    val color = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxSize()) {
         val stroke = 1.2.dp.toPx()
         state.boxes.values.forEach { entry ->
             val rect = entry.bounds
             drawRoundRect(
-                color = shiftedColor(base, rect, 0f),
+                color = color,
                 topLeft = Offset(rect.left, rect.top),
                 size = Size(rect.width, rect.height),
                 cornerRadius = CornerRadius(rect.height / 2f),
@@ -95,7 +91,6 @@ fun TouchDebugOverlay(state: TouchDebugState) {
                     right = rect.left + rect.width * zone.right,
                     bottom = rect.top + rect.height * zone.bottom,
                 )
-                val color = shiftedColor(base, zoneRect, zone.hueShift)
                 val corner = CornerRadius(zoneRect.height / 2f)
                 drawRoundRect(
                     color = color.copy(alpha = 0.18f),
@@ -104,7 +99,7 @@ fun TouchDebugOverlay(state: TouchDebugState) {
                     cornerRadius = corner,
                 )
                 drawRoundRect(
-                    color = color,
+                    color = color.copy(alpha = 0.85f),
                     topLeft = Offset(zoneRect.left, zoneRect.top),
                     size = Size(zoneRect.width, zoneRect.height),
                     cornerRadius = corner,
@@ -113,12 +108,4 @@ fun TouchDebugOverlay(state: TouchDebugState) {
             }
         }
     }
-}
-
-private fun shiftedColor(base: Color, rect: Rect, extraHue: Float): Color {
-    val hsl = FloatArray(3)
-    ColorUtils.colorToHSL(base.toArgb(), hsl)
-    // 用位置当偏移量：同一页面里每个框颜色都略有不同
-    val hue = (hsl[0] + (rect.left + rect.top) * 0.15f + extraHue) % 360f
-    return Color(ColorUtils.HSLToColor(floatArrayOf(hue, 0.85f, 0.62f)))
 }

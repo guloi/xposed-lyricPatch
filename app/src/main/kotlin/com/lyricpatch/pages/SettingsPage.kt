@@ -62,9 +62,9 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showReset by remember { mutableStateOf(false) }
-    // 更新检测：只查 GitHub latest，不自动下载
+    // 更新检测：只查 GitHub latest，不自动下载；查到后弹窗确认
     var updateText by remember { mutableStateOf("点击检查最新版本") }
-    var updateUrl by remember { mutableStateOf<String?>(null) }
+    var updateFound by remember { mutableStateOf<UpdateChecker.Release?>(null) }
 
     // 正常从 MainPage 进来时已经加载过；直接启动详情页时兜底读一次
     LaunchedEffect(Unit) {
@@ -182,11 +182,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     fun checkUpdate() {
-        val ready = updateUrl
-        if (ready != null) {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ready))) }
-            return
-        }
         updateText = "检查中…"
         scope.launch {
             // 安装时间用来判断 ci 有没有比当前这份 APK 更新的构建
@@ -201,7 +196,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             if (release == null) {
                 updateText = "已是最新版本"
             } else {
-                updateUrl = release.pageUrl
+                updateFound = release
                 updateText = if (release.isCi) {
                     "发现新的 ci 构建，点击查看"
                 } else {
@@ -239,6 +234,35 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             },
             dismissButton = {
                 BouncyTextButton(onClick = { resetMotion.close() }) { Text("取消") }
+            },
+        )
+    }
+
+    updateFound?.let { release ->
+        val updateMotion = rememberDialogMotion { updateFound = null }
+        AlertDialog(
+            onDismissRequest = { updateMotion.close() },
+            modifier = updateMotion.modifier,
+            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            title = {
+                Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
+            },
+            text = { Text("当前是 v$version。要去 GitHub 查看并下载吗？") },
+            confirmButton = {
+                BouncyTextButton(
+                    onClick = {
+                        updateMotion.close {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)),
+                                )
+                            }
+                        }
+                    },
+                ) { Text("去查看") }
+            },
+            dismissButton = {
+                BouncyTextButton(onClick = { updateMotion.close() }) { Text("稍后") }
             },
         )
     }
