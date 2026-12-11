@@ -1,8 +1,5 @@
 package com.lyricpatch.lib
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,8 +67,8 @@ fun ListEditDialog(
                 }
                 lastCount = items.size
             }
-            // 只让外层高度做一个短缓动；内层再套一层会和滚动打架，出现抖动
-            Column(Modifier.animateContentSize(animationSpec = tween(140, easing = FastOutSlowInEasing))) {
+            // 高度直接跟着行数走：动画会和对话框裁剪打架，出现文字被切、列表跳动
+            Column {
                 Column(
                     modifier = Modifier
                         .heightIn(max = 260.dp)

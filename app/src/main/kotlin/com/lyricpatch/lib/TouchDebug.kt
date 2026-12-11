@@ -40,7 +40,6 @@ data class TouchDebugZone(
 /** 收集所有可点区域的屏幕坐标，统一由 overlay 画在最上层 */
 class TouchDebugState internal constructor() {
     internal data class Entry(
-        val bounds: Rect,
         val coords: LayoutCoordinates,
         val zones: List<TouchDebugZone>,
     )
@@ -48,7 +47,7 @@ class TouchDebugState internal constructor() {
     internal val boxes = mutableStateMapOf<Any, Entry>()
 
     internal fun put(key: Any, coords: LayoutCoordinates, zones: List<TouchDebugZone>) {
-        boxes[key] = Entry(coords.boundsInWindow(), coords, zones)
+        boxes[key] = Entry(coords, zones)
     }
 
     internal fun remove(key: Any) {
@@ -100,9 +99,10 @@ fun TouchDebugOverlay(state: TouchDebugState) {
     ) {
         val stroke = 1.2.dp.toPx()
         state.boxes.values.forEach { entry ->
-            val rect = entry.bounds.translate(-origin.x, -origin.y)
-            if (rect.width <= 0f || rect.height <= 0f) return@forEach
             if (!entry.coords.isAttached) return@forEach
+            // 绘制时现取位置：滚动、页面进场动画期间也不会留下过期坐标
+            val rect = entry.coords.boundsInWindow().translate(-origin.x, -origin.y)
+            if (rect.width <= 0f || rect.height <= 0f) return@forEach
             drawRoundRect(
                 color = color,
                 topLeft = Offset(rect.left, rect.top),
