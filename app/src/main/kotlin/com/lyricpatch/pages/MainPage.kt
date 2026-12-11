@@ -7,7 +7,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -38,7 +37,6 @@ import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.rememberDialogMotion
-import com.lyricpatch.lib.rememberPopScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.BottomBarActivity
@@ -82,12 +80,6 @@ fun MainPage(reloadKey: Int) {
             )
         }.getOrNull()
         if (release != null) startupUpdate = release
-    }
-
-    // 冷启动进场：内容整体从下方淡入
-    val startIn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        startIn.animateTo(1f, animationSpec = tween(300, easing = FastOutSlowInEasing))
     }
 
     // 每 10 秒探一次 hook 是否活着
@@ -162,12 +154,7 @@ fun MainPage(reloadKey: Int) {
             }
         }
 
-        Box(
-            Modifier.graphicsLayer {
-                alpha = startIn.value
-                translationY = (1f - startIn.value) * 14.dp.toPx()
-            },
-        ) {
+        Box(Modifier.fillMaxSize()) {
             if (UiPrefs.tabAnimation) {
                 // 切换时横向滑入 + 淡入 + 弹簧缩放：缓动负责位移，弹簧负责收尾的弹性
                 AnimatedContent(
@@ -346,8 +333,6 @@ private fun FloatingItem(
         animationSpec = tween(180),
         label = "item-color",
     )
-    val pop = rememberPopScale(selected)
-
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(24.dp))
@@ -362,7 +347,7 @@ private fun FloatingItem(
                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = pill))
                 .padding(horizontal = 16.dp, vertical = 3.dp)
                 .graphicsLayer {
-                    val scale = (0.88f + 0.12f * pill) * pop
+                    val scale = 0.88f + 0.12f * pill
                     scaleX = scale
                     scaleY = scale
                 },
@@ -402,8 +387,6 @@ private fun ClassicItem(
         animationSpec = bouncy(),
         label = "indicator",
     )
-    val pop = rememberPopScale(selected, 0.7f)
-
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))

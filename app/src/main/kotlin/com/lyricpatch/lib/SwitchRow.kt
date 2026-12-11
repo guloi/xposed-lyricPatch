@@ -65,14 +65,7 @@ fun SwitchRow(
                     animationSpec = tween(160),
                     label = "thumb-progress",
                 )
-                val pop = rememberPopScale(checked, 1.2f)
-                Box(
-                    Modifier.size(SwitchDefaults.IconSize)
-                        .graphicsLayer {
-                            scaleX = pop
-                            scaleY = pop
-                        },
-                ) {
+                Box(Modifier.size(SwitchDefaults.IconSize)) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = null,

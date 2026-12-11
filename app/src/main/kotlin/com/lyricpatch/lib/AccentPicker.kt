@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontFamily
@@ -64,7 +63,6 @@ fun AccentPicker() {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ACCENT_STYLES.forEach { item ->
-                val pop = rememberPopScale(item.key == style.key, 0.8f)
                 FilterChip(
                     selected = item.key == style.key,
                     onClick = { style = item },
@@ -76,10 +74,7 @@ fun AccentPicker() {
                             style = MaterialTheme.typography.labelMedium,
                         )
                     },
-                    modifier = Modifier.weight(1f).touchDebug().graphicsLayer {
-                        scaleX = pop
-                        scaleY = pop
-                    },
+                    modifier = Modifier.weight(1f).touchDebug(),
                 )
             }
         }
@@ -108,14 +103,8 @@ fun AccentPicker() {
 private fun AccentSwatch(color: AccentColor, modifier: Modifier = Modifier) {
     val selected = UiPrefs.accent.equals(color.hex, ignoreCase = true)
     val swatch = remember(color.hex) { accentColor(color.hex) }
-    val pop = rememberPopScale(selected, 0.8f)
     Column(
-        modifier = modifier
-            .graphicsLayer {
-                scaleX = pop
-                scaleY = pop
-            }
-            .bouncyClick { UiPrefs.updateAccent(color.hex) },
+        modifier = modifier.bouncyClick { UiPrefs.updateAccent(color.hex) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

@@ -1,7 +1,5 @@
 package com.lyricpatch.pages
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,13 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.*
 import com.lyricpatch.lib.color.ColorSpec
@@ -29,12 +25,6 @@ import com.lyricpatch.ui.UiPrefs
 fun BottomBarPage(onBack: () -> Unit) {
     var pickStyle by remember { mutableStateOf(false) }
     var pickSpec by remember { mutableStateOf(false) }
-
-    // 和分类设置页一致：内容从下方滑入并淡入
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enter.animateTo(1f, animationSpec = tween(280, easing = FastOutSlowInEasing))
-    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -151,10 +141,7 @@ fun BottomBarPage(onBack: () -> Unit) {
             grid = grid,
             fill = UiPrefs.gridFill,
             sections = sections,
-            modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
-                alpha = enter.value
-                translationY = (1f - enter.value) * 18.dp.toPx()
-            },
+            modifier = Modifier.fillMaxSize().padding(inner),
             contentPadding = when {
                 grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
                 else -> PaddingValues(top = 6.dp, bottom = 28.dp)

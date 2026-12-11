@@ -2,8 +2,8 @@ package com.lyricpatch.lib;
 
 public final class Version {
 
-    public static final int CODE = 168;
-    public static final String NAME = "5.37";
+    public static final int CODE = 169;
+    public static final String NAME = "5.38";
 
     private Version() {}
 }

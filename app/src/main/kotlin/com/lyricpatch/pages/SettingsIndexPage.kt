@@ -1,8 +1,10 @@
 package com.lyricpatch.pages
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,14 +34,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
@@ -93,20 +93,18 @@ private fun SettingsGrid(modifier: Modifier, onOpenCategory: (String) -> Unit) {
         }
 
         itemsIndexed(SETTINGS_CATEGORIES, key = { _, item -> item.title }) { index, category ->
-            // 卡片依次滑入：每张晚 45ms，缓动收尾
-            val cardIn = remember { Animatable(0f) }
-            LaunchedEffect(Unit) {
-                kotlinx.coroutines.delay(index * 45L)
-                cardIn.animateTo(1f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+            // 每张卡片延迟 45ms 依次淡入
+            val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(
+                visibleState = visible,
+                enter = fadeIn(tween(240, delayMillis = index * 45)) +
+                    slideInVertically(tween(280, delayMillis = index * 45)) { it / 8 },
+            ) {
+                CategoryCard(
+                    category = category,
+                    onClick = { onOpenCategory(category.title) },
+                )
             }
-            CategoryCard(
-                category = category,
-                modifier = Modifier.graphicsLayer {
-                    alpha = cardIn.value
-                    translationY = (1f - cardIn.value) * 16.dp.toPx()
-                },
-                onClick = { onOpenCategory(category.title) },
-            )
         }
     }
 }

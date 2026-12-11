@@ -1,8 +1,12 @@
 package com.lyricpatch.pages
 
 import android.text.format.DateFormat
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,13 +15,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
@@ -29,7 +31,6 @@ import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
-import com.lyricpatch.lib.rememberPopScale
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.UiPrefs
 
@@ -43,12 +44,6 @@ fun HomePage(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
     val session = ConfigSession.also { it.attach(context) }
     val version = rememberPackageVersion()
-
-    // 首页进场：整页淡入，大卡再用弹簧放大一点
-    val heroIn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        heroIn.animateTo(1f, animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f))
-    }
 
     val savedText = if (session.savedAt > 0) {
         DateFormat.format("yyyy-MM-dd HH:mm", session.savedAt).toString()
@@ -77,19 +72,23 @@ fun HomePage(modifier: Modifier = Modifier) {
         contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
     ) {
         item {
-            HomeHero(
-                version = version,
-                active = session.active,
-                hookVersion = session.hookVersion,
-                saving = session.saving,
-                error = session.error,
-                modifier = Modifier.graphicsLayer {
-                    alpha = heroIn.value.coerceIn(0f, 1f)
-                    val scale = 0.96f + 0.04f * heroIn.value
-                    scaleX = scale
-                    scaleY = scale
-                },
-            )
+            val heroVisible = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(
+                visibleState = heroVisible,
+                enter = fadeIn(tween(260)) +
+                    scaleIn(
+                        initialScale = 0.96f,
+                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                    ),
+            ) {
+                HomeHero(
+                    version = version,
+                    active = session.active,
+                    hookVersion = session.hookVersion,
+                    saving = session.saving,
+                    error = session.error,
+                )
+            }
         }
 
         item { SectionLabel("运行状态") }
@@ -243,7 +242,6 @@ private fun HomeHero(
         )
 
         Spacer(Modifier.height(16.dp))
-        val statusPop = rememberPopScale(active, 1.2f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("v$version")
             Pill(
@@ -253,10 +251,6 @@ private fun HomeHero(
                     null -> "检测中…"
                 },
                 strong = active == true,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = statusPop
-                    scaleY = statusPop
-                },
             )
             Pill(
                 text = when {
