@@ -387,6 +387,11 @@ private fun ClassicItem(
         animationSpec = bouncy(),
         label = "indicator",
     )
+    val pop by animateFloatAsState(
+        targetValue = if (selected) 1.15f else 1f,
+        animationSpec = bouncy(),
+        label = "icon-pop"
+    )
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
