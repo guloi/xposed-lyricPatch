@@ -21,8 +21,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -55,12 +60,22 @@ fun ListEditDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
+            val scrollState = rememberScrollState()
+            var lastCount by remember { mutableStateOf(items.size) }
+            // 新增一行后滚到底，避免受对话框高度限制停在半路
+            LaunchedEffect(items.size) {
+                if (items.size > lastCount) {
+                    withFrameNanos { }
+                    scrollState.animateScrollTo(scrollState.maxValue)
+                }
+                lastCount = items.size
+            }
             // 只让外层高度做一个短缓动；内层再套一层会和滚动打架，出现抖动
             Column(Modifier.animateContentSize(animationSpec = tween(140, easing = FastOutSlowInEasing))) {
                 Column(
                     modifier = Modifier
                         .heightIn(max = 260.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(scrollState),
                 ) {
                     items.forEachIndexed { index, value ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
