@@ -17,6 +17,9 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # 放在 job 级，下面的 if 才能读到；step 级 env 在 if 里不可靠
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v5
 
@@ -33,22 +36,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # 不装 android-actions/setup-android：新镜像里 sdkmanager 已无 'tools' 包会报错。
-      # ubuntu-latest 自带 SDK 且 licenses 已接受，AGP 会自动补 android-37 平台。
-      - name: Show SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME" || true
-
       # 正式签名：把 repo-lyricPatchKey/lyricpatch.jks 转 base64 存进 secrets.KEYSTORE_BASE64。
-      # 没配 secret 时跳过，build.gradle 会退回 debug 签名。
+      # secrets 在 if 里不可用，所以先放到 job env；没配 secret 时这里为空，跳过，
+      # build.gradle 会退回 debug 签名。
       - name: Decode keystore
         if: env.KEYSTORE_BASE64 != ''
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_BASE64" | base64 -d > app/lyricpatch.jks
 
-      # 仓库里 gradlew 没带可执行位，先补上，省得 setup-gradle 报校验警告
+      # 仓库里 gradlew 没带可执行位，先补上
       - name: Make gradlew executable
         run: chmod +x gradlew
 
@@ -69,12 +64,11 @@ jobs:
           set -o pipefail
           gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
-      # 把 versionCode / versionName 读出来，给 ci 发布正文用
+      # 版本号唯一来源是 lib/Version.java；build.gradle 也读它
       - name: Read version
         id: ver
         shell: bash
         run: |
-          # 版本号唯一来源是 lib/Version.java（build.gradle 也是从它读的）
           ver=app/src/main/java/com/lyricpatch/lib/Version.java
           code=$(sed -n 's/.*CODE[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' "$ver" | head -1)
           name=$(sed -n 's/.*NAME[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ver" | head -1)
@@ -82,25 +76,13 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      # 产物统一命名：LyricPatch-<版本名>-<versionCode>[-<abi>].apk
-      # 有原生库时 AGP 会按 ABI 拆包，文件名里带 arm64-v8a 之类的后缀
       - name: Rename APK
         shell: bash
         run: |
-          ver="${{ steps.ver.outputs.name }}"
-          code="${{ steps.ver.outputs.code }}"
           cd app/build/outputs/apk/release
           for f in *.apk; do
             [ -e "$f" ] || continue
-            suffix=""
-            case "$f" in
-              *arm64-v8a*) suffix="-arm64-v8a" ;;
-              *armeabi-v7a*) suffix="-armeabi-v7a" ;;
-              *x86_64*) suffix="-x86_64" ;;
-              *x86*) suffix="-x86" ;;
-              *universal*) suffix="-universal" ;;
-            esac
-            mv "$f" "LyricPatch-${ver}-${code}${suffix}.apk"
+            mv "$f" "LyricPatch-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}.apk"
           done
           ls -lh LyricPatch-*.apk
 
@@ -108,10 +90,7 @@ jobs:
       - name: Build log tail
         if: failure()
         shell: bash
-        run: |
-          echo '```'
-          tail -n 200 build.log || true
-          echo '```'
+        run: tail -n 200 build.log || true
 
       - name: Upload build log
         if: failure()
@@ -120,10 +99,7 @@ jobs:
           name: build-log
           if-no-files-found: ignore
           retention-days: 7
-          path: |
-            build.log
-            build/reports/problems/problems-report.html
-            app/build/reports/**
+          path: build.log
 
       - uses: actions/upload-artifact@v5
         with:
@@ -135,7 +111,6 @@ jobs:
         if: github.ref_type == 'branch' && steps.tag.outputs.name == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # 首次没有 ci 时 gh 会返回非 0，忽略就好
         run: gh release delete ci --yes --cleanup-tag || true
 
       - name: Publish CI build
@@ -145,14 +120,11 @@ jobs:
           tag_name: ci
           name: CI 构建
           prerelease: true
-          # 同名 asset 直接覆盖，不让旧 APK 累积
           overwrite_files: true
-          # ci 永远不抢 Latest
           make_latest: false
           fail_on_unmatched_files: false
           body: |
             此为 CI 自动构建，不是正式发布版本。
-
             versionCode: ${{ steps.ver.outputs.code }}
             versionName: ${{ steps.ver.outputs.name }}
             提交：`${{ github.sha }}`
@@ -170,6 +142,4 @@ jobs:
           make_latest: true
           generate_release_notes: true
           fail_on_unmatched_files: false
-          body: |
-            CI 预览版（每次 push 自动更新）：https://github.com/${{ github.repository }}/releases/tag/ci
           files: app/build/outputs/apk/release/*.apk
