@@ -103,11 +103,12 @@ fun TouchDebugOverlay(state: TouchDebugState) {
             // 绘制时现取位置：滚动、页面进场动画期间也不会留下过期坐标
             val rect = entry.coords.boundsInWindow().translate(-origin.x, -origin.y)
             if (rect.width <= 0f || rect.height <= 0f) return@forEach
+            // 用普通圆角矩形贴合行/按钮；半高圆角会变成胶囊，看起来和控件对不齐
             drawRoundRect(
                 color = color,
                 topLeft = Offset(rect.left, rect.top),
                 size = Size(rect.width, rect.height),
-                cornerRadius = CornerRadius(rect.height / 2f),
+                cornerRadius = CornerRadius(12.dp.toPx().coerceAtMost(rect.height / 2f)),
                 style = Stroke(width = stroke),
             )
             entry.zones.forEach { zone ->
