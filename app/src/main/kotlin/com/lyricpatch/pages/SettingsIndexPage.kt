@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,7 +98,7 @@ private fun SettingsGrid(modifier: Modifier, onOpenCategory: (String) -> Unit) {
             AnimatedVisibility(
                 visibleState = visible,
                 enter = fadeIn(tween(240, delayMillis = index * 45)) +
-                    slideInVertically(tween(280, delayMillis = index * 45)) { it / 8 },
+                    expandVertically(tween(280, delayMillis = index * 45)) { it / 8 },
             ) {
                 CategoryCard(
                     category = category,
@@ -155,7 +155,7 @@ private fun CategoryCard(
 ) {
     val shape = MaterialTheme.shapes.extraLarge
     Surface(
-        modifier = modifier.fillMaxWidth().clip(shape).bouncyClick(onClick = onClick),
+        modifier = modifier.fillMaxWidth().bouncyClick(onClick = onClick),
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

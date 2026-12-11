@@ -30,14 +30,14 @@ data class TouchDebugZone(
  * 不做全局覆盖层，避免和滚动/进场动画的坐标对不上。
  */
 @Composable
-fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList()): Modifier {
+fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList(), cornerRadius: Dp = 12.dp): Modifier {
     if (!LocalTouchDebug.current) return this
     val color = MaterialTheme.colorScheme.primary
     return this.drawWithContent {
         drawContent()
         val stroke = 1.5.dp.toPx()
         val inset = stroke / 2f
-        val radius = CornerRadius(12.dp.toPx().coerceAtMost((size.height - stroke) / 2f))
+        val radius = cornerRadius.toPx(12.dp.toPx().coerceAtMost((size.height - stroke) / 2f))
         drawRoundRect(
             color = color,
             topLeft = Offset(inset, inset),
@@ -50,7 +50,7 @@ fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList()): Modifier {
             val top = size.height * zone.top
             val w = size.width * (zone.right - zone.left)
             val h = size.height * (zone.bottom - zone.top)
-            val zoneRadius = CornerRadius(12.dp.toPx().coerceAtMost(h / 2f))
+            val zoneRadius = cornerRadius.toPx(12.dp.toPx().coerceAtMost(h / 2f))
             drawRoundRect(
                 color = color.copy(alpha = 0.18f),
                 topLeft = Offset(left, top),
