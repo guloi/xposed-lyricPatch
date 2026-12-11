@@ -308,7 +308,10 @@ private fun Dial(
     Box(
         modifier = Modifier
             .size(104.dp)
-            .touchDebug()
+            // 外圈是拖动、中心是输入，调试时用第二层颜色标出来
+            .touchDebug(
+                zones = listOf(TouchDebugZone(0.28f, 0.28f, 0.72f, 0.72f)),
+            )
             .onSizeChanged { sizePx = it.width.toFloat() }
             .pointerInput(range, steps) {
                 awaitEachGesture {
