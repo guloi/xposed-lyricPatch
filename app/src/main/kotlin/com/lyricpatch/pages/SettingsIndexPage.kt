@@ -55,21 +55,9 @@ fun SettingsIndexPage(
     modifier: Modifier = Modifier,
     onOpenCategory: (String) -> Unit,
 ) {
-    // 进场：整页从下方 20dp 滑入并淡入，缓动收尾
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enter.animateTo(1f, animationSpec = tween(320, easing = FastOutSlowInEasing))
-    }
-
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .graphicsLayer {
-                alpha = enter.value
-                translationY = (1f - enter.value) * 20.dp.toPx()
-            },
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

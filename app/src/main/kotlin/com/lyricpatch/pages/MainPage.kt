@@ -98,8 +98,8 @@ fun MainPage(reloadKey: Int) {
         if (UiPrefs.pageTransition) {
             val options = ActivityOptions.makeCustomAnimation(
                 context,
-                android.R.anim.fade_in,
-                android.R.anim.fade_out,
+                com.lyricpatch.R.anim.page_in,
+                com.lyricpatch.R.anim.page_out,
             ).toBundle()
             context.startActivity(intent, options)
         } else {

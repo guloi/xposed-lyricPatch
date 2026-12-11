@@ -215,6 +215,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     if (showReset) {
         AlertDialog(
             onDismissRequest = { showReset = false },
+            modifier = Modifier.dialogEnter(),
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
             title = { Text("恢复默认设置？") },
             text = {
@@ -247,6 +248,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     if (crashText != null) {
         AlertDialog(
             onDismissRequest = { crashText = null },
+            modifier = Modifier.dialogEnter(),
             confirmButton = {
                 TextButton(onClick = { crashText = null }) { Text("知道了") }
             },

@@ -3,20 +3,17 @@ package com.lyricpatch.lib
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import com.lyricpatch.ui.UiPrefs
 import kotlin.math.PI
 import kotlin.math.sin
@@ -70,31 +67,52 @@ fun rememberPopScale(key: Any?, factor: Float = 1f): Float {
 }
 
 /**
- * 可点行的按压反馈：按下缩一点，松手用弹簧弹回原大小。
- * 缩放只走 graphicsLayer，不触发布局；设置里把「回弹幅度」拖到 0 就退回普通点击。
+ * 可点元素的点击反馈：短按也会先缩一下（0.95），再用弹簧弹回。
+ * 不依赖按住时长；缩放只走 graphicsLayer，不触发布局。
+ * 设置里把「回弹幅度」拖到 0 就不播。
  */
 @Composable
 fun Modifier.bouncyClick(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ): Modifier {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val bounce = UiPrefs.bounceScale > 0f
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && bounce) 0.94f else 1f,
-        animationSpec = bouncy(),
-        label = "press-scale",
-    )
+    val scale = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
     return this
         .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = scale.value
+            scaleY = scale.value
         }
-        .clickable(
-            interactionSource = interaction,
-            indication = LocalIndication.current,
-            enabled = enabled,
-            onClick = onClick,
-        )
+        .clickable(enabled = enabled) {
+            onClick()
+            if (UiPrefs.bounceScale > 0f) {
+                scope.launch {
+                    runCatching {
+                        scale.animateTo(0.95f, animationSpec = tween(70))
+                        scale.animateTo(
+                            1f,
+                            animationSpec = spring(dampingRatio = 0.5f, stiffness = 700f),
+                        )
+                    }
+                }
+            }
+        }
+}
+
+/**
+ * 弹窗入场：从 0.9 倍弹簧放大，透明度跟着进度走。
+ * 直接加在 Dialog / AlertDialog 的 modifier 上即可。
+ */
+@Composable
+fun Modifier.dialogEnter(): Modifier {
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f))
+    }
+    return graphicsLayer {
+        alpha = enter.value.coerceIn(0f, 1f)
+        val scale = 0.9f + 0.135f * enter.value
+        scaleX = scale
+        scaleY = scale
+    }
 }

@@ -82,6 +82,28 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
+      # 产物统一命名：LyricPatch-<版本名>-<versionCode>[-<abi>].apk
+      # 有原生库时 AGP 会按 ABI 拆包，文件名里带 arm64-v8a 之类的后缀
+      - name: Rename APK
+        shell: bash
+        run: |
+          ver="${{ steps.ver.outputs.name }}"
+          code="${{ steps.ver.outputs.code }}"
+          cd app/build/outputs/apk/release
+          for f in *.apk; do
+            [ -e "$f" ] || continue
+            suffix=""
+            case "$f" in
+              *arm64-v8a*) suffix="-arm64-v8a" ;;
+              *armeabi-v7a*) suffix="-armeabi-v7a" ;;
+              *x86_64*) suffix="-x86_64" ;;
+              *x86*) suffix="-x86" ;;
+              *universal*) suffix="-universal" ;;
+            esac
+            mv "$f" "LyricPatch-${ver}-${code}${suffix}.apk"
+          done
+          ls -lh LyricPatch-*.apk
+
       # 失败时先把尾部打出来，Actions 页面不用下载就能看到关键报错
       - name: Build log tail
         if: failure()
@@ -105,7 +127,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: LyricPatch-apk
+          name: LyricPatch-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
           path: app/build/outputs/apk/release/*.apk
 
       # 分支 push / 手动运行但没填 tag：先删掉旧的 ci（含 tag），再传新的
