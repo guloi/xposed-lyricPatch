@@ -45,9 +45,10 @@ fun ListEditDialog(
         }
     }
 
+    val motion = rememberDialogMotion(onDismiss)
     AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.dialogEnter(),
+        onDismissRequest = { motion.close() },
+        modifier = motion.modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
@@ -110,11 +111,12 @@ fun ListEditDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(items.map { it.trim() }.filter { it.isNotEmpty() })
-                    onDismiss()
+                    motion.close {
+                        onConfirm(items.map { it.trim() }.filter { it.isNotEmpty() })
+                    }
                 },
             ) { Text("确定") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = { motion.close() }) { Text("取消") } },
     )
 }

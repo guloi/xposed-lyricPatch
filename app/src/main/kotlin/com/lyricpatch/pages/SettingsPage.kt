@@ -15,7 +15,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -213,9 +217,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     if (showReset) {
+        val resetMotion = rememberDialogMotion { showReset = false }
         AlertDialog(
-            onDismissRequest = { showReset = false },
-            modifier = Modifier.dialogEnter(),
+            onDismissRequest = { resetMotion.close() },
+            modifier = resetMotion.modifier,
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
             title = { Text("恢复默认设置？") },
             text = {
@@ -226,10 +231,11 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        session.reset()
-                        UiPrefs.reset(context)
-                        showReset = false
-                        scope.launch { snackbar.showSnackbar("已恢复默认设置") }
+                        resetMotion.close {
+                            session.reset()
+                            UiPrefs.reset(context)
+                            scope.launch { snackbar.showSnackbar("已恢复默认设置") }
+                        }
                     },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = MaterialTheme.colorScheme.error,
@@ -237,7 +243,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                 ) { Text("恢复默认") }
             },
             dismissButton = {
-                TextButton(onClick = { showReset = false }) { Text("取消") }
+                TextButton(onClick = { resetMotion.close() }) { Text("取消") }
             },
         )
     }
@@ -246,17 +252,19 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var crashText by remember { mutableStateOf(CrashLogger.take(context)) }
     if (crashText != null) {
+        val crashMotion = rememberDialogMotion { crashText = null }
         AlertDialog(
-            onDismissRequest = { crashText = null },
-            modifier = Modifier.dialogEnter(),
+            onDismissRequest = { crashMotion.close() },
+            modifier = crashMotion.modifier,
             confirmButton = {
-                TextButton(onClick = { crashText = null }) { Text("知道了") }
+                TextButton(onClick = { crashMotion.close() }) { Text("知道了") }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setText(AnnotatedString(crashText.orEmpty()))
-                        crashText = null
+                        crashMotion.close {
+                            clipboard.setText(AnnotatedString(crashText.orEmpty()))
+                        }
                     },
                 ) { Text("复制") }
             },
@@ -292,19 +300,26 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             return@Scaffold
         }
 
-        LazyColumn(
+        val grid = UiPrefs.gridLayout
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(if (grid) 2 else 1),
             modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
                 alpha = enter.value
                 translationY = (1f - enter.value) * 18.dp.toPx()
             },
-            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(
+                start = if (grid) 16.dp else 0.dp,
+                end = if (grid) 16.dp else 0.dp,
+                top = 6.dp,
+                bottom = 28.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp),
         ) {
                         if ("数据源" in visibleSections) {
-            item { SectionLabel("数据源") }
-            item {
+            sectionItem(grid = grid, title = "数据源") {
                 val providers = session.raw(ConfKeys.PROVIDERS)
                 var editing by remember { mutableStateOf(false) }
-                SettingsCard {
                     ValueRow(
                         title = "歌词源",
                         subtitle = "按顺序匹配，第一个返回歌词的源生效",
@@ -318,7 +333,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         checked = session.flag(ConfKeys.HIDE_INSTRUMENTAL),
                         onCheckedChange = { session.setFlag(ConfKeys.HIDE_INSTRUMENTAL, it) },
                     )
-                }
                 if (editing) {
                     ListEditDialog(
                         title = "歌词源",
@@ -333,13 +347,11 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
             if ("翻译" in visibleSections) {
-            item { SectionLabel("翻译") }
-            item {
+            sectionItem(grid = grid, title = "翻译") {
                 val providers = session.raw(ConfKeys.TRANSLATION_PROVIDERS)
                 val mode = session.raw(ConfKeys.MACHINE_TRANSLATION)
                 var editProviders by remember { mutableStateOf(false) }
                 var editMode by remember { mutableStateOf(false) }
-                SettingsCard {
                     SwitchRow(
                         title = "显示翻译",
                         subtitle = "关闭后不再请求翻译",
@@ -384,7 +396,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         checked = session.flag(ConfKeys.HIDE_TRANSLATION_ALWAYS),
                         onCheckedChange = { session.setFlag(ConfKeys.HIDE_TRANSLATION_ALWAYS, it) },
                     )
-                }
                 if (editProviders) {
                     ListEditDialog(
                         title = "翻译源",
@@ -408,9 +419,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("逐字" in visibleSections) {
-            item { SectionLabel("逐字") }
-            item {
-                SettingsCard {
+            sectionItem(grid = grid, title = "逐字", fullWidth = true) {
                         SwitchRow(
                             title = "解析增强格式",
                             subtitle = "解析增强 LRC 与 Lyricify Syllable 格式",
@@ -482,14 +491,11 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                 session.setNumber(ConfKeys.WORD_TIMING_OFFSET, it)
                             },
                         )
-                    }
             }
             }
 
             if ("长句滚动" in visibleSections) {
-            item { SectionLabel("长句滚动") }
-            item {
-                SettingsCard {
+            sectionItem(grid = grid, title = "长句滚动", fullWidth = true) {
                         SwitchRow(
                             title = "长句滚动",
                             subtitle = "为逐字模式补充横向滚动",
@@ -552,18 +558,15 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                 session.setNumber(ConfKeys.WORD_SCROLL_DELAY, it)
                             },
                         )
-                    }
                     CardNote("逐字模式不会自动滚动，超出部分会被裁切。")
             }
             }
 
                         if ("应用过滤" in visibleSections) {
-            item { SectionLabel("应用过滤") }
-            item {
+            sectionItem(grid = grid, title = "应用过滤") {
                 val white = session.raw(ConfKeys.APP_WHITELIST)
                 val black = session.raw(ConfKeys.APP_BLACKLIST)
                 var editing by remember { mutableStateOf<String?>(null) }
-                SettingsCard {
                     ValueRow(
                         title = "仅这些应用生效",
                         subtitle = "白名单；填了就不看黑名单",
@@ -579,7 +582,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         enabled = !(white.isNotBlank() && black.isBlank()),
                         onClick = { editing = "black" },
                     )
-                }
                 val editingKey = when (editing) {
                     "white" -> ConfKeys.APP_WHITELIST
                     "black" -> ConfKeys.APP_BLACKLIST
@@ -599,9 +601,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("其他设置" in visibleSections) {
-            item { SectionLabel("其他设置") }
-            item {
-                SettingsCard {
+            sectionItem(grid = grid, title = "其他设置") {
                     SwitchRow(
                         title = "检测更新",
                         subtitle = "在模块页底部显示「检查更新」",
@@ -639,19 +639,16 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         danger = true,
                         onClick = { showReset = true },
                     )
-                }
             }
             }
 
             if ("调试" in visibleSections) {
-            item { SectionLabel("调试") }
-            item {
+            sectionItem(grid = grid, title = "调试") {
                 // 没写过 log_level 的老配置：按 debug_log 推一个当前值显示
                 val currentLevel = session.raw(ConfKeys.LOG_LEVEL).ifBlank {
                     if (session.flag(ConfKeys.DEBUG_LOG)) "debug" else "info"
                 }
                 var picking by remember { mutableStateOf(false) }
-                SettingsCard {
                     ValueRow(
                         title = "日志级别",
                         subtitle = "info 只看关键事件；debug 含取词细节",
@@ -668,7 +665,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             null -> "检测中…"
                         },
                     )
-                }
                 if (picking) {
                     ChoiceDialog(
                         title = "日志级别",
@@ -681,12 +677,12 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
             }
 
-            item {
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 CardNote("改完就生效，不用保存，也不用重启系统界面。")
             }
             // 版本号 + 检查更新只在「模块」页露出来，其它分类页不占地方
             if (catalog.title == "模块") {
-                item {
+                item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -709,6 +705,39 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 }
 
+
+
+/** 一个设置分组：网格模式下是带标题的卡片，列表模式下是「标签 + 整行卡片」 */
+private fun LazyGridScope.sectionItem(
+    grid: Boolean,
+    title: String,
+    fullWidth: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!grid) {
+        item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title) }
+    }
+    val span: LazyGridItemSpanScope.() -> GridItemSpan = {
+        if (grid && !fullWidth) GridItemSpan(1) else GridItemSpan(maxLineSpan)
+    }
+    item(span = span) {
+        SettingsCard(horizontalPadding = if (grid) 0.dp else 16.dp) {
+            if (grid) CardGroupTitle(title)
+            content()
+        }
+    }
+}
+
+/** 网格卡片内部的标题；列表模式仍用卡片外的 SectionLabel */
+@Composable
+private fun CardGroupTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
 
 private fun saveLabel(saving: Boolean, savedAt: Long, error: String?): String = when {
     error != null -> "保存失败：$error"

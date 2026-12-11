@@ -64,6 +64,7 @@ fun AccentPicker() {
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ACCENT_STYLES.forEach { item ->
+                val pop = rememberPopScale(item.key == style.key, 0.8f)
                 FilterChip(
                     selected = item.key == style.key,
                     onClick = { style = item },
@@ -75,7 +76,10 @@ fun AccentPicker() {
                             style = MaterialTheme.typography.labelMedium,
                         )
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).graphicsLayer {
+                        scaleX = pop
+                        scaleY = pop
+                    },
                 )
             }
         }

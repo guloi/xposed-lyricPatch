@@ -29,9 +29,10 @@ fun ChoiceDialog(
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss) {
+    val motion = rememberDialogMotion(onDismiss)
+    Dialog(onDismissRequest = { motion.close() }) {
         Surface(
-            modifier = Modifier.fillMaxWidth().dialogEnter(),
+            modifier = Modifier.fillMaxWidth().then(motion.modifier),
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -47,13 +48,13 @@ fun ChoiceDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .bouncyClick { onSelect(value); onDismiss() }
+                            .bouncyClick { motion.close { onSelect(value) } }
                             .padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
                             selected = value == selected,
-                            onClick = { onSelect(value); onDismiss() },
+                            onClick = { motion.close { onSelect(value) } },
                         )
                         Text(label, style = MaterialTheme.typography.bodyLarge)
                     }

@@ -3,16 +3,20 @@ package com.lyricpatch.lib
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.lyricpatch.ui.UiPrefs
 import kotlin.math.PI
@@ -100,19 +104,51 @@ fun Modifier.bouncyClick(
 }
 
 /**
- * 弹窗入场：从 0.9 倍弹簧放大，透明度跟着进度走。
- * 直接加在 Dialog / AlertDialog 的 modifier 上即可。
+ * 弹窗进出场：入场从 0.9 倍弹簧放大，关闭时先缩回去再真正 dismiss。
+ * 用法：val motion = rememberDialogMotion(onDismiss)
+ *      Dialog(onDismissRequest = { motion.close() }) { Surface(modifier = motion.modifier) { ... } }
+ *      确认 / 取消按钮也用 motion.close { 真正要做的事 }。
  */
-@Composable
-fun Modifier.dialogEnter(): Modifier {
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enter.animateTo(1f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f))
+class DialogMotion internal constructor(
+    private val anim: Animatable<Float, AnimationVector1D>,
+    private val scope: CoroutineScope,
+    private val finish: () -> Unit,
+    val modifier: Modifier,
+) {
+    private var closing = false
+
+    fun close(after: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        after()
+        scope.launch {
+            runCatching {
+                anim.animateTo(
+                    0f,
+                    animationSpec = tween(150, easing = FastOutLinearInEasing),
+                )
+            }
+            finish()
+        }
     }
-    return graphicsLayer {
-        alpha = enter.value.coerceIn(0f, 1f)
-        val scale = 0.9f + 0.135f * enter.value
+}
+
+@Composable
+fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {
+    val anim = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val dismiss = rememberUpdatedState(onDismiss)
+    val modifier = Modifier.graphicsLayer {
+        alpha = anim.value.coerceIn(0f, 1f)
+        val scale = 0.9f + 0.1f * anim.value
         scaleX = scale
         scaleY = scale
     }
+    val motion = remember(anim) {
+        DialogMotion(anim, scope, { dismiss.value() }, modifier)
+    }
+    LaunchedEffect(anim) {
+        anim.animateTo(1f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f))
+    }
+    return motion
 }

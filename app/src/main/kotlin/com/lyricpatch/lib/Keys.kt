@@ -58,4 +58,7 @@ object UiKeys {
     const val UPDATE_CHECK = "update_check"
     /** 把每次 push 自动更新的 ci 构建也算作“有新版” */
     const val UPDATE_CHECK_CI = "update_check_ci"
+
+    /** 设置页用两列网格排列 */
+    const val GRID_LAYOUT = "grid_layout"
 }

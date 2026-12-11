@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,10 +45,14 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.lib.ActionRow
+import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.bouncyClick
+import com.lyricpatch.ui.UiPrefs
 
 /**
- * 设置入口页：分类做成自适应网格，宽屏 / 折叠屏会多排一列。
+ * 设置入口页：默认两列网格，可在「外观 → 布局」里切回单列列表。
  * 点分类进入 [SettingsPage]，外观单独走 [com.lyricpatch.ui.BottomBarActivity]。
  */
 @Composable
@@ -55,8 +60,18 @@ fun SettingsIndexPage(
     modifier: Modifier = Modifier,
     onOpenCategory: (String) -> Unit,
 ) {
+    if (UiPrefs.gridLayout) {
+        SettingsGrid(modifier = modifier, onOpenCategory = onOpenCategory)
+    } else {
+        SettingsList(modifier = modifier, onOpenCategory = onOpenCategory)
+    }
+}
+
+/** 网格模式：两列分类卡片，卡片依次滑入 */
+@Composable
+private fun SettingsGrid(modifier: Modifier, onOpenCategory: (String) -> Unit) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 150.dp),
+        columns = GridCells.Fixed(2),
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -79,7 +94,7 @@ fun SettingsIndexPage(
         }
 
         itemsIndexed(SETTINGS_CATEGORIES, key = { _, item -> item.title }) { index, category ->
-            // 卡片依次滑入：每张晚 45ms，缓动收尾，和整页进场叠在一起
+            // 卡片依次滑入：每张晚 45ms，缓动收尾
             val cardIn = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.delay(index * 45L)
@@ -93,6 +108,44 @@ fun SettingsIndexPage(
                 },
                 onClick = { onOpenCategory(category.title) },
             )
+        }
+    }
+}
+
+/** 列表模式：原来的单列入口 */
+@Composable
+private fun SettingsList(modifier: Modifier, onOpenCategory: (String) -> Unit) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
+    ) {
+        item {
+            Text(
+                "设置",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 36.dp, end = 36.dp, bottom = 4.dp),
+            )
+            Text(
+                "选择要修改的部分",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 36.dp, end = 36.dp, bottom = 18.dp),
+            )
+        }
+
+        item {
+            SettingsCard {
+                SETTINGS_CATEGORIES.forEachIndexed { index, category ->
+                    if (index > 0) RowDivider()
+                    ActionRow(
+                        title = category.title,
+                        subtitle = category.subtitle,
+                        icon = iconOf(category.title),
+                        onClick = { onOpenCategory(category.title) },
+                    )
+                }
+            }
         }
     }
 }

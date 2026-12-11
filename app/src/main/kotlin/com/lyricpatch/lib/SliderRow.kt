@@ -62,7 +62,7 @@ fun SliderRow(
             }
             Spacer(Modifier.width(12.dp))
             Surface(
-                onClick = { editing = true },
+                modifier = Modifier.bouncyClick { editing = true },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
@@ -120,9 +120,10 @@ private fun NumberInputDialog(
     val parsed = text.text.trim().toIntOrNull()
     val valid = parsed != null && parsed in min..max
 
+    val motion = rememberDialogMotion(onDismiss)
     AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.dialogEnter(),
+        onDismissRequest = { motion.close() },
+        modifier = motion.modifier,
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
@@ -140,9 +141,8 @@ private fun NumberInputDialog(
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = {
-                            parsed?.takeIf { it in min..max }?.let {
-                                onConfirm(it)
-                                onDismiss()
+                            parsed?.takeIf { it in min..max }?.let { value ->
+                                motion.close { onConfirm(value) }
                             }
                         },
                     ),
@@ -167,13 +167,10 @@ private fun NumberInputDialog(
             TextButton(
                 enabled = valid,
                 onClick = {
-                    parsed?.let {
-                        onConfirm(it)
-                        onDismiss()
-                    }
+                    parsed?.let { value -> motion.close { onConfirm(value) } }
                 },
             ) { Text("确定") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = { motion.close() }) { Text("取消") } },
     )
 }

@@ -147,6 +147,18 @@ fun BottomBarPage(onBack: () -> Unit) {
                 }
             }
 
+            item { SectionLabel("布局") }
+            item {
+                SettingsCard {
+                    SwitchRow(
+                        title = "网格布局",
+                        subtitle = "设置页用两列网格排列；带滑杆的卡片自动占满整行",
+                        checked = UiPrefs.gridLayout,
+                        onCheckedChange = { UiPrefs.updateGridLayout(it) },
+                    )
+                }
+            }
+
             item { CardNote("改完立即生效。") }
         }
 

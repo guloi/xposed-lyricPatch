@@ -1,6 +1,8 @@
 package com.lyricpatch.pages
 
 import android.text.format.DateFormat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,20 +11,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.rememberPopScale
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.UiPrefs
 
@@ -36,6 +43,12 @@ fun HomePage(modifier: Modifier = Modifier) {
     val uriHandler = LocalUriHandler.current
     val session = ConfigSession.also { it.attach(context) }
     val version = rememberPackageVersion()
+
+    // 首页进场：整页淡入，大卡再用弹簧放大一点
+    val heroIn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        heroIn.animateTo(1f, animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f))
+    }
 
     val savedText = if (session.savedAt > 0) {
         DateFormat.format("yyyy-MM-dd HH:mm", session.savedAt).toString()
@@ -70,6 +83,12 @@ fun HomePage(modifier: Modifier = Modifier) {
                 hookVersion = session.hookVersion,
                 saving = session.saving,
                 error = session.error,
+                modifier = Modifier.graphicsLayer {
+                    alpha = heroIn.value.coerceIn(0f, 1f)
+                    val scale = 0.96f + 0.04f * heroIn.value
+                    scaleX = scale
+                    scaleY = scale
+                },
             )
         }
 
@@ -107,25 +126,48 @@ fun HomePage(modifier: Modifier = Modifier) {
         item { SectionLabel("当前配置") }
         item {
             SettingsCard {
-                InfoLine(
-                    "歌词源",
-                    session.raw(ConfKeys.PROVIDERS).ifBlank { "默认" },
-                    mono = true,
-                )
-                RowDivider()
-                InfoLine(
-                    "翻译源",
-                    session.raw(ConfKeys.TRANSLATION_PROVIDERS).ifBlank { "未指定" },
-                    mono = true,
-                )
-                RowDivider()
-                InfoLine("翻译", onOff(session.flag(ConfKeys.TRANSLATION)))
-                RowDivider()
-                InfoLine("自动补逐字", onOff(session.flag(ConfKeys.AUTO_WORD_TIMING)))
-                RowDivider()
-                InfoLine("长句滚动", onOff(session.flag(ConfKeys.WORD_SCROLL)))
-                RowDivider()
-                InfoLine("日志级别", session.raw(ConfKeys.LOG_LEVEL).ifBlank { "info" })
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ConfigTile(
+                            label = "歌词源",
+                            value = session.raw(ConfKeys.PROVIDERS).ifBlank { "默认" },
+                            mono = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ConfigTile(
+                            label = "翻译源",
+                            value = session.raw(ConfKeys.TRANSLATION_PROVIDERS).ifBlank { "未指定" },
+                            mono = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ConfigTile(
+                            label = "翻译",
+                            value = onOff(session.flag(ConfKeys.TRANSLATION)),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ConfigTile(
+                            label = "自动补逐字",
+                            value = onOff(session.flag(ConfKeys.AUTO_WORD_TIMING)),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ConfigTile(
+                            label = "长句滚动",
+                            value = onOff(session.flag(ConfKeys.WORD_SCROLL)),
+                            modifier = Modifier.weight(1f),
+                        )
+                        ConfigTile(
+                            label = "日志级别",
+                            value = session.raw(ConfKeys.LOG_LEVEL).ifBlank { "info" },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
 
@@ -176,12 +218,13 @@ private fun HomeHero(
     hookVersion: String,
     saving: Boolean,
     error: String?,
+    modifier: Modifier = Modifier,
 ) {
     val gradient = Brush.linearGradient(
         listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary),
     )
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(MaterialTheme.shapes.extraLarge)
             .background(gradient)
             .padding(horizontal = 20.dp, vertical = 22.dp),
@@ -200,6 +243,7 @@ private fun HomeHero(
         )
 
         Spacer(Modifier.height(16.dp))
+        val statusPop = rememberPopScale(active, 1.2f)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("v$version")
             Pill(
@@ -209,6 +253,10 @@ private fun HomeHero(
                     null -> "检测中…"
                 },
                 strong = active == true,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = statusPop
+                    scaleY = statusPop
+                },
             )
             Pill(
                 text = when {
@@ -234,8 +282,9 @@ private fun HomeHero(
 }
 
 @Composable
-private fun Pill(text: String, strong: Boolean = false) {
+private fun Pill(text: String, strong: Boolean = false, modifier: Modifier = Modifier) {
     Surface(
+        modifier = modifier,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = if (strong) 0.32f else 0.18f),
     ) {
@@ -271,6 +320,40 @@ private fun InfoLine(label: String, value: String, mono: Boolean = false) {
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/** 当前配置里的小磁贴：上面小字标签，下面值 */
+@Composable
+private fun ConfigTile(
+    label: String,
+    value: String,
+    mono: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                value.ifBlank { "—" },
+                style = if (mono) {
+                    MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+                } else {
+                    MaterialTheme.typography.titleSmall
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 
