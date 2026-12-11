@@ -2,6 +2,7 @@ package com.lyricpatch.pages
 
 import android.app.ActivityOptions
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,8 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
+import com.lyricpatch.lib.rememberDialogMotion
 import com.lyricpatch.lib.rememberPopScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -41,6 +45,7 @@ import com.lyricpatch.ui.BottomBarActivity
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.SettingsActivity
 import com.lyricpatch.ui.UiPrefs
+import com.lyricpatch.ui.UpdateChecker
 import kotlinx.coroutines.delay
 
 /**
@@ -58,6 +63,26 @@ fun MainPage(reloadKey: Int) {
 
     // 首次进入 / 从分类设置页返回：重新读一次磁盘
     LaunchedEffect(reloadKey) { session.load() }
+
+    // 每次启动检查一次更新；「检测更新」关掉就不查
+    var startupUpdate by remember { mutableStateOf<UpdateChecker.Release?>(null) }
+    LaunchedEffect(Unit) {
+        if (!UiPrefs.updateCheck) return@LaunchedEffect
+        // 等首页先画出来，别和启动动画抢帧
+        delay(1200L)
+        val info = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        }.getOrNull() ?: return@LaunchedEffect
+        val release = runCatching {
+            UpdateChecker.check(
+                current = info.versionName.orEmpty(),
+                currentCode = info.longVersionCode,
+                installedAt = info.lastUpdateTime,
+                includeCi = UiPrefs.updateCheckCi,
+            )
+        }.getOrNull()
+        if (release != null) startupUpdate = release
+    }
 
     // 冷启动进场：内容整体从下方淡入
     val startIn = remember { Animatable(0f) }
@@ -171,6 +196,35 @@ fun MainPage(reloadKey: Int) {
                 content(tab)
             }
         }
+    }
+
+    startupUpdate?.let { release ->
+        val motion = rememberDialogMotion { startupUpdate = null }
+        AlertDialog(
+            onDismissRequest = { motion.close() },
+            modifier = motion.modifier,
+            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+            title = {
+                Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
+            },
+            text = { Text("启动检查到新版本，要去 GitHub 查看并下载吗？") },
+            confirmButton = {
+                BouncyTextButton(
+                    onClick = {
+                        motion.close {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)),
+                                )
+                            }
+                        }
+                    },
+                ) { Text("去查看") }
+            },
+            dismissButton = {
+                BouncyTextButton(onClick = { motion.close() }) { Text("稍后") }
+            },
+        )
     }
 }
 
