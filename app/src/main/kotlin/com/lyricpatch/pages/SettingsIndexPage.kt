@@ -60,10 +60,9 @@ fun SettingsIndexPage(
     modifier: Modifier = Modifier,
     onOpenCategory: (String) -> Unit,
 ) {
-    if (UiPrefs.gridLayout) {
-        SettingsGrid(modifier = modifier, onOpenCategory = onOpenCategory)
-    } else {
-        SettingsList(modifier = modifier, onOpenCategory = onOpenCategory)
+    when {
+        UiPrefs.gridLayout -> SettingsGrid(modifier = modifier, onOpenCategory = onOpenCategory)
+        else -> SettingsList(modifier = modifier, onOpenCategory = onOpenCategory)
     }
 }
 

@@ -1,5 +1,7 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,9 +54,11 @@ fun ListEditDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column {
+            // 增删行时让弹窗高度和列表一起缓动，不会瞬间跳一下
+            Column(Modifier.animateContentSize(animationSpec = spring(stiffness = 500f))) {
                 Column(
                     modifier = Modifier
+                        .animateContentSize(animationSpec = spring(stiffness = 500f))
                         .heightIn(max = 260.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {

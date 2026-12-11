@@ -15,10 +15,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -300,23 +296,9 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
         }
 
         val grid = UiPrefs.gridLayout
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(if (grid) 2 else 1),
-            modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
-                alpha = enter.value
-                translationY = (1f - enter.value) * 18.dp.toPx()
-            },
-            contentPadding = PaddingValues(
-                start = if (grid) 16.dp else 0.dp,
-                end = if (grid) 16.dp else 0.dp,
-                top = 6.dp,
-                bottom = 28.dp,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp),
-            verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp),
-        ) {
+        val sections = mutableListOf<SettingsSection>()
                         if ("数据源" in visibleSections) {
-            sectionItem(grid = grid, title = "数据源") {
+            sections += SettingsSection("数据源") {
                 val providers = session.raw(ConfKeys.PROVIDERS)
                 var editing by remember { mutableStateOf(false) }
                     ValueRow(
@@ -346,7 +328,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
             if ("翻译" in visibleSections) {
-            sectionItem(grid = grid, title = "翻译") {
+            sections += SettingsSection("翻译") {
                 val providers = session.raw(ConfKeys.TRANSLATION_PROVIDERS)
                 val mode = session.raw(ConfKeys.MACHINE_TRANSLATION)
                 var editProviders by remember { mutableStateOf(false) }
@@ -418,7 +400,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("逐字" in visibleSections) {
-            sectionItem(grid = grid, title = "逐字") {
+            sections += SettingsSection("逐字") {
                         SwitchRow(
                             title = "解析增强格式",
                             subtitle = "解析增强 LRC 与 Lyricify Syllable 格式",
@@ -496,7 +478,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
             if ("长句滚动" in visibleSections) {
-            sectionItem(grid = grid, title = "长句滚动") {
+            sections += SettingsSection("长句滚动") {
                         SwitchRow(
                             title = "长句滚动",
                             subtitle = "为逐字模式补充横向滚动",
@@ -566,7 +548,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("应用过滤" in visibleSections) {
-            sectionItem(grid = grid, title = "应用过滤") {
+            sections += SettingsSection("应用过滤") {
                 val white = session.raw(ConfKeys.APP_WHITELIST)
                 val black = session.raw(ConfKeys.APP_BLACKLIST)
                 var editing by remember { mutableStateOf<String?>(null) }
@@ -604,7 +586,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("其他设置" in visibleSections) {
-            sectionItem(grid = grid, title = "其他设置") {
+            sections += SettingsSection("其他设置") {
                     SwitchRow(
                         title = "检测更新",
                         subtitle = "在模块页底部显示「检查更新」",
@@ -646,7 +628,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
             if ("调试" in visibleSections) {
-            sectionItem(grid = grid, title = "调试") {
+            sections += SettingsSection("调试") {
                 // 没写过 log_level 的老配置：按 debug_log 推一个当前值显示
                 val currentLevel = session.raw(ConfKeys.LOG_LEVEL).ifBlank {
                     if (session.flag(ConfKeys.DEBUG_LOG)) "debug" else "info"
@@ -680,63 +662,46 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
             }
 
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                CardNote("改完就生效，不用保存，也不用重启系统界面。")
-            }
-            // 版本号 + 检查更新只在「模块」页露出来，其它分类页不占地方
-            if (catalog.title == "模块") {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            "LyricPatch v$version",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.outline,
-                            textAlign = TextAlign.Center,
-                        )
-                        if (UiPrefs.updateCheck) {
-                            BouncyTextButton(onClick = { checkUpdate() }) {
-                                Text(updateText, style = MaterialTheme.typography.labelMedium)
+        SettingsSectionsLayout(
+            grid = grid,
+            fill = UiPrefs.gridFill,
+            sections = sections,
+            modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
+                alpha = enter.value
+                translationY = (1f - enter.value) * 18.dp.toPx()
+            },
+            contentPadding = when {
+                grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
+                else -> PaddingValues(top = 6.dp, bottom = 28.dp)
+            },
+            footer = {
+                Column {
+                    CardNote("改完就生效，不用保存，也不用重启系统界面。")
+                    if (catalog.title == "模块") {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "LyricPatch v$version",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.outline,
+                                textAlign = TextAlign.Center,
+                            )
+                            if (UiPrefs.updateCheck) {
+                                BouncyTextButton(onClick = { checkUpdate() }) {
+                                    Text(updateText, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 
 
-
-/** 一个设置分组：网格模式下是带标题的卡片，列表模式下是「标签 + 整行卡片」 */
-private fun LazyGridScope.sectionItem(
-    grid: Boolean,
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    if (!grid) {
-        item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title) }
-    }
-    item(span = { if (grid) GridItemSpan(1) else GridItemSpan(maxLineSpan) }) {
-        SettingsCard(horizontalPadding = if (grid) 0.dp else 16.dp) {
-            if (grid) CardGroupTitle(title)
-            content()
-        }
-    }
-}
-
-/** 网格卡片内部的标题；列表模式仍用卡片外的 SectionLabel */
-@Composable
-private fun CardGroupTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
-    )
-}
 
 private fun saveLabel(saving: Boolean, savedAt: Long, error: String?): String = when {
     error != null -> "保存失败：$error"

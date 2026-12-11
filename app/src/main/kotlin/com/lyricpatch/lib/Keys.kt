@@ -61,4 +61,7 @@ object UiKeys {
 
     /** 设置页用两列网格排列 */
     const val GRID_LAYOUT = "grid_layout"
+
+    /** 网格里短卡片下面的空位自动补位 */
+    const val GRID_FILL = "grid_fill"
 }

@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -63,8 +64,31 @@ fun SliderRow(
     onChange: (Int) -> Unit,
 ) {
     if (compact) {
-        // 网格模式：滑杆收成圆环，卡片就能保持半宽
-        CompactDial(title, subtitle, value, range, steps, display, onChange)
+        // 网格模式：滑杆收成圆环，卡片就能保持半宽；点圆环中间输入精确值
+        var editing by remember { mutableStateOf(false) }
+        CompactDial(
+            title = title,
+            subtitle = subtitle,
+            value = value,
+            range = range,
+            steps = steps,
+            display = display,
+            onChange = onChange,
+            onCenterTap = { editing = true },
+        )
+        if (editing) {
+            val lo = range.start.roundToInt()
+            val hi = range.endInclusive.roundToInt()
+            NumberInputDialog(
+                title = title,
+                subtitle = subtitle,
+                initial = value.coerceIn(lo, hi),
+                min = lo,
+                max = hi,
+                onDismiss = { editing = false },
+                onConfirm = onChange,
+            )
+        }
         return
     }
 
@@ -209,6 +233,7 @@ private fun CompactDial(
     steps: Int,
     display: String,
     onChange: (Int) -> Unit,
+    onCenterTap: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -228,7 +253,14 @@ private fun CompactDial(
             )
         }
         Spacer(Modifier.height(10.dp))
-        Dial(value = value, range = range, steps = steps, display = display, onChange = onChange)
+        Dial(
+            value = value,
+            range = range,
+            steps = steps,
+            display = display,
+            onChange = onChange,
+            onCenterTap = onCenterTap,
+        )
     }
 }
 
@@ -239,6 +271,7 @@ private fun Dial(
     steps: Int,
     display: String,
     onChange: (Int) -> Unit,
+    onCenterTap: () -> Unit,
 ) {
     val min = range.start
     val max = range.endInclusive
@@ -247,14 +280,21 @@ private fun Dial(
     val fraction = ((value - min) / span).coerceIn(0f, 1f)
     var sizePx by remember { mutableStateOf(0f) }
 
-    fun pick(offset: Offset): Int {
+    // 圆环只画 135°→405°（下方缺 90°）；点在缺口里不改变数值，
+    // 否则正下方的点会被算成 405°，进度直接拉满。
+    fun distanceOf(offset: Offset): Float {
+        val c = sizePx / 2f
+        return hypot(offset.x - c, offset.y - c)
+    }
+
+    fun pick(offset: Offset): Int? {
         val c = sizePx / 2f
         var deg = Math.toDegrees(
             atan2((offset.y - c).toDouble(), (offset.x - c).toDouble()),
         ).toFloat()
         deg = (deg + 360f) % 360f
-        var sweep = deg - 135f
-        if (sweep < 0f) sweep += 360f
+        if (deg > 45f && deg < 135f) return null
+        val sweep = if (deg <= 45f) deg + 225f else deg - 135f
         val raw = min + (sweep / 270f).coerceIn(0f, 1f) * span
         val snapped = if (step > 0f) {
             min + ((raw - min) / step).roundToInt() * step
@@ -271,16 +311,27 @@ private fun Dial(
             .pointerInput(range, steps) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    onChange(pick(down.position))
+                    val center = sizePx / 2f
+                    val distance = hypot(down.position.x - center, down.position.y - center)
+                    // 只有贴着圆环的那一圈才响应拖动，减少误触
+                    val onRing = distance > sizePx * 0.32f && distance < sizePx * 0.54f
+                    when {
+                        // 中间一小块是“精确输入”热区
+                        distance < sizePx * 0.22f -> onCenterTap()
+                        onRing -> pick(down.position)?.let(onChange)
+                    }
                     down.consume()
+                    if (!onRing) return@awaitEachGesture
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
-                        if (change.positionChanged()) {
-                            onChange(pick(change.position))
-                            change.consume()
+                        if (change.positionChanged() && distanceOf(change.position) in
+                            (sizePx * 0.32f)..(sizePx * 0.54f)
+                        ) {
+                            pick(change.position)?.let(onChange)
                         }
+                        change.consume()
                     }
                 }
             },
@@ -321,6 +372,15 @@ private fun Dial(
                 ),
             )
         }
-        Text(display, style = MaterialTheme.typography.labelLarge)
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Text(
+                display,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
     }
 }

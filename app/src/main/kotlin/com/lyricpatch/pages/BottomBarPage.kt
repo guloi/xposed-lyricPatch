@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -47,121 +46,121 @@ fun BottomBarPage(onBack: () -> Unit) {
             )
         },
     ) { inner ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(inner).graphicsLayer {
+        val grid = UiPrefs.gridLayout
+        val sections = listOf(
+            SettingsSection("配色") {
+                SwitchRow(
+                    title = "莫奈取色",
+                    subtitle = "跟随壁纸生成配色（Android 12 及以上）",
+                    checked = UiPrefs.dynamicColor,
+                    onCheckedChange = { UiPrefs.updateDynamicColor(it) },
+                )
+                SectionBody(!UiPrefs.dynamicColor) {
+                    RowDivider()
+                    AccentPicker()
+                }
+                RowDivider()
+                ValueRow(
+                    title = "色彩风格",
+                    subtitle = "种子色如何映射到主色与三色",
+                    value = UiPrefs.colorStyle.label,
+                    onClick = { pickStyle = true },
+                )
+                RowDivider()
+                ValueRow(
+                    title = "色彩标准",
+                    subtitle = "容器明度档位，2025 对应 Expressive",
+                    value = UiPrefs.colorSpec.label,
+                    onClick = { pickSpec = true },
+                )
+            },
+            SettingsSection("底栏") {
+                SwitchRow(
+                    title = "MD3 样式",
+                    subtitle = "非悬浮时使用 Material3 底栏",
+                    checked = UiPrefs.bottomBarMd3,
+                    onCheckedChange = { UiPrefs.updateBottomBarMd3(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "悬浮底栏",
+                    subtitle = "浮在页面底部，选中项是圆角胶囊",
+                    checked = UiPrefs.floatingBottomBar,
+                    onCheckedChange = { UiPrefs.updateFloatingBottomBar(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "显示文字",
+                    subtitle = "关闭后只显示图标",
+                    checked = UiPrefs.bottomBarLabels,
+                    onCheckedChange = { UiPrefs.updateBottomBarLabels(it) },
+                )
+            },
+            SettingsSection("动画") {
+                SwitchRow(
+                    title = "首页背景渐变",
+                    subtitle = "从主题色淡出到普通背景",
+                    checked = UiPrefs.homeGradient,
+                    onCheckedChange = { UiPrefs.updateHomeGradient(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "标签切换动画",
+                    subtitle = "首页和设置之间横向滑入并弹一下",
+                    checked = UiPrefs.tabAnimation,
+                    onCheckedChange = { UiPrefs.updateTabAnimation(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "页面过渡",
+                    subtitle = "打开分类设置时滑动切入",
+                    checked = UiPrefs.pageTransition,
+                    onCheckedChange = { UiPrefs.updatePageTransition(it) },
+                )
+                RowDivider()
+                SliderRow(
+                    title = "回弹幅度",
+                    subtitle = "按钮、开关和选项弹一下的幅度，0 为关闭",
+                    value = UiPrefs.bouncePercent,
+                    range = 0f..30f,
+                    steps = 29,
+                    display = if (UiPrefs.bouncePercent <= 0) "关闭"
+                    else "${UiPrefs.bouncePercent}%",
+                    compact = grid,
+                    onChange = { UiPrefs.updateBounce(it) },
+                )
+            },
+            SettingsSection("布局") {
+                SwitchRow(
+                    title = "网格布局",
+                    subtitle = "设置页用两列卡片排列",
+                    checked = UiPrefs.gridLayout,
+                    onCheckedChange = { UiPrefs.updateGridLayout(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "填满空位",
+                    subtitle = "短卡片下面的空位由后面的卡片补上，不留大片空白",
+                    checked = UiPrefs.gridFill,
+                    onCheckedChange = { UiPrefs.updateGridFill(it) },
+                )
+            },
+        )
+
+        SettingsSectionsLayout(
+            grid = grid,
+            fill = UiPrefs.gridFill,
+            sections = sections,
+            modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
                 alpha = enter.value
                 translationY = (1f - enter.value) * 18.dp.toPx()
             },
-            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
-        ) {
-            item { SectionLabel("配色") }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = "莫奈取色",
-                        subtitle = "跟随壁纸生成配色（Android 12 及以上）",
-                        checked = UiPrefs.dynamicColor,
-                        onCheckedChange = { UiPrefs.updateDynamicColor(it) },
-                    )
-                    SectionBody(!UiPrefs.dynamicColor) {
-                        RowDivider()
-                        AccentPicker()
-                    }
-                    RowDivider()
-                    ValueRow(
-                        title = "色彩风格",
-                        subtitle = "种子色如何映射到主色与三色",
-                        value = UiPrefs.colorStyle.label,
-                        onClick = { pickStyle = true },
-                    )
-                    RowDivider()
-                    ValueRow(
-                        title = "色彩标准",
-                        subtitle = "容器明度档位，2025 对应 Expressive",
-                        value = UiPrefs.colorSpec.label,
-                        onClick = { pickSpec = true },
-                    )
-                }
-            }
-
-            item { SectionLabel("底栏") }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = "MD3 样式",
-                        subtitle = "非悬浮时使用 Material3 底栏",
-                        checked = UiPrefs.bottomBarMd3,
-                        onCheckedChange = { UiPrefs.updateBottomBarMd3(it) },
-                    )
-                    RowDivider()
-                    SwitchRow(
-                        title = "悬浮底栏",
-                        subtitle = "浮在页面底部，选中项是圆角胶囊",
-                        checked = UiPrefs.floatingBottomBar,
-                        onCheckedChange = { UiPrefs.updateFloatingBottomBar(it) },
-                    )
-                    RowDivider()
-                    SwitchRow(
-                        title = "显示文字",
-                        subtitle = "关闭后只显示图标",
-                        checked = UiPrefs.bottomBarLabels,
-                        onCheckedChange = { UiPrefs.updateBottomBarLabels(it) },
-                    )
-                }
-            }
-
-            item { SectionLabel("动画") }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = "首页背景渐变",
-                        subtitle = "从主题色淡出到普通背景",
-                        checked = UiPrefs.homeGradient,
-                        onCheckedChange = { UiPrefs.updateHomeGradient(it) },
-                    )
-                    RowDivider()
-                    SwitchRow(
-                        title = "标签切换动画",
-                        subtitle = "首页和设置之间淡入淡出",
-                        checked = UiPrefs.tabAnimation,
-                        onCheckedChange = { UiPrefs.updateTabAnimation(it) },
-                    )
-                    RowDivider()
-                    SwitchRow(
-                        title = "页面过渡",
-                        subtitle = "打开分类设置时淡入",
-                        checked = UiPrefs.pageTransition,
-                        onCheckedChange = { UiPrefs.updatePageTransition(it) },
-                    )
-                    RowDivider()
-                    SliderRow(
-                        title = "回弹幅度",
-                        subtitle = "按钮、开关和选项弹一下的幅度，0 为关闭",
-                        value = UiPrefs.bouncePercent,
-                        range = 0f..30f,
-                        steps = 29,
-                        display = if (UiPrefs.bouncePercent <= 0) "关闭"
-                        else "${UiPrefs.bouncePercent}%",
-                        onChange = { UiPrefs.updateBounce(it) },
-                    )
-                }
-            }
-
-            item { SectionLabel("布局") }
-            item {
-                SettingsCard {
-                    SwitchRow(
-                        title = "网格布局",
-                        subtitle = "设置页用两列网格排列；带滑杆的卡片自动占满整行",
-                        checked = UiPrefs.gridLayout,
-                        onCheckedChange = { UiPrefs.updateGridLayout(it) },
-                    )
-                }
-            }
-
-            item { CardNote("改完立即生效。") }
-        }
-
+            contentPadding = when {
+                grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
+                else -> PaddingValues(top = 6.dp, bottom = 28.dp)
+            },
+            footer = { CardNote("改完立即生效。") },
+        )
         if (pickStyle) {
             ChoiceDialog(
                 title = "色彩风格",
