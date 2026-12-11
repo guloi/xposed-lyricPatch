@@ -24,7 +24,7 @@ fun SettingsCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
-        modifier = Modifier.padding(vertical = 8.dp),
+        modifier = Modifier.padding(vertical = 16.dp),
         content = content
         )
     }
