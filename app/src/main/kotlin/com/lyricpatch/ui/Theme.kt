@@ -13,10 +13,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -29,8 +25,6 @@ import androidx.core.graphics.ColorUtils
 import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
 import com.lyricpatch.lib.LocalTouchDebug
-import com.lyricpatch.lib.TouchDebugOverlay
-import com.lyricpatch.lib.TouchDebugState
 import com.lyricpatch.lib.color.accentColor
 
 /** 按 HSL 从一个种子色推派生色，省掉 material-color-utilities 依赖 */
@@ -199,19 +193,13 @@ fun LyricPatchTheme(
     } else {
         seededScheme(UiPrefs.accent, UiPrefs.colorStyle, UiPrefs.colorSpec, dark)
     }
-    val debug = remember(UiPrefs.touchDebug) {
-        if (UiPrefs.touchDebug) TouchDebugState() else null
-    }
     MaterialTheme(
         colorScheme = scheme,
         typography = ExpressiveTypography,
         shapes = ExpressiveShapes,
     ) {
-        CompositionLocalProvider(LocalTouchDebug provides debug) {
-            Box(Modifier.fillMaxSize()) {
-                content()
-                if (debug != null) TouchDebugOverlay(debug)
-            }
+        CompositionLocalProvider(LocalTouchDebug provides UiPrefs.touchDebug) {
+            content()
         }
     }
 }

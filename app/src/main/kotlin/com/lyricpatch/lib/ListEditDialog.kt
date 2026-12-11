@@ -1,5 +1,10 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,7 +72,7 @@ fun ListEditDialog(
                 }
                 lastCount = items.size
             }
-            // 高度直接跟着行数走：动画会和对话框裁剪打架，出现文字被切、列表跳动
+            // 高度直接跟着行数走；新增行自己淡入展开，不整体动画高度（会和对话框裁剪打架）
             Column {
                 Column(
                     modifier = Modifier
@@ -75,6 +80,7 @@ fun ListEditDialog(
                         .verticalScroll(scrollState),
                 ) {
                     items.forEachIndexed { index, value ->
+                        RowEnter {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = value,
@@ -101,6 +107,7 @@ fun ListEditDialog(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                        }
                         }
                     }
                 }
@@ -136,4 +143,16 @@ fun ListEditDialog(
         },
         dismissButton = { BouncyTextButton(onClick = { motion.close() }) { Text("取消") } },
     )
+}
+
+/** 新增一行时淡入并向下撑开，避免整段高度突然跳 */
+@Composable
+private fun RowEnter(content: @Composable () -> Unit) {
+    val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(
+        visibleState = visible,
+        enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+    ) {
+        content()
+    }
 }
