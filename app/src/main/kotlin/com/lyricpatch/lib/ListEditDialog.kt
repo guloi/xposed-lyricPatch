@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// 内部类，用来保存输入内容以及当前行的可见状态
+/** 内部类，用来保存输入内容以及当前行的可见状态 */
 private class EditItem(text: String) {
     var text by mutableStateOf(text)
     var visible by mutableStateOf(true)
@@ -67,9 +67,8 @@ fun ListEditDialog(
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
             val scrollState = rememberScrollState()
-            
-            // 监听可见项的数量，如果增加则自动滚到底部
             val visibleCount = items.count { it.visible }
+            
             LaunchedEffect(visibleCount) {
                 withFrameNanos { }
                 if (scrollState.maxValue > 0) {
@@ -89,12 +88,14 @@ fun ListEditDialog(
                             enter = fadeIn(tween(140)) + expandVertically(tween(160)),
                             exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 3.dp) // padding放外层
+                            ) {
                                 OutlinedTextField(
                                     value = item.text,
                                     onValueChange = { item.text = it },
-                                    modifier = Modifier.weight(1f).touchDebug()
-                                        .padding(vertical = 3.dp),
+                                    modifier = Modifier.weight(1f), // 去掉了 touchDebug()，它自带边框
                                     singleLine = true,
                                     shape = MaterialTheme.shapes.medium,
                                     placeholder = {
@@ -107,9 +108,7 @@ fun ListEditDialog(
                                 )
                                 BouncyIconButton(
                                     onClick = {
-                                        // 1. 先触发退出动画
                                         item.visible = false
-                                        // 2. 等动画播完（160ms）后，真正从列表中移除
                                         scope.launch {
                                             delay(160)
                                             items.remove(item)
@@ -118,7 +117,6 @@ fun ListEditDialog(
                                             }
                                         }
                                     },
-                                    // 注意：计数时要排除正在消失的行
                                     enabled = items.count { it.visible } > 1,
                                 ) {
                                     Icon(
@@ -137,9 +135,19 @@ fun ListEditDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BouncyTextButton(onClick = { items.add(EditItem("")) }) { Text("添加一行") }
+                    BouncyTextButton(
+                        onClick = {
+                            val newItem = EditItem("")
+                            newItem.visible = false // 先设为不可见
+                            items.add(newItem)
+                            scope.launch {
+                                withFrameNanos { } // 等待布局渲染一帧
+                                newItem.visible = true // 触发入场动画
+                            }
+                        }
+                    ) { Text("添加一行") }
+                    
                     Text(
-                        // 计数时只统计可见且内容不为空的项
                         "${items.count { it.visible && it.text.isNotBlank() }} 项",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -158,7 +166,6 @@ fun ListEditDialog(
             BouncyTextButton(
                 onClick = {
                     motion.close {
-                        // 提交时只提取可见的项
                         onConfirm(items.filter { it.visible }.map { it.text.trim() }.filter { it.isNotEmpty() })
                     }
                 },
