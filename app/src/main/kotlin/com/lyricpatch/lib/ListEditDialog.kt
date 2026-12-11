@@ -74,7 +74,7 @@ fun ListEditDialog(
                                     )
                                 },
                             )
-                            IconButton(
+                            BouncyIconButton(
                                 onClick = { items.removeAt(index) },
                                 enabled = items.size > 1,
                             ) {
@@ -93,7 +93,7 @@ fun ListEditDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { items.add("") }) { Text("添加一行") }
+                    BouncyTextButton(onClick = { items.add("") }) { Text("添加一行") }
                     Text(
                         "${items.count { it.isNotBlank() }} 项",
                         style = MaterialTheme.typography.labelMedium,
@@ -109,7 +109,7 @@ fun ListEditDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            BouncyTextButton(
                 onClick = {
                     motion.close {
                         onConfirm(items.map { it.trim() }.filter { it.isNotEmpty() })
@@ -117,6 +117,6 @@ fun ListEditDialog(
                 },
             ) { Text("确定") }
         },
-        dismissButton = { TextButton(onClick = { motion.close() }) { Text("取消") } },
+        dismissButton = { BouncyTextButton(onClick = { motion.close() }) { Text("取消") } },
     )
 }

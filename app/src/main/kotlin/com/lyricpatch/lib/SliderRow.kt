@@ -1,10 +1,17 @@
 package com.lyricpatch.lib
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
@@ -31,7 +45,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** 带右侧数值气泡的滑杆行；点数值气泡可以直接输入精确值 */
 @Composable
@@ -42,8 +59,15 @@ fun SliderRow(
     range: ClosedFloatingPointRange<Float>,
     steps: Int,
     display: String,
+    compact: Boolean = false,
     onChange: (Int) -> Unit,
 ) {
+    if (compact) {
+        // 网格模式：滑杆收成圆环，卡片就能保持半宽
+        CompactDial(title, subtitle, value, range, steps, display, onChange)
+        return
+    }
+
     var editing by remember { mutableStateOf(false) }
     val min = range.start.roundToInt()
     val max = range.endInclusive.roundToInt()
@@ -164,13 +188,139 @@ private fun NumberInputDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            BouncyTextButton(
                 enabled = valid,
                 onClick = {
                     parsed?.let { value -> motion.close { onConfirm(value) } }
                 },
             ) { Text("确定") }
         },
-        dismissButton = { TextButton(onClick = { motion.close() }) { Text("取消") } },
+        dismissButton = { BouncyTextButton(onClick = { motion.close() }) { Text("取消") } },
     )
+}
+
+/** 网格卡片里的紧凑滑杆：一个可拖动的圆环，中间显示当前值 */
+@Composable
+private fun CompactDial(
+    title: String,
+    subtitle: String?,
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    display: String,
+    onChange: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Dial(value = value, range = range, steps = steps, display = display, onChange = onChange)
+    }
+}
+
+@Composable
+private fun Dial(
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    display: String,
+    onChange: (Int) -> Unit,
+) {
+    val min = range.start
+    val max = range.endInclusive
+    val span = (max - min).takeIf { it > 0f } ?: 1f
+    val step = if (steps > 0) span / (steps + 1) else 0f
+    val fraction = ((value - min) / span).coerceIn(0f, 1f)
+    var sizePx by remember { mutableStateOf(0f) }
+
+    fun pick(offset: Offset): Int {
+        val c = sizePx / 2f
+        var deg = Math.toDegrees(
+            atan2((offset.y - c).toDouble(), (offset.x - c).toDouble()),
+        ).toFloat()
+        deg = (deg + 360f) % 360f
+        var sweep = deg - 135f
+        if (sweep < 0f) sweep += 360f
+        val raw = min + (sweep / 270f).coerceIn(0f, 1f) * span
+        val snapped = if (step > 0f) {
+            min + ((raw - min) / step).roundToInt() * step
+        } else {
+            raw
+        }
+        return snapped.roundToInt().coerceIn(min.roundToInt(), max.roundToInt())
+    }
+
+    Box(
+        modifier = Modifier
+            .size(104.dp)
+            .onSizeChanged { sizePx = it.width.toFloat() }
+            .pointerInput(range, steps) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    onChange(pick(down.position))
+                    down.consume()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        if (change.positionChanged()) {
+                            onChange(pick(change.position))
+                            change.consume()
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val track = MaterialTheme.colorScheme.surfaceVariant
+        val active = MaterialTheme.colorScheme.primary
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 9.dp.toPx()
+            val topLeft = Offset(stroke / 2f, stroke / 2f)
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = track,
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = active,
+                startAngle = 135f,
+                sweepAngle = 270f * fraction,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            val angle = Math.toRadians((135f + 270f * fraction).toDouble())
+            val radius = (size.minDimension - stroke) / 2f
+            drawCircle(
+                color = active,
+                radius = stroke * 0.8f,
+                center = Offset(
+                    size.width / 2f + radius * cos(angle).toFloat(),
+                    size.height / 2f + radius * sin(angle).toFloat(),
+                ),
+            )
+        }
+        Text(display, style = MaterialTheme.typography.labelLarge)
+    }
 }

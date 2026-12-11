@@ -17,7 +17,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
@@ -229,7 +228,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                BouncyTextButton(
                     onClick = {
                         resetMotion.close {
                             session.reset()
@@ -243,7 +242,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                 ) { Text("恢复默认") }
             },
             dismissButton = {
-                TextButton(onClick = { resetMotion.close() }) { Text("取消") }
+                BouncyTextButton(onClick = { resetMotion.close() }) { Text("取消") }
             },
         )
     }
@@ -257,10 +256,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             onDismissRequest = { crashMotion.close() },
             modifier = crashMotion.modifier,
             confirmButton = {
-                TextButton(onClick = { crashMotion.close() }) { Text("知道了") }
+                BouncyTextButton(onClick = { crashMotion.close() }) { Text("知道了") }
             },
             dismissButton = {
-                TextButton(
+                BouncyTextButton(
                     onClick = {
                         crashMotion.close {
                             clipboard.setText(AnnotatedString(crashText.orEmpty()))
@@ -419,7 +418,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
                         if ("逐字" in visibleSections) {
-            sectionItem(grid = grid, title = "逐字", fullWidth = true) {
+            sectionItem(grid = grid, title = "逐字") {
                         SwitchRow(
                             title = "解析增强格式",
                             subtitle = "解析增强 LRC 与 Lyricify Syllable 格式",
@@ -472,6 +471,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             steps = 39,
                             display = session.number(ConfKeys.WORD_TIMING_MAX_CHARS)
                                 .let { if (it <= 0) "不限" else "$it 字" },
+                            compact = grid,
                             onChange = { session.setNumber(ConfKeys.WORD_TIMING_MAX_CHARS, it) },
                         )
                         RowDivider()
@@ -487,6 +487,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                 offset > 0 -> "+${offset}ms"
                                 else -> "${offset}ms"
                             },
+                            compact = grid,
                             onChange = {
                                 session.setNumber(ConfKeys.WORD_TIMING_OFFSET, it)
                             },
@@ -495,7 +496,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
             if ("长句滚动" in visibleSections) {
-            sectionItem(grid = grid, title = "长句滚动", fullWidth = true) {
+            sectionItem(grid = grid, title = "长句滚动") {
                         SwitchRow(
                             title = "长句滚动",
                             subtitle = "为逐字模式补充横向滚动",
@@ -528,6 +529,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                     steps = 17,
                                     display = session.number(ConfKeys.WORD_SCROLL_START_PCT)
                                         .let { if (it <= 0) "自动" else "${it}%" },
+                                    compact = grid,
                                     onChange = {
                                         session.setNumber(ConfKeys.WORD_SCROLL_START_PCT, it)
                                     },
@@ -543,6 +545,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             steps = 15,
                             display = session.number(ConfKeys.WORD_SCROLL_SPEED)
                                 .let { if (it <= 0) "自动" else "${it}px" },
+                            compact = grid,
                             onChange = { session.setNumber(ConfKeys.WORD_SCROLL_SPEED, it) },
                         )
                         RowDivider()
@@ -554,11 +557,11 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             range = 0f..2000f,
                             steps = 19,
                             display = "${delayMs}ms",
+                            compact = grid,
                             onChange = {
                                 session.setNumber(ConfKeys.WORD_SCROLL_DELAY, it)
                             },
                         )
-                    CardNote("逐字模式不会自动滚动，超出部分会被裁切。")
             }
             }
 
@@ -694,7 +697,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             textAlign = TextAlign.Center,
                         )
                         if (UiPrefs.updateCheck) {
-                            TextButton(onClick = { checkUpdate() }) {
+                            BouncyTextButton(onClick = { checkUpdate() }) {
                                 Text(updateText, style = MaterialTheme.typography.labelMedium)
                             }
                         }
@@ -711,16 +714,12 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
 private fun LazyGridScope.sectionItem(
     grid: Boolean,
     title: String,
-    fullWidth: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!grid) {
         item(span = { GridItemSpan(maxLineSpan) }) { SectionLabel(title) }
     }
-    val span: LazyGridItemSpanScope.() -> GridItemSpan = {
-        if (grid && !fullWidth) GridItemSpan(1) else GridItemSpan(maxLineSpan)
-    }
-    item(span = span) {
+    item(span = { if (grid) GridItemSpan(1) else GridItemSpan(maxLineSpan) }) {
         SettingsCard(horizontalPadding = if (grid) 0.dp else 16.dp) {
             if (grid) CardGroupTitle(title)
             content()
