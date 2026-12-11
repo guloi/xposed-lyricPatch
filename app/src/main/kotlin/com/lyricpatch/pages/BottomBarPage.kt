@@ -141,10 +141,11 @@ fun BottomBarPage(onBack: () -> Unit) {
             grid = grid,
             fill = UiPrefs.gridFill,
             sections = sections,
-            modifier = Modifier.fillMaxSize().padding(inner),
+            //modifier = Modifier.fillMaxSize().padding(inner),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = when {
                 grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
-                else -> PaddingValues(top = 6.dp, bottom = 28.dp)
+                else -> PaddingValues(top = inner.calculateTopPadding() + 20.dp, bottom = inner.calculateBottomPadding() + 38.dp)
             },
             footer = { CardNote("改完立即生效。") },
         )
