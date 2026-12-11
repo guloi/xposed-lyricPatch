@@ -2,12 +2,21 @@ package com.lyricpatch.pages
 
 import android.app.ActivityOptions
 import android.content.Intent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -47,15 +56,14 @@ fun MainPage(reloadKey: Int) {
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
-    // 切标签时整页轻轻弹一下；关掉「标签切换动画」就不播
-    val pagePop = remember { Animatable(1f) }
-    LaunchedEffect(tab) {
-        pagePop.snapTo(0.97f)
-        pagePop.animateTo(1f, animationSpec = bouncy())
-    }
-
     // 首次进入 / 从分类设置页返回：重新读一次磁盘
     LaunchedEffect(reloadKey) { session.load() }
+
+    // 冷启动进场：内容整体从下方淡入
+    val startIn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        startIn.animateTo(1f, animationSpec = tween(300, easing = FastOutSlowInEasing))
+    }
 
     // 每 10 秒探一次 hook 是否活着
     LaunchedEffect(Unit) {
@@ -131,14 +139,33 @@ fun MainPage(reloadKey: Int) {
 
         Box(
             Modifier.graphicsLayer {
-                val scale = if (UiPrefs.tabAnimation) pagePop.value else 1f
-                scaleX = scale
-                scaleY = scale
+                alpha = startIn.value
+                translationY = (1f - startIn.value) * 14.dp.toPx()
             },
         ) {
             if (UiPrefs.tabAnimation) {
-                Crossfade(targetState = tab, animationSpec = tween(180), label = "tab") {
-                    content(it)
+                // 切换时横向滑入 + 淡入 + 弹簧缩放：缓动负责位移，弹簧负责收尾的弹性
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        val enter = slideInHorizontally(
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            initialOffsetX = { it * dir / 10 },
+                        ) + fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
+                            scaleIn(
+                                initialScale = 0.94f,
+                                animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
+                            )
+                        val exit = slideOutHorizontally(
+                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            targetOffsetX = { -it * dir / 14 },
+                        ) + fadeOut(tween(150))
+                        enter togetherWith exit
+                    },
+                    label = "tab",
+                ) { current ->
+                    content(current)
                 }
             } else {
                 content(tab)

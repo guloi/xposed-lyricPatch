@@ -6,6 +6,8 @@ import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +96,12 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     val visibleSections = catalog.sections
+
+    // 进分类页：内容从下方 18dp 滑入并淡入
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, animationSpec = tween(280, easing = FastOutSlowInEasing))
+    }
 
     val version = remember(context) {
         runCatching {
@@ -282,7 +291,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(inner),
+            modifier = Modifier.fillMaxSize().padding(inner).graphicsLayer {
+                alpha = enter.value
+                translationY = (1f - enter.value) * 18.dp.toPx()
+            },
             contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
         ) {
                         if ("数据源" in visibleSections) {

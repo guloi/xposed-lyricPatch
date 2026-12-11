@@ -1,69 +1,150 @@
 package com.lyricpatch.pages
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.lyricpatch.lib.ActionRow
-import com.lyricpatch.lib.RowDivider
-import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.bouncyClick
 
 /**
- * 设置入口页：展示各个分类，点进分类才是具体设置项。
+ * 设置入口页：分类做成自适应网格，宽屏 / 折叠屏会多排一列。
+ * 点分类进入 [SettingsPage]，外观单独走 [com.lyricpatch.ui.BottomBarActivity]。
  */
 @Composable
 fun SettingsIndexPage(
     modifier: Modifier = Modifier,
     onOpenCategory: (String) -> Unit,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
+    // 进场：整页从下方 20dp 滑入并淡入，缓动收尾
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, animationSpec = tween(320, easing = FastOutSlowInEasing))
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 150.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .graphicsLayer {
+                alpha = enter.value
+                translationY = (1f - enter.value) * 20.dp.toPx()
+            },
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Text(
-                "设置",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 26.dp, end = 26.dp, bottom = 4.dp),
-            )
-            Text(
-                "选择要修改的部分",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 26.dp, end = 26.dp, bottom = 18.dp),
-            )
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp)) {
+                Text(
+                    "设置",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "选择要修改的部分",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
 
-        item {
-            SettingsCard {
-                SETTINGS_CATEGORIES.forEachIndexed { index, category ->
-                    if (index > 0) RowDivider()
-                    ActionRow(
-                        title = category.title,
-                        subtitle = category.subtitle,
-                        icon = iconOf(category.title),
-                        onClick = { onOpenCategory(category.title) },
-                    )
-                }
+        itemsIndexed(SETTINGS_CATEGORIES, key = { _, item -> item.title }) { index, category ->
+            // 卡片依次滑入：每张晚 45ms，缓动收尾，和整页进场叠在一起
+            val cardIn = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                kotlinx.coroutines.delay(index * 45L)
+                cardIn.animateTo(1f, animationSpec = tween(300, easing = FastOutSlowInEasing))
             }
+            CategoryCard(
+                category = category,
+                modifier = Modifier.graphicsLayer {
+                    alpha = cardIn.value
+                    translationY = (1f - cardIn.value) * 16.dp.toPx()
+                },
+                onClick = { onOpenCategory(category.title) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CategoryCard(
+    category: SettingsCategory,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.extraLarge
+    Surface(
+        modifier = modifier.fillMaxWidth().clip(shape).bouncyClick(onClick = onClick),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Box(
+                modifier = Modifier.size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    iconOf(category.title),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(category.title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                category.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }
