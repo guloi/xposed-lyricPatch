@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
@@ -36,12 +39,16 @@ data class TouchDebugZone(
 
 /** 收集所有可点区域的屏幕坐标，统一由 overlay 画在最上层 */
 class TouchDebugState internal constructor() {
-    internal data class Entry(val bounds: Rect, val zones: List<TouchDebugZone>)
+    internal data class Entry(
+        val bounds: Rect,
+        val coords: LayoutCoordinates,
+        val zones: List<TouchDebugZone>,
+    )
 
     internal val boxes = mutableStateMapOf<Any, Entry>()
 
-    internal fun put(key: Any, bounds: Rect, zones: List<TouchDebugZone>) {
-        boxes[key] = Entry(bounds, zones)
+    internal fun put(key: Any, coords: LayoutCoordinates, zones: List<TouchDebugZone>) {
+        boxes[key] = Entry(coords.boundsInWindow(), coords, zones)
     }
 
     internal fun remove(key: Any) {
@@ -66,7 +73,7 @@ fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList()): Modifier {
         }
         Modifier.onGloballyPositioned { coords ->
             if (coords.isAttached) {
-                state.put(key, coords.boundsInRoot(), currentZones.value)
+                state.put(key, coords, currentZones.value)
             }
         }
     }
@@ -76,6 +83,16 @@ fun Modifier.touchDebug(zones: List<TouchDebugZone> = emptyList()): Modifier {
 @Composable
 fun TouchDebugOverlay(state: TouchDebugState) {
     val color = MaterialTheme.colorScheme.primary
+    // 组件被移除后下一帧就清掉，不等 dispose 回调
+    LaunchedEffect(state) {
+        while (true) {
+            withFrameNanos { }
+            state.boxes.entries
+                .filter { !it.value.coords.isAttached }
+                .map { it.key }
+                .forEach(state::remove)
+        }
+    }
     var origin by remember { mutableStateOf(Offset.Zero) }
     Canvas(
         Modifier.fillMaxSize()
@@ -85,6 +102,7 @@ fun TouchDebugOverlay(state: TouchDebugState) {
         state.boxes.values.forEach { entry ->
             val rect = entry.bounds.translate(-origin.x, -origin.y)
             if (rect.width <= 0f || rect.height <= 0f) return@forEach
+            if (!entry.coords.isAttached) return@forEach
             drawRoundRect(
                 color = color,
                 topLeft = Offset(rect.left, rect.top),
