@@ -67,7 +67,8 @@ fun ListEditDialog(
                             OutlinedTextField(
                                 value = value,
                                 onValueChange = { items[index] = it },
-                                modifier = Modifier.weight(1f).padding(vertical = 3.dp),
+                                modifier = Modifier.weight(1f).touchDebug()
+                                    .padding(vertical = 3.dp),
                                 singleLine = true,
                                 shape = MaterialTheme.shapes.medium,
                                 placeholder = {

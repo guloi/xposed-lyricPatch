@@ -49,7 +49,7 @@ fun ChoiceRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    modifier = Modifier.weight(1f).graphicsLayer {
+                    modifier = Modifier.weight(1f).touchDebug().graphicsLayer {
                         scaleX = pop
                         scaleY = pop
                     },

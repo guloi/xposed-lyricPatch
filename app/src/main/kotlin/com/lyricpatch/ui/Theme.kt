@@ -12,6 +12,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
+import com.lyricpatch.lib.LocalTouchDebug
 import com.lyricpatch.lib.color.accentColor
 
 /** 按 HSL 从一个种子色推派生色，省掉 material-color-utilities 依赖 */
@@ -191,10 +193,12 @@ fun LyricPatchTheme(
     } else {
         seededScheme(UiPrefs.accent, UiPrefs.colorStyle, UiPrefs.colorSpec, dark)
     }
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = ExpressiveTypography,
-        shapes = ExpressiveShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalTouchDebug provides UiPrefs.touchDebug) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = ExpressiveTypography,
+            shapes = ExpressiveShapes,
+            content = content,
+        )
+    }
 }

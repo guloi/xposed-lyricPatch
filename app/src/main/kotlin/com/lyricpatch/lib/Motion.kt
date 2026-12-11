@@ -83,6 +83,7 @@ fun Modifier.bouncyClick(
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     return this
+        .touchDebug()
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value

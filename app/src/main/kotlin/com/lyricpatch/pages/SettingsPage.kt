@@ -642,6 +642,13 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         onClick = { picking = true },
                     )
                     RowDivider()
+                    SwitchRow(
+                        title = "显示可触摸区域",
+                        subtitle = "调试用：把所有可点区域描一圈线",
+                        checked = UiPrefs.touchDebug,
+                        onCheckedChange = { UiPrefs.updateTouchDebug(it) },
+                    )
+                    RowDivider()
                     InfoRow(
                         title = "SystemUI 侧",
                         value = when (session.active) {

@@ -1,7 +1,6 @@
 package com.lyricpatch.lib
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,7 +18,7 @@ import androidx.compose.ui.unit.dp
 /** 一个设置分组：标题 + 卡片内容 */
 class SettingsSection(
     val title: String,
-    val content: @Composable ColumnScope.() -> Unit,
+    val content: @Composable () -> Unit,
 )
 
 /**

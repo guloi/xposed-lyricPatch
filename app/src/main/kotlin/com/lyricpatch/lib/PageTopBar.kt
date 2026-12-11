@@ -49,7 +49,7 @@ fun PageTopBar(
             IconButton(
                 onClick = onBack,
                 interactionSource = backInteraction,
-                modifier = Modifier.graphicsLayer {
+                modifier = Modifier.touchDebug().graphicsLayer {
                     scaleX = backScale
                     scaleY = backScale
                 },

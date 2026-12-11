@@ -64,4 +64,7 @@ object UiKeys {
 
     /** 网格里短卡片下面的空位自动补位 */
     const val GRID_FILL = "grid_fill"
+
+    /** 调试：描出所有可触摸区域 */
+    const val TOUCH_DEBUG = "touch_debug"
 }

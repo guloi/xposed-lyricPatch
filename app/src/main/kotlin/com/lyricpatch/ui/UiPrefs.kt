@@ -50,6 +50,9 @@ object UiPrefs {
     var gridFill by mutableStateOf(true)
         private set
 
+    var touchDebug by mutableStateOf(false)
+        private set
+
     // 首页 / 页面动画
     var homeGradient by mutableStateOf(false)
         private set
@@ -83,6 +86,7 @@ object UiPrefs {
         bottomBarLabels = p.getBoolean(UiKeys.BOTTOM_BAR_LABELS, true)
         gridLayout = p.getBoolean(UiKeys.GRID_LAYOUT, true)
         gridFill = p.getBoolean(UiKeys.GRID_FILL, true)
+        touchDebug = p.getBoolean(UiKeys.TOUCH_DEBUG, false)
         homeGradient = p.getBoolean(UiKeys.HOME_GRADIENT, false)
         tabAnimation = p.getBoolean(UiKeys.TAB_ANIMATION, true)
         pageTransition = p.getBoolean(UiKeys.PAGE_TRANSITION, true)
@@ -140,6 +144,11 @@ object UiPrefs {
         prefs?.edit()?.putBoolean(UiKeys.GRID_FILL, on)?.apply()
     }
 
+    fun updateTouchDebug(on: Boolean) {
+        touchDebug = on
+        prefs?.edit()?.putBoolean(UiKeys.TOUCH_DEBUG, on)?.apply()
+    }
+
     fun updateHomeGradient(on: Boolean) {
         homeGradient = on
         prefs?.edit()?.putBoolean(UiKeys.HOME_GRADIENT, on)?.apply()
@@ -177,6 +186,7 @@ object UiPrefs {
         put(UiKeys.BOTTOM_BAR_LABELS, bottomBarLabels)
         put(UiKeys.GRID_LAYOUT, gridLayout)
         put(UiKeys.GRID_FILL, gridFill)
+        put(UiKeys.TOUCH_DEBUG, touchDebug)
         put(UiKeys.HOME_GRADIENT, homeGradient)
         put(UiKeys.TAB_ANIMATION, tabAnimation)
         put(UiKeys.PAGE_TRANSITION, pageTransition)
@@ -196,6 +206,7 @@ object UiPrefs {
         bottomBarLabels = o.optBoolean(UiKeys.BOTTOM_BAR_LABELS, bottomBarLabels)
         gridLayout = o.optBoolean(UiKeys.GRID_LAYOUT, gridLayout)
         gridFill = o.optBoolean(UiKeys.GRID_FILL, gridFill)
+        touchDebug = o.optBoolean(UiKeys.TOUCH_DEBUG, touchDebug)
         homeGradient = o.optBoolean(UiKeys.HOME_GRADIENT, homeGradient)
         tabAnimation = o.optBoolean(UiKeys.TAB_ANIMATION, tabAnimation)
         pageTransition = o.optBoolean(UiKeys.PAGE_TRANSITION, pageTransition)
@@ -216,6 +227,7 @@ object UiPrefs {
             putBoolean(UiKeys.BOTTOM_BAR_LABELS, bottomBarLabels)
             putBoolean(UiKeys.GRID_LAYOUT, gridLayout)
             putBoolean(UiKeys.GRID_FILL, gridFill)
+            putBoolean(UiKeys.TOUCH_DEBUG, touchDebug)
             putBoolean(UiKeys.HOME_GRADIENT, homeGradient)
             putBoolean(UiKeys.TAB_ANIMATION, tabAnimation)
             putBoolean(UiKeys.PAGE_TRANSITION, pageTransition)
@@ -241,6 +253,7 @@ object UiPrefs {
         bottomBarLabels = true
         gridLayout = true
         gridFill = true
+        touchDebug = false
         homeGradient = false
         tabAnimation = true
         pageTransition = true

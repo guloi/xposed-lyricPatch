@@ -125,6 +125,7 @@ fun SliderRow(
         Slider(
             value = value.toFloat().coerceIn(range.start, range.endInclusive),
             onValueChange = { onChange(it.roundToInt()) },
+            modifier = Modifier.touchDebug(),
             valueRange = range,
             steps = steps,
         )
@@ -179,7 +180,7 @@ private fun NumberInputDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    modifier = Modifier.fillMaxWidth().touchDebug().focusRequester(focusRequester),
                     singleLine = true,
                     isError = text.text.isNotBlank() && !valid,
                     shape = MaterialTheme.shapes.medium,
@@ -307,6 +308,7 @@ private fun Dial(
     Box(
         modifier = Modifier
             .size(104.dp)
+            .touchDebug()
             .onSizeChanged { sizePx = it.width.toFloat() }
             .pointerInput(range, steps) {
                 awaitEachGesture {

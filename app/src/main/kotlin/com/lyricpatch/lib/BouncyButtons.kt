@@ -37,7 +37,7 @@ fun BouncyTextButton(
             onClick()
             pulse(scale, scope)
         },
-        modifier = modifier.graphicsLayer {
+        modifier = modifier.touchDebug().graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
         },
@@ -62,7 +62,7 @@ fun BouncyIconButton(
             onClick()
             pulse(scale, scope)
         },
-        modifier = modifier.graphicsLayer {
+        modifier = modifier.touchDebug().graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
         },
