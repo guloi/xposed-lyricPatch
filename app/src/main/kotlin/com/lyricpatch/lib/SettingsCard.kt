@@ -23,6 +23,9 @@ fun SettingsCard(
         // 淡一点的卡片底：完全透明时开关/行没有参照，只剩一条条线
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(content = content)
+        Column(
+        modifier = Modifier.padding(vertical = 4.dp),
+        content = content
+        )
     }
 }
