@@ -1,5 +1,11 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.lib.bouncy
 
 /** 点开弹窗的条目：左边标题，右边当前值 + 箭头 */
 @Composable
@@ -54,13 +61,25 @@ fun ValueRow(
         val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         // 值占固定比例而不是写死宽度：名字再长也只 ellipsize，不会把标题挤成一列竖字
         Box(Modifier.weight(0.7f, fill = false), contentAlignment = Alignment.CenterEnd) {
-            Text(
-                value.ifBlank { "未设置" },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (enabled) MaterialTheme.colorScheme.primary else dim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            // 选项变了，值跟着弹一下
+            AnimatedContent(
+                targetState = value.ifBlank { "未设置" },
+                transitionSpec = {
+                    (fadeIn(animationSpec = bouncy()) +
+                        slideInHorizontally(animationSpec = bouncy()) { it / 3 }) togetherWith
+                        (fadeOut(animationSpec = bouncy()) +
+                            slideOutHorizontally(animationSpec = bouncy()) { -it / 3 })
+                },
+                label = "value",
+            ) { text ->
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else dim,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Icon(
             Icons.Filled.KeyboardArrowRight,

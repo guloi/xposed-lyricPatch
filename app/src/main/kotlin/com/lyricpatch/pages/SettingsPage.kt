@@ -918,7 +918,8 @@ private fun LyricAnimSection(grid: Boolean) {
         value = WORD_HIGHLIGHT_OPTIONS.firstOrNull { it.first == highlight }?.second ?: "关闭",
         onClick = { pickHighlight = true },
     )
-    if (highlight != "off") {
+    BouncyVisibility(visible = highlight != "off") {
+        Column {
         val color1 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" }
         val color2 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" }
         RowDivider()
@@ -949,6 +950,7 @@ private fun LyricAnimSection(grid: Boolean) {
                 onChange = { ConfigSession.setNumber(ConfKeys.HIGHLIGHT_PULSE, it) },
             )
         }
+        }
     }
     RowDivider()
     val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
@@ -958,7 +960,8 @@ private fun LyricAnimSection(grid: Boolean) {
         value = LYRIC_BG_OPTIONS.firstOrNull { it.first == bgMode }?.second ?: "关闭",
         onClick = { pickBg = true },
     )
-    if (bgMode != "off") {
+    BouncyVisibility(visible = bgMode != "off") {
+        Column {
         val bgColor1 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" }
         val bgColor2 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" }
         val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100)
@@ -1001,6 +1004,7 @@ private fun LyricAnimSection(grid: Boolean) {
             compact = grid,
             onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_RADIUS, it) },
         )
+        }
     }
     if (pickLine) {
         ChoiceDialog(

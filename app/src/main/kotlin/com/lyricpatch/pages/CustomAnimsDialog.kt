@@ -2,6 +2,13 @@ package com.lyricpatch.pages
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -36,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.MotionDialog
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
@@ -106,19 +114,33 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
     }
 
     MotionDialog(motion, onDismissRequest = { motion.close() }) {
-        when (page) {
+        // 列表 / 编辑 / JSON 三页之间滑动 + 弹簧淡入，不是硬切
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (slideInHorizontally(animationSpec = bouncy(), initialOffsetX = { it * dir / 6 }) +
+                    fadeIn(animationSpec = bouncy())) togetherWith
+                    (slideOutHorizontally(animationSpec = bouncy(), targetOffsetX = { -it * dir / 6 }) +
+                        fadeOut(animationSpec = bouncy()))
+            },
+            label = "anim-page",
+        ) { current ->
+            Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = bouncy())) {
+        when (current) {
             1 -> {
-                val anim = draft ?: return@MotionDialog
-                AnimEditorPage(
-                    anim = anim,
-                    onCancel = { page = 0 },
-                    onSave = { updated ->
-                        val index = list.indexOfFirst { it.id == updated.id }
-                        if (index >= 0) list[index] = updated else list.add(updated)
-                        persist()
-                        page = 0
-                    },
-                )
+                draft?.let { anim ->
+                    AnimEditorPage(
+                        anim = anim,
+                        onCancel = { page = 0 },
+                        onSave = { updated ->
+                            val index = list.indexOfFirst { it.id == updated.id }
+                            if (index >= 0) list[index] = updated else list.add(updated)
+                            persist()
+                            page = 0
+                        },
+                    )
+                }
             }
 
             2 -> {
@@ -231,6 +253,8 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                 Row {
                     BouncyTextButton(onClick = { motion.close() }) { Text("完成") }
                 }
+            }
+        }
             }
         }
     }

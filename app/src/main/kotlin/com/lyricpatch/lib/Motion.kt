@@ -2,6 +2,12 @@ package com.lyricpatch.lib
 
 import android.view.View
 import android.view.Window
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
@@ -220,6 +226,25 @@ fun Modifier.imeBounce(): Modifier {
     return this.graphicsLayer {
         translationY = -shift
     }
+}
+
+/**
+ * 条件出现的设置项统一走这套：淡入 + 竖直展开，进出都带弹簧。
+ * 避免开关一拨、下面几行瞬间蹦出来。
+ */
+@Composable
+fun BouncyVisibility(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable AnimatedVisibilityScope.() -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(animationSpec = bouncy()) + expandVertically(animationSpec = bouncy()),
+        exit = fadeOut(animationSpec = bouncy()) + shrinkVertically(animationSpec = bouncy()),
+        content = content,
+    )
 }
 
 /**
