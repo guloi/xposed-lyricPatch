@@ -62,6 +62,7 @@ import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
+import com.lyricpatch.lib.custom.Expr
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -92,6 +93,8 @@ fun AnimEditorPage(
     var pivotY by remember { mutableStateOf(anim.pivotY) }
     var easing by remember { mutableStateOf(anim.easing) }
     var bezier by remember { mutableStateOf(anim.bezier.ifEmpty { listOf(0.4f, 0f, 0.2f, 1f) }) }
+    var exprs by remember { mutableStateOf(anim.exprs.ifEmpty { listOf("1-(1-t)^3") }) }
+    var exprMode by remember { mutableStateOf(anim.exprMode.ifBlank { "avg" }) }
 
     var previewText by remember { mutableStateOf("这是一句预览歌词") }
     var playing by remember { mutableStateOf(true) }
@@ -304,9 +307,64 @@ fun AnimEditorPage(
                             }
                         }
                     }
+                    if (easing == "expr") {
+                        Text(
+                            "多条表达式会按下面的方式合成；变量 t，支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln 等。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                        ) {
+                            listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
+                                BouncyTextButton(onClick = { exprMode = m }) {
+                                    Text(
+                                        label,
+                                        color = if (exprMode == m) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        exprs.forEachIndexed { index, expr ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = expr,
+                                    onValueChange = { value ->
+                                        exprs = exprs.toMutableList().also { it[index] = value }
+                                    },
+                                    label = { Text("第 ${index + 1} 条") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                )
+                                if (exprs.size > 1) {
+                                    BouncyTextButton(
+                                        onClick = {
+                                            exprs = exprs.filterIndexed { i, _ -> i != index }
+                                        },
+                                    ) { Text("删") }
+                                }
+                            }
+                        }
+                        BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
+                        val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
+                        if (bad.isNotEmpty()) {
+                            Text(
+                                "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
                     EasingCurve(
                         easing = easing,
                         bezier = bezier,
+                        exprs = exprs,
+                        exprMode = exprMode,
                         progress = progress,
                         onBezier = {
                             bezier = it
@@ -332,6 +390,8 @@ fun AnimEditorPage(
                             delay = delayMs.roundToInt(), pivotX = pivotX, pivotY = pivotY,
                             easing = easing,
                             bezier = if (easing == "bezier") bezier else emptyList(),
+                            exprs = exprs,
+                            exprMode = exprMode,
                         ),
                     )
                 },
@@ -470,6 +530,8 @@ private fun AnimationPreview(
     pivotY: Float,
     easing: String,
     bezier: List<Float>,
+    exprs: List<String>,
+    exprMode: String,
     progress: Float,
     onOffsetStart: () -> Unit,
     onOffset: (Float, Float) -> Unit,
@@ -478,7 +540,7 @@ private fun AnimationPreview(
     onPivot: (Float, Float) -> Unit,
     onPivotEnd: () -> Unit,
 ) {
-    val fn = remember(easing, bezier) { Easing.of(easing, bezier) }
+    val fn = remember(easing, bezier, exprs, exprMode) { Easing.of(easing, bezier, exprs, exprMode) }
     val e = fn(progress)
     val rest = 1f - e
     val startAlpha = (alpha / 100f).coerceIn(0f, 1f)
@@ -590,14 +652,17 @@ private fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: Fl
     val total = max(100, layers.maxOfOrNull { it.ms + it.delay } ?: 300)
     val time = progress * total
 
+    val fns = remember(layers) {
+        layers.map { Easing.of(it.easing, it.bezier, it.exprs, it.exprMode) }
+    }
     var dxSum = 0f
     var dySum = 0f
     var rotSum = 0f
     var scaleMul = 1f
     var alphaMul = 1f
-    for (layer in layers) {
+    layers.forEachIndexed { index, layer ->
         val p = ((time - layer.delay) / layer.ms.toFloat()).coerceIn(0f, 1f)
-        val e = Easing.of(layer.easing, layer.bezier)(p)
+        val e = fns[index](p)
         val rest = 1f - e
         dxSum += layer.dx / 100f * rest
         dySum += layer.dy / 100f * rest
@@ -653,6 +718,8 @@ private fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: Fl
 private fun EasingCurve(
     easing: String,
     bezier: List<Float>,
+    exprs: List<String>,
+    exprMode: String,
     progress: Float,
     onBezier: (List<Float>) -> Unit,
 ) {
@@ -705,7 +772,7 @@ private fun EasingCurve(
             val h = this.size.height
             val pad = 10.dp.toPx()
 
-            val fn = Easing.of(easing, bezier)
+            val fn = Easing.of(easing, bezier, exprs, exprMode)
             val samples = (0..64).map { fn(it / 64f) }
             val minY = minOf(0f, samples.minOrNull() ?: 0f)
             val maxY = maxOf(1f, samples.maxOrNull() ?: 1f)
@@ -735,13 +802,15 @@ private fun EasingCurve(
                 center = Offset(mapX(progress), dotY),
             )
 
-            val b = bezierOr(bezier)
-            val p1 = Offset(mapX(b[0]), mapY(b[1].coerceIn(minY, maxY)))
-            val p2 = Offset(mapX(b[2]), mapY(b[3].coerceIn(minY, maxY)))
-            drawLine(line.copy(alpha = 0.3f), Offset(mapX(0f), mapY(0f)), p1, 1.5f)
-            drawLine(line.copy(alpha = 0.3f), Offset(mapX(1f), mapY(1f)), p2, 1.5f)
-            drawCircle(handleColor, radius = 7.dp.toPx(), center = p1)
-            drawCircle(handleColor, radius = 7.dp.toPx(), center = p2)
+            if (easing == "bezier") {
+                val b = bezierOr(bezier)
+                val p1 = Offset(mapX(b[0]), mapY(b[1].coerceIn(minY, maxY)))
+                val p2 = Offset(mapX(b[2]), mapY(b[3].coerceIn(minY, maxY)))
+                drawLine(line.copy(alpha = 0.3f), Offset(mapX(0f), mapY(0f)), p1, 1.5f)
+                drawLine(line.copy(alpha = 0.3f), Offset(mapX(1f), mapY(1f)), p2, 1.5f)
+                drawCircle(handleColor, radius = 7.dp.toPx(), center = p1)
+                drawCircle(handleColor, radius = 7.dp.toPx(), center = p2)
+            }
         }
     }
 }

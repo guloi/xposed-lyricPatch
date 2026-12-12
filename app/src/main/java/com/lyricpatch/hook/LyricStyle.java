@@ -1,6 +1,7 @@
 package com.lyricpatch.hook;
 
 import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Expr;
 import com.lyricpatch.core.Logs;
 
 import android.content.Context;
@@ -385,7 +386,7 @@ public final class LyricStyle {
         set.setDuration(duration);
         set.setStartOffset(delay);
         set.setFillAfter(false);
-        set.setInterpolator(easingInterpolator(easing, in, entry.optJSONArray("bezier")));
+        set.setInterpolator(easingInterpolator(entry, in));
         alpha = Math.max(0f, Math.min(1f, alpha));
         scale = Math.max(0.3f, Math.min(1.6f, scale));
 
@@ -458,8 +459,7 @@ public final class LyricStyle {
                 rotation[i] = (float) e.optDouble("rotation", 0.0);
                 pivotX[i] = clamp((float) e.optDouble("pivotX", 50.0) / 100f, 0f, 1f);
                 pivotY[i] = clamp((float) e.optDouble("pivotY", 50.0) / 100f, 0f, 1f);
-                easing[i] = easingInterpolator(e.optString("easing", "bounce"), in,
-                        e.optJSONArray("bezier"));
+                easing[i] = easingInterpolator(e, in);
                 delay = Math.max(delay, Math.max(0, Math.min(600, e.optInt("delay", 0))));
                 total = Math.max(total, ms[i]);
             }
@@ -535,6 +535,49 @@ public final class LyricStyle {
      */
     private static Interpolator easingInterpolator(String easing, boolean in) {
         return easingInterpolator(easing, in, null);
+    }
+
+    /**
+     * 按一条动画的 JSON 取缓动：
+     *  - easing = expr：编译 exprs 里的表达式，按 exprMode（avg / add / mul）合成
+     *  - easing = bezier：用 bezier 控制点
+     *  - 其它：预设缓动
+     */
+    private static Interpolator easingInterpolator(JSONObject entry, boolean in) {
+        String easing = entry.optString("easing", "bounce");
+        if ("expr".equals(easing)) {
+            JSONArray arr = entry.optJSONArray("exprs");
+            java.util.List<Expr.Fn> fns = new java.util.ArrayList<>();
+            if (arr != null) {
+                for (int i = 0; i < arr.length() && fns.size() < 8; i++) {
+                    Expr.Fn fn = Expr.compile(arr.optString(i, ""));
+                    if (fn != null) fns.add(fn);
+                }
+            }
+            if (fns.isEmpty()) {
+                return new OvershootInterpolator(in ? 1.8f : 1.4f);
+            }
+            String mode = entry.optString("exprMode", "avg");
+            final boolean sum = "add".equals(mode);
+            final boolean mul = "mul".equals(mode);
+            return t -> {
+                double v;
+                if (sum) {
+                    v = 0;
+                    for (Expr.Fn f : fns) v += f.eval(t);
+                } else if (mul) {
+                    v = 1;
+                    for (Expr.Fn f : fns) v *= f.eval(t);
+                } else {
+                    v = 0;
+                    for (Expr.Fn f : fns) v += f.eval(t);
+                    v /= fns.size();
+                }
+                if (Double.isNaN(v) || Double.isInfinite(v)) return t;
+                return (float) v;
+            };
+        }
+        return easingInterpolator(easing, in, entry.optJSONArray("bezier"));
     }
 
     /**

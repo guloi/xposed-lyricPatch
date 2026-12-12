@@ -13,13 +13,18 @@ import kotlin.math.sqrt
 object Easing {
 
     /** 采样一条缓动曲线，用来画图 / 拖控制点 */
-    fun sample(easing: String, bezier: List<Float>, steps: Int = 48): List<Float> {
-        val fn = of(easing, bezier)
+    fun sample(easing: String, bezier: List<Float>, exprs: List<String>, steps: Int = 48): List<Float> {
+        val fn = of(easing, bezier, exprs)
         return (0..steps).map { fn(it.toFloat() / steps) }
     }
 
-    /** 取缓动函数；bezier 不合法时退回回弹 */
-    fun of(easing: String, bezier: List<Float>): (Float) -> Float {
+    /** 取缓动函数；bezier / 表达式不合法时退回回弹或线性 */
+    fun of(
+        easing: String,
+        bezier: List<Float>,
+        exprs: List<String> = emptyList(),
+        exprMode: String = "avg",
+    ): (Float) -> Float {
         return when (easing) {
             "linear" -> { t -> t }
             "decel", "ease-out", "easeout" -> { t -> 1f - (1f - t) * (1f - t) }
@@ -40,6 +45,17 @@ object Easing {
                 cubic(bezier[0], bezier[1], bezier[2], bezier[3])
             } else {
                 { t -> overshoot(t, 1.8f) }
+            }
+            "expr" -> {
+                val fn = Expr.combine(exprs, exprMode)
+                if (fn == null) {
+                    { t -> t }
+                } else {
+                    { t ->
+                        val v = fn(t)
+                        if (v.isNaN() || v.isInfinite()) t else v
+                    }
+                }
             }
             else -> { t -> overshoot(t, 1.8f) }
         }

@@ -28,6 +28,10 @@ data class CustomAnim(
     val pivotY: Float = 50f,
     /** easing = bezier 时的控制点 [x1,y1,x2,y2]；其它缓动为空 */
     val bezier: List<Float> = emptyList(),
+    /** easing = expr 时的表达式列表（可以多条叠加） */
+    val exprs: List<String> = emptyList(),
+    /** 多条表达式的合成方式：avg / add / mul */
+    val exprMode: String = "avg",
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -45,6 +49,10 @@ data class CustomAnim(
         if (bezier.size == 4) {
             put("bezier", JSONArray().apply { bezier.forEach { put(it.toDouble()) } })
         }
+        if (exprs.isNotEmpty()) {
+            put("exprs", JSONArray().apply { exprs.forEach { put(it) } })
+            put("exprMode", exprMode)
+        }
     }
 
     /** 一行摘要，列表里直接看 */
@@ -59,7 +67,8 @@ data class CustomAnim(
             parts += "轴心 ${pivotX.toInt()}%,${pivotY.toInt()}%"
         }
         parts += "${ms}ms"
-        parts += if (easing == "bezier") "自定义曲线"
+        parts += if (easing == "expr") "表达式"
+        else if (easing == "bezier") "自定义曲线"
         else EASING_OPTIONS.firstOrNull { it.first == easing }?.second ?: easing
         return parts.joinToString(" · ")
     }
@@ -98,6 +107,10 @@ data class CustomAnim(
                 bezier = o.optJSONArray("bezier")?.let { arr ->
                     (0 until arr.length()).map { arr.optDouble(it).toFloat() }
                 } ?: emptyList(),
+                exprs = o.optJSONArray("exprs")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { arr.optString(it, "").takeIf { s -> s.isNotBlank() } }
+                } ?: emptyList(),
+                exprMode = o.optString("exprMode", "avg"),
             )
         }
 
@@ -133,4 +146,5 @@ val EASING_OPTIONS = listOf(
     "back" to "回冲",
     "circular" to "圆弧",
     "bezier" to "自定义曲线",
+    "expr" to "表达式",
 )
