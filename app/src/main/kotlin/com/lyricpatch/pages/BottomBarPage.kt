@@ -121,8 +121,8 @@ fun BottomBarPage(onBack: () -> Unit) {
                 )
                 RowDivider()
                 SliderRow(
-                    title = "按压缩放",
-                    subtitle = "按下可点区域时缩小一点再弹回来，0 为关闭",
+                    title = "按压弹动",
+                    subtitle = "按下可点区域时缩一下再弹回来，0 为关闭",
                     value = UiPrefs.pressPercent,
                     range = 0f..10f,
                     steps = 9,
@@ -130,6 +130,13 @@ fun BottomBarPage(onBack: () -> Unit) {
                     else "${UiPrefs.pressPercent}%",
                     compact = grid,
                     onChange = { UiPrefs.updatePress(it) },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "开关弹动",
+                    subtitle = "按压弹动也作用到普通开关上",
+                    checked = UiPrefs.switchBounce,
+                    onCheckedChange = { UiPrefs.updateSwitchBounce(it) },
                 )
             },
             SettingsSection("布局") {

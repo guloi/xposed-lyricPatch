@@ -41,6 +41,7 @@ import com.lyricpatch.ui.SettingsActivity
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * App 根界面：底部导航切换「首页 / 设置」。
@@ -54,6 +55,7 @@ fun MainPage(reloadKey: Int) {
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     // 首次进入 / 从分类设置页返回：重新读一次磁盘
     LaunchedEffect(reloadKey) { session.load() }
@@ -108,15 +110,19 @@ fun MainPage(reloadKey: Int) {
             Intent(context, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_CATEGORY, category)
         }
-        if (UiPrefs.pageTransition) {
-            val options = ActivityOptions.makeCustomAnimation(
-                context,
-                com.lyricpatch.R.anim.page_in,
-                com.lyricpatch.R.anim.page_out,
-            ).toBundle()
-            context.startActivity(intent, options)
-        } else {
-            context.startActivity(intent)
+        // 先把卡片的按压弹动播出来再切页面，否则 Activity 一起来缩放就被截断了
+        scope.launch {
+            delay(110L)
+            if (UiPrefs.pageTransition) {
+                val options = ActivityOptions.makeCustomAnimation(
+                    context,
+                    com.lyricpatch.R.anim.page_in,
+                    com.lyricpatch.R.anim.page_out,
+                ).toBundle()
+                context.startActivity(intent, options)
+            } else {
+                context.startActivity(intent)
+            }
         }
     }
 

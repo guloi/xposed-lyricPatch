@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.ui.UiPrefs
 
 /**
  * 整行可点的开关：拇指里带勾 / 叉，切换时图标旋转 + 弹一下，
@@ -45,8 +46,12 @@ fun SwitchRow(
     val switchInteraction = remember { MutableInteractionSource() }
     val rowPressed by rowInteraction.collectIsPressedAsState()
     val switchPressed by switchInteraction.collectIsPressedAsState()
-    // 点整行和直接点开关都算，缩放只画在开关上，行里的文字不跟着晃
-    val switchScale = rememberPressScale(rowPressed || switchPressed)
+    // 点整行和直接点开关都算，弹动只画在开关上，行里的文字不跟着晃
+    val pressScale = rememberPressScale(rowPressed || switchPressed)
+    // 切换时整个开关再弹一下
+    val pop = rememberBouncePop(checked)
+    // 「开关弹动」关掉时，普通开关就不做缩放，只保留颜色和拇指动画
+    val bounceSwitch = UiPrefs.switchBounce
 
     Row(
         modifier = Modifier.fillMaxWidth()
@@ -74,8 +79,9 @@ fun SwitchRow(
             onCheckedChange = onCheckedChange,
             interactionSource = switchInteraction,
             modifier = Modifier.graphicsLayer {
-                scaleX = switchScale
-                scaleY = switchScale
+                val scale = if (bounceSwitch) pressScale * pop else 1f
+                scaleX = scale
+                scaleY = scale
             },
             // 浅色底上未选中的轨道几乎看不见，补一圈描边
             colors = SwitchDefaults.colors(
@@ -88,13 +94,7 @@ fun SwitchRow(
                     animationSpec = bouncy(),
                     label = "thumb-progress",
                 )
-                val pop = rememberBouncePop(checked)
-                Box(
-                    Modifier.size(SwitchDefaults.IconSize).graphicsLayer {
-                        scaleX = pop
-                        scaleY = pop
-                    },
-                ) {
+                Box(Modifier.size(SwitchDefaults.IconSize)) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = null,

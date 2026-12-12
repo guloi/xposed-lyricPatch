@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
  * - 位移、尺寸、缩放、淡入淡出统一用 [bouncy] / [bouncyExpand]，都是官方 spring，
  *   阻尼比跟着外观设置里的「回弹幅度」走，幅度 0 时不弹、30 时明显过冲。
  * - 可点区域统一用 [bouncyClick] 或 [rememberPressScale]，按下去缩多少跟着
- *   「按压缩放」走，松手用同一个弹簧弹回来。
+ *   「按压弹动」走，松手先弹过头一点再落回来。
  * - 弹窗进出场用 [rememberDialogMotion]，列表增删用 LazyColumn 的 animateItem。
  */
 
@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 fun bounceAmount(): Float =
     runCatching { UiPrefs.bounceScale }.getOrDefault(0f).coerceIn(0f, 1f)
 
-/** 0..1 的按压幅度，来自外观设置「按压缩放」 */
+/** 0..1 的按压幅度，来自外观设置「按压弹动」 */
 fun pressAmount(): Float =
     runCatching { UiPrefs.pressScale }.getOrDefault(0f).coerceIn(0f, 1f)
 
@@ -69,18 +69,33 @@ private fun pressSpec(): SpringSpec<Float> = spring(
 )
 
 /**
- * 按压缩放：按住缩到 (1 - 按压缩放)，松开弹回原大小。
+ * 按压弹动：按住缩到 (1 - 按压弹动)，松手先弹过原大小一点再落回来。
  * 量很小（默认 5%），只走 graphicsLayer，不触发重新布局。
- * 把「按压缩放」拖到 0 就完全不缩。
+ * 把「按压弹动」拖到 0 就完全不缩。
  */
 @Composable
 fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
     val target = 1f - 0.1f * pressAmount()
     val scale = remember { Animatable(1f) }
+    // 只有真的按过才在松手时弹一下，避免第一次组合 / 改幅度时所有控件一起弹
+    var wasPressed by remember { mutableStateOf(false) }
     LaunchedEffect(pressed, enabled, target) {
         when {
-            !enabled -> scale.animateTo(1f, bouncy())
-            pressed -> scale.animateTo(target, pressSpec())
+            !enabled -> {
+                wasPressed = false
+                scale.animateTo(1f, bouncy())
+            }
+            pressed -> {
+                wasPressed = true
+                scale.animateTo(target, pressSpec())
+            }
+            wasPressed -> {
+                wasPressed = false
+                // 松手先弹过头一点（幅度跟着按压缩放走），再落回原大小
+                val overshoot = 1f + 0.4f * (1f - target)
+                scale.animateTo(overshoot, bouncy(stiffness = 900f))
+                scale.animateTo(1f, bouncy(stiffness = 700f))
+            }
             else -> scale.animateTo(1f, bouncy())
         }
     }
@@ -89,7 +104,7 @@ fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
 
 /**
  * 可点区域的统一封装：按下缩放 + 官方 ripple + 触摸调试描边。
- * 弹窗按钮、行、卡片都用它，按压缩放由外观设置统一调整。
+ * 弹窗按钮、行、卡片都用它，按压弹动由外观设置统一调整。
  */
 @Composable
 fun Modifier.bouncyClick(
@@ -142,7 +157,9 @@ fun rememberBouncePop(key: Any?): Float {
  * 弹窗进出场：入场从 0.92 倍放大并带上一点点上移，关闭时缩回去再真正 dismiss。
  * 用法：val motion = rememberDialogMotion(onDismiss)
  *      Dialog(onDismissRequest = { motion.close() }) { Surface(modifier = motion.modifier) { ... } }
- *      确认 / 取消按钮用 motion.close { 真正要做的事 }，动作会在窗口收起之后才执行。
+ *      确认 / 取消按钮用 motion.close { 真正要做的事 }。
+ *      [DialogMotion.close] 里的动作立即执行（选项点了马上生效），
+ *      窗口只是接着播完收起动画再 dismiss。
  */
 class DialogMotion internal constructor(
     private val anim: Animatable<Float, AnimationVector1D>,
@@ -155,9 +172,10 @@ class DialogMotion internal constructor(
     fun close(after: () -> Unit = {}) {
         if (closing) return
         closing = true
+        // 先生效再收窗：点选项 / 确认后不用等动画结束才看到结果
+        after()
         scope.launch {
             runCatching { anim.animateTo(0f, bouncy(stiffness = 900f)) }
-            after()
             finish()
         }
     }

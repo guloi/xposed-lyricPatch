@@ -30,8 +30,12 @@ object UiPrefs {
     var bouncePercent by mutableStateOf(DEFAULT_BOUNCE)
         private set
 
-    /** 按压缩放（百分比 0..10），0 = 不缩 */
+    /** 按压弹动（百分比 0..10），0 = 不缩 */
     var pressPercent by mutableStateOf(DEFAULT_PRESS)
+        private set
+
+    /** 按压弹动是否也作用到开关本身 */
+    var switchBounce by mutableStateOf(true)
         private set
 
     /** 色彩风格 / 色彩标准：仅在关闭莫奈取色、使用自定义颜色时生效 */
@@ -90,6 +94,7 @@ object UiPrefs {
         accent = p.getString(UiKeys.ACCENT, DEFAULT_ACCENT) ?: DEFAULT_ACCENT
         bouncePercent = p.getInt(UiKeys.BOUNCE, DEFAULT_BOUNCE).coerceIn(0, 30)
         pressPercent = p.getInt(UiKeys.PRESS, DEFAULT_PRESS).coerceIn(0, 10)
+        switchBounce = p.getBoolean(UiKeys.SWITCH_BOUNCE, true)
         colorStyle = ColorStyle.of(p.getString(UiKeys.COLOR_STYLE, null))
         colorSpec = ColorSpec.of(p.getString(UiKeys.COLOR_SPEC, null))
         bottomBarMd3 = p.getBoolean(UiKeys.BOTTOM_BAR_MD3, true)
@@ -123,6 +128,11 @@ object UiPrefs {
     fun updatePress(percent: Int) {
         pressPercent = percent.coerceIn(0, 10)
         prefs?.edit()?.putInt(UiKeys.PRESS, pressPercent)?.apply()
+    }
+
+    fun updateSwitchBounce(on: Boolean) {
+        switchBounce = on
+        prefs?.edit()?.putBoolean(UiKeys.SWITCH_BOUNCE, on)?.apply()
     }
 
     fun updateColorStyle(style: ColorStyle) {
@@ -196,6 +206,7 @@ object UiPrefs {
         put(UiKeys.ACCENT, accent)
         put(UiKeys.BOUNCE, bouncePercent)
         put(UiKeys.PRESS, pressPercent)
+        put(UiKeys.SWITCH_BOUNCE, switchBounce)
         put(UiKeys.COLOR_STYLE, colorStyle.name)
         put(UiKeys.COLOR_SPEC, colorSpec.name)
         put(UiKeys.BOTTOM_BAR_MD3, bottomBarMd3)
@@ -217,6 +228,7 @@ object UiPrefs {
         accent = o.optString(UiKeys.ACCENT, accent)
         bouncePercent = o.optInt(UiKeys.BOUNCE, bouncePercent).coerceIn(0, 30)
         pressPercent = o.optInt(UiKeys.PRESS, pressPercent).coerceIn(0, 10)
+        switchBounce = o.optBoolean(UiKeys.SWITCH_BOUNCE, switchBounce)
         colorStyle = ColorStyle.of(o.optString(UiKeys.COLOR_STYLE, null))
         colorSpec = ColorSpec.of(o.optString(UiKeys.COLOR_SPEC, null))
         bottomBarMd3 = o.optBoolean(UiKeys.BOTTOM_BAR_MD3, bottomBarMd3)
@@ -239,6 +251,7 @@ object UiPrefs {
             putString(UiKeys.ACCENT, accent)
             putInt(UiKeys.BOUNCE, bouncePercent)
             putInt(UiKeys.PRESS, pressPercent)
+            putBoolean(UiKeys.SWITCH_BOUNCE, switchBounce)
             putString(UiKeys.COLOR_STYLE, colorStyle.name)
             putString(UiKeys.COLOR_SPEC, colorSpec.name)
             putBoolean(UiKeys.BOTTOM_BAR_MD3, bottomBarMd3)
@@ -266,6 +279,7 @@ object UiPrefs {
         accent = DEFAULT_ACCENT
         bouncePercent = DEFAULT_BOUNCE
         pressPercent = DEFAULT_PRESS
+        switchBounce = true
         colorStyle = ColorStyle.EXPRESSIVE
         colorSpec = ColorSpec.SPEC_2025
         bottomBarMd3 = true
