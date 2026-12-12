@@ -44,8 +44,8 @@ UI 层（`com.lyricpatch.ui` / `pages` / `lib`）保持 Kotlin + Compose 不变�
 - [x] 2. source 层重写：取词调度、缓存键、翻译兜底
 - [x] 3. 逐字层重写：LRC / yrc / TTML / 增强 LRC / Lyricify 解析与估算 + 单测
 - [x] 4. hook 层逐行对照搬运 + 修已知问题（`Util` 已删除，全部走 core）
-- [ ] 5. UI 层整理（不改变外观与动画）
-- [ ] 6. 真机验证 → 合并 master → 出正式版
+- [x] 5. UI 层整理（改动：弹窗遮罩改到 Activity 层、废弃图标、重复导入；外观与动画不变）
+- [x] 6. 真机验证（用户测试通过）→ 合并 master → 出正式版 5.88
 
 ## 已完成（2026-12-13）
 
