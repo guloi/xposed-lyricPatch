@@ -83,6 +83,9 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
     var pulsing by remember { mutableStateOf(false) }
     var pick1 by remember { mutableStateOf(false) }
     var pick2 by remember { mutableStateOf(false) }
+    var script by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT, "false") == "true") }
+    var scriptAlpha by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT_ALPHA, "1")) }
+    var scriptMix by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT_MIX, "0")) }
 
     fun persist() {
         ConfigSession.set(ConfKeys.CH_GRADIENT, gradient.toString())
@@ -94,6 +97,9 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
         ConfigSession.set(ConfKeys.CH_BEZIER, JSONArray().apply { bezier.forEach { put(it.toDouble()) } }.toString())
         ConfigSession.set(ConfKeys.CH_EXPRS, JSONArray().apply { exprs.forEach { put(it) } }.toString())
         ConfigSession.set(ConfKeys.CH_EXPR_MODE, exprMode)
+        ConfigSession.set(ConfKeys.CH_SCRIPT, script.toString())
+        ConfigSession.set(ConfKeys.CH_SCRIPT_ALPHA, scriptAlpha)
+        ConfigSession.set(ConfKeys.CH_SCRIPT_MIX, scriptMix)
     }
 
     LaunchedEffect(pulsing, pulse, easing, bezier, exprs, exprMode) {
@@ -139,35 +145,75 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             ) {
-                Text(
-                    previewText,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(horizontal = 16.dp),
-                )
-                Text(
-                    previewText,
-                    style = TextStyle(
-                        brush = brush,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(horizontal = 16.dp)
-                        .alpha((alpha / 100f) * factor)
-                        .drawWithContent {
-                            clipRect(right = size.width * progress) {
-                                this@drawWithContent.drawContent()
+                if (script) {
+                    val total = previewText.length
+                    val sung = (total * progress).roundToInt().coerceIn(0, total)
+                    val fns = remember(scriptAlpha, scriptMix, sung) {
+                        (0 until sung).map { i ->
+                            val n = sung.coerceAtLeast(1)
+                            val a = Expr.compile(scriptSub(scriptAlpha, i, n))
+                            val m = Expr.compile(scriptSub(scriptMix, i, n))
+                            a to m
+                        }
+                    }
+                    Row(
+                        Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (i in 0 until total) {
+                            val ch = previewText[i].toString()
+                            if (i < sung) {
+                                val pair = fns.getOrNull(i)
+                                val a = (pair?.first?.invoke(pulseT) ?: 1f).coerceIn(0f, 1.5f)
+                                val m = (pair?.second?.invoke(pulseT) ?: 0f).coerceIn(0f, 1f)
+                                Text(
+                                    ch,
+                                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                    color = lerpColor(c1, c2, m),
+                                    modifier = Modifier.alpha((alpha / 100f) * a),
+                                )
+                            } else {
+                                Text(
+                                    ch,
+                                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        },
-                )
+                        }
+                    }
+                } else {
+                    Text(
+                        previewText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = 16.dp),
+                    )
+                    Text(
+                        previewText,
+                        style = TextStyle(
+                            brush = brush,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(horizontal = 16.dp)
+                            .alpha((alpha / 100f) * factor)
+                            .drawWithContent {
+                                clipRect(right = size.width * progress) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            },
+                    )
+                }
             }
             Slider(
                 value = progress,
@@ -219,6 +265,54 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                     "弹动幅度", "每唱到一个新词，先亮一下再回落",
                     pulse, 0f..60f, 59, "$pulse%",
                 ) { pulse = it; persist() }
+                RowDivider()
+                SwitchRow(
+                    title = "脚本控制",
+                    subtitle = "按词跑数学表达式，透明度 / 颜色可以逐词不同",
+                    checked = script,
+                    onCheckedChange = { script = it; persist() },
+                )
+                if (script) {
+                    Text(
+                        "变量：t 当前词进度（0~1）、i 词序号、n 总词数；常量 pi、e；支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln、min/max/clamp 等。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                    OutlinedTextField(
+                        value = scriptAlpha,
+                        onValueChange = { scriptAlpha = it; persist() },
+                        label = { Text("透明度脚本（0~1）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    )
+                    OutlinedTextField(
+                        value = scriptMix,
+                        onValueChange = { scriptMix = it; persist() },
+                        label = { Text("颜色混合脚本（0~1）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    )
+                    val bad = listOf(scriptAlpha, scriptMix).mapNotNull {
+                        Expr.compile(scriptSub(it, 0, 1))
+                    }.size < 2
+                    if (bad) {
+                        Text(
+                            "脚本解析失败的行会退回默认值",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                    Text(
+                        "安全说明：脚本只支持数学表达式，不联网、不读写文件、不反射、不执行任意代码；解析失败会自动退回普通高亮。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                    )
+                }
                 RowDivider()
                 EasingSection(
                     easing = easing,
@@ -358,6 +452,17 @@ private fun EasingSection(
     )
     Spacer(Modifier.height(8.dp))
 }
+
+private fun scriptSub(src: String, i: Int, n: Int): String = src
+    .replace(Regex("(?<![A-Za-z0-9_])i(?![A-Za-z0-9_])"), i.toString())
+    .replace(Regex("(?<![A-Za-z0-9_])n(?![A-Za-z0-9_])"), n.toString())
+
+private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
+    red = (a.red + (b.red - a.red) * t).coerceIn(0f, 1f),
+    green = (a.green + (b.green - a.green) * t).coerceIn(0f, 1f),
+    blue = (a.blue + (b.blue - a.blue) * t).coerceIn(0f, 1f),
+    alpha = 1f,
+)
 
 private fun raw(key: String, def: String): String =
     ConfigSession.raw(key).ifBlank { def }

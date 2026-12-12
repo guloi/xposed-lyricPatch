@@ -69,6 +69,11 @@ object ConfKeys {
     const val CH_EXPRS = "ch_exprs"
     const val CH_EXPR_MODE = "ch_expr_mode"
 
+    /** 自定义逐字高亮的脚本控制：只支持数学表达式，按词求值 */
+    const val CH_SCRIPT = "ch_script"
+    const val CH_SCRIPT_ALPHA = "ch_script_alpha"
+    const val CH_SCRIPT_MIX = "ch_script_mix"
+
     /** 歌词背景 */
     const val LYRIC_BG = "lyric_bg"
     const val LYRIC_BG_COLOR_1 = "lyric_bg_color_1"

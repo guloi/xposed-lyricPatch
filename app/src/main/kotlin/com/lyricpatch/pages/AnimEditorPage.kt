@@ -25,6 +25,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.lib.BouncyIconButton
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
@@ -343,11 +347,13 @@ fun AnimEditorPage(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                 )
                                 if (exprs.size > 1) {
-                                    BouncyTextButton(
+                                    BouncyIconButton(
                                         onClick = {
                                             exprs = exprs.filterIndexed { i, _ -> i != index }
                                         },
-                                    ) { Text("删") }
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                                    }
                                 }
                             }
                         }
@@ -360,6 +366,12 @@ fun AnimEditorPage(
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
+                        Text(
+                            "安全说明：脚本只支持数学表达式，不联网、不读写文件、不执行任意代码；解析失败会自动退回普通缓动。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
                     }
                     EasingCurveView(
                         easing = easing,

@@ -102,6 +102,12 @@ public final class LyricStyle {
     private static volatile int sChAlpha = 100;
     private static volatile int sChPulse = 22;
     private static volatile Interpolator sChEasing = new OvershootInterpolator(1.8f);
+    /** 脚本控制：按词求值的数学表达式（t = 词进度） */
+    private static volatile boolean sChScript = false;
+    private static volatile String sChScriptAlpha = "1";
+    private static volatile String sChScriptMix = "0";
+    private static final java.util.Map<String, Expr.Fn> SCRIPT_FNS =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** 弹动幅度：已唱部分明暗起伏的最大比例（0–60%） */
     private static volatile int sPulsePercent = 22;
 
@@ -163,6 +169,10 @@ public final class LyricStyle {
                 parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#E9A8FF"), 0xFFE9A8FF),
         };
         sChAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.CH_ALPHA, 100)));
+        sChScript = Conf.bool(ConfKeys.CH_SCRIPT, false);
+        sChScriptAlpha = Conf.get(ConfKeys.CH_SCRIPT_ALPHA, "1");
+        sChScriptMix = Conf.get(ConfKeys.CH_SCRIPT_MIX, "0");
+        SCRIPT_FNS.clear();
         sChPulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.CH_PULSE, 22)));
         try {
             JSONObject ch = new JSONObject();
@@ -688,6 +698,7 @@ public final class LyricStyle {
 
             float used = 0f;
             int count = 0;
+            java.util.List<Float> widths = new java.util.ArrayList<>();
             if (hasWords) {
                 long pos = readLong(sWordPos, view);
                 if (pos > 0) {
@@ -696,7 +707,9 @@ public final class LyricStyle {
                         String text = wordText(word);
                         if (text == null || text.isEmpty()) return;
                         if (wordBegin(word) > pos) break;
-                        used += paint.measureText(text);
+                        float w = paint.measureText(text);
+                        used += w;
+                        widths.add(w);
                         count++;
                     }
                 }
@@ -725,11 +738,39 @@ public final class LyricStyle {
             if ("custom".equals(mode)) {
                 // 自定义：颜色 / 不透明度 / 弹动幅度都由用户配置，弹动曲线可以是预设、贝塞尔或表达式
                 int base = Math.round(255f * sChAlpha / 100f);
-                int alpha = base;
                 float dip = sChPulse / 100f;
                 long dt = now - state[1];
-                if (dip > 0f && dt >= 0 && dt < 240L) {
-                    float t = 1f - dt / 240f;
+                float t = 0f;
+                boolean pulsing = dip > 0f && dt >= 0 && dt < 240L;
+                if (pulsing) t = 1f - dt / 240f;
+
+                // 脚本模式：按词求值，alpha / 颜色混合都可以逐词不同
+                if (sChScript && count > 0 && widths.size() == count
+                        && !sChScriptAlpha.isEmpty()) {
+                    float x = 0f;
+                    for (int i = 0; i < count; i++) {
+                        float w = widths.get(i);
+                        float a = scriptValue(sChScriptAlpha, i, count, t);
+                        if (a < 0f) a = 0f;
+                        if (a > 1.5f) a = 1.5f;
+                        float mix = scriptValue(sChScriptMix, i, count, t);
+                        if (mix < 0f) mix = 0f;
+                        if (mix > 1f) mix = 1f;
+                        int c1 = blend(sChColors[0], sChColors[1], mix);
+                        int c2 = blend(sChColors[0], sChColors[1], Math.min(1f, mix + 0.35f));
+                        int alpha = Math.round(base * a);
+                        if (alpha > 0 && w > 0f) {
+                            float left = rtl ? width - x - w : x;
+                            tintRange(canvas, left, left + w, height, alpha, c1, c2, sChGradient);
+                        }
+                        x += w;
+                    }
+                    if (pulsing && view.isAttachedToWindow()) view.postInvalidateDelayed(24L);
+                    return;
+                }
+
+                int alpha = base;
+                if (pulsing) {
                     float eased = sChEasing == null ? t : sChEasing.getInterpolation(t);
                     alpha = Math.round(base * (1f - dip * (1f - eased)));
                     if (view.isAttachedToWindow()) view.postInvalidateDelayed(24L);
@@ -813,6 +854,68 @@ public final class LyricStyle {
         OVERLAY.reset();
         OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
         OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sGradient, null, Shader.TileMode.CLAMP));
+        OVERLAY.setAlpha(alpha);
+        canvas.save();
+        try {
+            canvas.clipRect(left, 0f, right, height);
+            canvas.drawRect(left, 0f, right, height, OVERLAY);
+        } finally {
+            canvas.restore();
+        }
+    }
+
+    /**
+     * 脚本求值：表达式的 i / n 先替换成当前词序号和总词数，结果缓存在 SCRIPT_FNS。
+     * 只走 core/Expr 的数学表达式解析，不执行任意代码；解析失败返回 0。
+     */
+    private static float scriptValue(String expr, int i, int n, float t) {
+        if (expr == null || expr.isEmpty()) return 0f;
+        String key = expr + '|' + i + '|' + n;
+        Expr.Fn fn = SCRIPT_FNS.get(key);
+        if (fn == null) {
+            try {
+                String src = expr
+                        .replaceAll("(?<![A-Za-z0-9_])i(?![A-Za-z0-9_])", Integer.toString(i))
+                        .replaceAll("(?<![A-Za-z0-9_])n(?![A-Za-z0-9_])", Integer.toString(n));
+                fn = Expr.compile(src);
+            } catch (Throwable ignored) {
+                fn = null;
+            }
+            if (fn == null) return 0f;
+            if (SCRIPT_FNS.size() > 512) SCRIPT_FNS.clear();
+            SCRIPT_FNS.put(key, fn);
+        }
+        double v = fn.eval(t);
+        if (Double.isNaN(v) || Double.isInfinite(v)) return 0f;
+        return (float) v;
+    }
+
+    /** 两色线性混合（脚本的颜色混合用） */
+    private static int blend(int a, int b, float t) {
+        int ar = (a >> 16) & 0xFF;
+        int ag = (a >> 8) & 0xFF;
+        int ab = a & 0xFF;
+        int br = (b >> 16) & 0xFF;
+        int bg = (b >> 8) & 0xFF;
+        int bb = b & 0xFF;
+        int r = Math.round(ar + (br - ar) * t);
+        int g = Math.round(ag + (bg - ag) * t);
+        int bl = Math.round(ab + (bb - ab) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    /** 指定区间 / 颜色的染色（脚本按词上色用） */
+    private static void tintRange(Canvas canvas, float left, float right, int height, int alpha,
+                                  int c1, int c2, boolean gradient) {
+        if (right - left < 1f || alpha <= 0) return;
+        OVERLAY.reset();
+        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        if (gradient && c1 != c2) {
+            OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, new int[]{c1, c2},
+                    null, Shader.TileMode.CLAMP));
+        } else {
+            OVERLAY.setColor(c1);
+        }
         OVERLAY.setAlpha(alpha);
         canvas.save();
         try {
