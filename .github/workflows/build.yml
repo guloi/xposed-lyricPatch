@@ -101,20 +101,28 @@ jobs:
           retention-days: 7
           path: build.log
 
+      # 纯 JVM 单测：文本归一化、相似度、歌词解析这类逻辑，跑得快也不会碰 Android API
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon 2>&1 | tee test.log | tail -n 120
+
       - uses: actions/upload-artifact@v5
         with:
           name: LyricPatch-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
           path: app/build/outputs/apk/release/*.apk
 
       # 分支 push / 手动运行但没填 tag：先删掉旧的 ci（含 tag），再传新的
+      # rewrite 分支只出构建产物，不覆盖正式/ci 的发布
       - name: Delete old ci release
-        if: github.ref_type == 'branch' && steps.tag.outputs.name == ''
+        if: github.ref_type == 'branch' && steps.tag.outputs.name == '' && github.ref_name != 'rewrite'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release delete ci --yes --cleanup-tag || true
 
       - name: Publish CI build
-        if: github.ref_type == 'branch' && steps.tag.outputs.name == ''
+        if: github.ref_type == 'branch' && steps.tag.outputs.name == '' && github.ref_name != 'rewrite'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ci
