@@ -6,10 +6,13 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -52,6 +55,14 @@ fun MotionDialog(
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
                 // dim 固定 0：变暗由内容里的 scrim 负责，叠两层弹窗时关掉上层不会闪
                 setDimAmount(0f)
+                // 弹窗窗口默认被系统栏挤在“内容区”里，遮罩只能盖住状态栏下面那一块。
+                // 这里让窗口按整块屏幕布局，遮罩才能连状态栏、导航栏一起压暗；
+                // 里面的卡片再用 safeDrawing 内边距躲开系统栏，别被状态栏压住。
+                addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                )
             }
         }
         Box(Modifier.fillMaxSize()) {
@@ -68,7 +79,10 @@ fun MotionDialog(
                 },
             )
             Box(
-                Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(

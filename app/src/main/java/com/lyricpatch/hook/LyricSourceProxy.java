@@ -213,11 +213,16 @@ public final class LyricSourceProxy implements InvocationHandler {
                 String tr = readString(cue, "translatedText");
                 List<?> words = readList(cue, "words");
 
-                if ((words == null || words.isEmpty()) && !Util.isEmpty(text)) {
+                if ((words == null || words.isEmpty()) && !Util.isEmpty(text) && hasSungText(text)) {
                     long next = i + 1 < cues.size()
                             ? readLong(cues.get(i + 1), "timestampMs") : ts + 4000L;
-                    long lineDur = Math.max(600L, next - ts);
+                    long gap = Math.max(600L, next - ts);
                     int chars = text.codePointCount(0, text.length());
+
+                    // 两行之间隔着长间奏时，按“到下一行的时间”均分会把十几个字拉成一两分钟，
+                    // 高亮像蜗牛爬。用人声语速封顶：大约每字 420ms，整行最少 1.2 秒；
+                    // 唱完就停在整句高亮，等下一行接上，比慢慢爬自然。
+                    long lineDur = Math.min(gap, Math.max(1200L, chars * 420L));
 
                     // 只有超过该字数的行才不估（0 = 不限）。
                     //  ROM 的逐字自绘本身不带跑马灯，长句会显示不全 ——
@@ -327,6 +332,16 @@ public final class LyricSourceProxy implements InvocationHandler {
             off += n;
         }
         return out;
+    }
+
+    /** 至少有一个能“唱”的字（字母、数字、汉字都算）；纯标点、纯音符行不估逐字 */
+    private static boolean hasSungText(String text) {
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            if (Character.isLetterOrDigit(cp)) return true;
+            i += Character.charCount(cp);
+        }
+        return false;
     }
 
     /** 字重：汉字 / 假名 / 扩展 A 区 算 2，其它算 1 */

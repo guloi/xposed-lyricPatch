@@ -31,16 +31,21 @@ public final class WordTiming {
         for (int i = 0; i < texts.size(); i++) {
             long begin = Math.max(0L, times.get(i));
             long end = i + 1 < texts.size() ? times.get(i + 1) : begin + 5000L;
-            long dur = end - begin;
-            if (dur < 600L) dur = 600L;
-            if (dur > 12000L) dur = 12000L;
 
             List<String> words = split(texts.get(i));
-            if (words.isEmpty()) continue;
+            if (words.isEmpty() || !hasSung(words)) continue;
 
             int total = 0;
             for (String w : words) total += weight(w);
             if (total <= 0) continue;
+
+            long dur = end - begin;
+            if (dur < 600L) dur = 600L;
+            // 间奏里的长行别被拉成几十秒：按字重封顶，大约每单位 180ms，整行最少 1.2 秒。
+            // 唱完就停在整句高亮，等下一行接上，比一个字一个字慢慢爬自然。
+            long cap = Math.max(1200L, (long) total * 180L);
+            if (dur > cap) dur = cap;
+            if (dur > 12000L) dur = 12000L;
 
             sb.append('[').append(begin).append(',').append(dur).append(']');
             long cursor = begin;
@@ -52,6 +57,18 @@ public final class WordTiming {
             sb.append('\n');
         }
         return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /** 至少有一个能“唱”的字：纯标点、纯音符行不合成 */
+    private static boolean hasSung(List<String> words) {
+        for (String w : words) {
+            for (int i = 0; i < w.length(); ) {
+                int cp = w.codePointAt(i);
+                if (Character.isLetterOrDigit(cp)) return true;
+                i += Character.charCount(cp);
+            }
+        }
+        return false;
     }
 
     /** 中文/假名按字切，拉丁按词切，空格单独成词 */

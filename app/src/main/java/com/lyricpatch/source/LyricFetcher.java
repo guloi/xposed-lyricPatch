@@ -264,6 +264,13 @@ public final class LyricFetcher {
                 .append('\0').append(withTranslation)
                 .append('\0').append(Util.conf(ConfKeys.PROVIDERS, "netease,lrclib"))
                 .append('\0').append(Util.conf(ConfKeys.TRANSLATION_PROVIDERS, ""))
+                // 逐字相关的开关也会改变取词结果，同样要进 key：
+                // 否则刚打开「补逐字 / 酷狗逐字」，还得等 6 小时缓存过期才生效
+                .append('\0').append(Util.confBool(ConfKeys.PARSE_WORD_FORMATS, true))
+                .append('\0').append(Util.confBool(ConfKeys.KUGOU_WORD_TIMING, true))
+                .append('\0').append(Util.confBool(ConfKeys.PREFER_TTML, true))
+                .append('\0').append(Util.confBool(ConfKeys.SYNTH_WORD_TIMING, false))
+                .append('\0').append(Util.confBool(ConfKeys.ESTIMATE_WORD_TIMING, false))
                 .append('\0').append(nz(sUpstream));
         String key = keyBuilder.toString();
 
