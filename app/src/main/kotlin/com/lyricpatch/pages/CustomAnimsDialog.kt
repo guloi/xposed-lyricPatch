@@ -66,6 +66,16 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
         ConfigSession.set(CustomAnim.KEY, CustomAnim.encode(list.toList()))
     }
 
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = CustomAnim.encode(list.toList())
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+        }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -195,7 +205,7 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BouncyTextButton(
                         onClick = {
                             draft = CustomAnim.default(CustomAnim.newId(list))
@@ -214,6 +224,11 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                     BouncyTextButton(
                         onClick = { runCatching { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) } },
                     ) { Text("导入") }
+                    BouncyTextButton(
+                        onClick = { runCatching { exportLauncher.launch("lyricpatch-anims.json") } },
+                    ) { Text("导出") }
+                }
+                Row {
                     BouncyTextButton(onClick = { motion.close() }) { Text("完成") }
                 }
             }
