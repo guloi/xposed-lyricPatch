@@ -98,6 +98,11 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "?"
     }
+    val currentCode = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
+        }.getOrNull() ?: 0L
+    }
 
     // 导出到用户选择的位置（SAF），不需要存储权限
     val exportLauncher = rememberLauncherForActivityResult(
