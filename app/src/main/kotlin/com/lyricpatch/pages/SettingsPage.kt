@@ -868,6 +868,7 @@ private fun LyricAnimSection(grid: Boolean) {
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
+    var stackOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
     var pickColor2 by remember { mutableStateOf(false) }
     var pickBg by remember { mutableStateOf(false) }
@@ -877,10 +878,19 @@ private fun LyricAnimSection(grid: Boolean) {
     val lineOptions = LYRIC_LINE_ANIM_OPTIONS +
         customAnims.map { "custom:${it.id}" to "自定义·${it.name}" }
     val lineAnim = ConfigSession.raw(ConfKeys.LYRIC_LINE_ANIM).ifBlank { "fade" }
+    val stackedIds = if (lineAnim.startsWith("custom:")) {
+        lineAnim.removePrefix("custom:").split(",").mapNotNull { it.trim().toIntOrNull() }
+    } else {
+        emptyList()
+    }
+    val stacked = stackedIds.size > 1
     ValueRow(
         title = "行切换动画",
         subtitle = "换行时的进出场效果",
-        value = lineOptions.firstOrNull { it.first == lineAnim }?.second ?: "淡入",
+        value = when {
+            stacked -> "叠加·${stackedIds.size} 条"
+            else -> lineOptions.firstOrNull { it.first == lineAnim }?.second ?: "淡入"
+        },
         onClick = { pickLine = true },
     )
     RowDivider()
@@ -889,6 +899,13 @@ private fun LyricAnimSection(grid: Boolean) {
         subtitle = if (customAnims.isEmpty()) "可以自己调位移、缩放、透明度、旋转" else "${customAnims.size} 条自定义动画",
         value = "编辑",
         onClick = { customOpen = true },
+    )
+    RowDivider()
+    ValueRow(
+        title = "叠加自定义动画",
+        subtitle = "多条同时播放：位移、旋转相加，缩放、透明度相乘",
+        value = if (stacked) "${stackedIds.size} 条叠加" else "未叠加",
+        onClick = { stackOpen = true },
     )
     RowDivider()
     val animMs = ConfigSession.number(ConfKeys.LYRIC_ANIM_MS, 260).coerceIn(120, 600)
@@ -1004,6 +1021,19 @@ private fun LyricAnimSection(grid: Boolean) {
     }
     if (customOpen) {
         CustomAnimsDialog(onDismiss = { customOpen = false })
+    }
+    if (stackOpen) {
+        StackAnimDialog(
+            anims = customAnims,
+            selected = stackedIds,
+            onDismiss = { stackOpen = false },
+            onConfirm = { ids ->
+                ConfigSession.set(
+                    ConfKeys.LYRIC_LINE_ANIM,
+                    if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
+                )
+            },
+        )
     }
     if (pickColor1) {
         ColorPickerDialog(

@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewParent;
+import android.graphics.Matrix;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.AnimationSet;
@@ -20,6 +21,7 @@ import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.RotateAnimation;
+import android.view.animation.Transformation;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -329,18 +331,33 @@ public final class LyricStyle {
         return set;
     }
 
-    /** 自定义动画：从 custom_anims 里按 id 找参数，找不到就退回淡入 */
+    /**
+     * 自定义动画：从 custom_anims 里按 id 找参数，找不到就退回淡入。
+     * custom:11,12,13 表示多条叠加，每层保留自己的时长和缓动。
+     */
     private static Animation buildCustomAnim(boolean in, String style) {
         try {
-            int id = Integer.parseInt(style.substring("custom:".length()).trim());
             String raw = sCustomAnims;
             if (raw == null || raw.isEmpty()) return null;
             JSONArray array = new JSONArray(raw);
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject entry = array.optJSONObject(i);
-                if (entry == null || entry.optInt("id", -1) != id) continue;
-                return buildCustom(in, entry);
+            List<JSONObject> layers = new java.util.ArrayList<>();
+            for (String part : style.substring("custom:".length()).split(",")) {
+                int id;
+                try {
+                    id = Integer.parseInt(part.trim());
+                } catch (Throwable ignored) {
+                    continue;
+                }
+                for (int i = 0; i < array.length(); i++) {
+                    JSONObject entry = array.optJSONObject(i);
+                    if (entry == null || entry.optInt("id", -1) != id) continue;
+                    layers.add(entry);
+                    break;
+                }
             }
+            if (layers.isEmpty()) return null;
+            if (layers.size() == 1) return buildCustom(in, layers.get(0));
+            return new CompoundLineAnimation(in, layers);
         } catch (Throwable ignored) {
             // 解析不了就当没有
         }
@@ -389,9 +406,114 @@ public final class LyricStyle {
         return set;
     }
 
+    /**
+     * 多条自定义动画叠加：每层有自己的时长和缓动，总时长取最长的那层。
+     * 位移相加、旋转相加、缩放相乘、透明度相乘；透明度不能交给 AlphaAnimation（多份会互相覆盖），
+     * 所以整体直接写进 Transformation。
+     */
+    private static final class CompoundLineAnimation extends Animation {
+        private final boolean in;
+        private final int[] ms;
+        private final float[] dx;
+        private final float[] dy;
+        private final float[] scale;
+        private final float[] alpha;
+        private final float[] rotation;
+        private final Interpolator[] easing;
+        private int width;
+        private int height;
+
+        CompoundLineAnimation(boolean in, List<JSONObject> layers) {
+            this.in = in;
+            int n = layers.size();
+            ms = new int[n];
+            dx = new float[n];
+            dy = new float[n];
+            scale = new float[n];
+            alpha = new float[n];
+            rotation = new float[n];
+            easing = new Interpolator[n];
+            int total = 1;
+            for (int i = 0; i < n; i++) {
+                JSONObject e = layers.get(i);
+                ms[i] = Math.max(80, Math.min(1200, e.optInt("ms", 260)));
+                dx[i] = (float) e.optDouble("dx", 0.0) / 100f;
+                dy[i] = (float) e.optDouble("dy", 0.0) / 100f;
+                scale[i] = clamp((float) e.optDouble("scale", 94.0) / 100f, 0.3f, 1.6f);
+                alpha[i] = clamp((float) e.optDouble("alpha", 0.0) / 100f, 0f, 1f);
+                rotation[i] = (float) e.optDouble("rotation", 0.0);
+                easing[i] = easingInterpolator(e.optString("easing", "bounce"), in);
+                total = Math.max(total, ms[i]);
+            }
+            setDuration(total);
+            setFillAfter(false);
+            setInterpolator(new LinearInterpolator());
+        }
+
+        @Override
+        public void initialize(int width, int height, int parentWidth, int parentHeight) {
+            super.initialize(width, height, parentWidth, parentHeight);
+            this.width = width;
+            this.height = height;
+        }
+
+        @Override
+        protected void applyTransformation(float t, Transformation trans) {
+            try {
+                int w = width;
+                int h = height;
+                if (w <= 0 || h <= 0) {
+                    trans.setAlpha(in ? 1f : 0f);
+                    return;
+                }
+                Matrix m = trans.getMatrix();
+                m.reset();
+                float total = getDuration();
+                float a = 1f;
+                for (int i = 0; i < ms.length; i++) {
+                    float p = total <= 0f ? 1f : Math.min(1f, t * total / ms[i]);
+                    float e = easing[i].getInterpolation(p);
+                    float tx;
+                    float ty;
+                    float sc;
+                    float al;
+                    float rot;
+                    if (in) {
+                        tx = dx[i] * (1f - e);
+                        ty = dy[i] * (1f - e);
+                        sc = scale[i] + (1f - scale[i]) * e;
+                        al = alpha[i] + (1f - alpha[i]) * e;
+                        rot = rotation[i] * (1f - e);
+                    } else {
+                        // 退场：往反方向收，透明度压到 40% 以下，和单条退出动画一致
+                        tx = -dx[i] * 0.5f * e;
+                        ty = -dy[i] * 0.5f * e;
+                        sc = 1f + 0.02f * e;
+                        al = 1f - (1f - Math.max(0f, alpha[i] * 0.4f)) * e;
+                        rot = -rotation[i] * 0.5f * e;
+                    }
+                    m.postTranslate(tx * w, ty * h);
+                    m.postScale(sc, sc, w / 2f, h / 2f);
+                    if (rot != 0f) m.postRotate(rot, w / 2f, h / 2f);
+                    a *= al;
+                }
+                trans.setAlpha(Math.max(0f, Math.min(1f, a)));
+            } catch (Throwable ignored) {
+                // 动画里出事别把 SystemUI 带下去
+            }
+        }
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return value < min ? min : (value > max ? max : value);
+    }
+
     private static Interpolator easingInterpolator(String easing, boolean in) {
         if ("linear".equals(easing)) return new LinearInterpolator();
-        if ("decel".equals(easing)) return new DecelerateInterpolator();
+        // ease-out / easeOut 是常用别名，当缓出处理
+        if ("decel".equals(easing) || "ease-out".equals(easing) || "easeout".equals(easing)) {
+            return new DecelerateInterpolator();
+        }
         if ("overshoot".equals(easing)) return new OvershootInterpolator(1.2f);
         return new OvershootInterpolator(in ? 1.8f : 1.4f);
     }
