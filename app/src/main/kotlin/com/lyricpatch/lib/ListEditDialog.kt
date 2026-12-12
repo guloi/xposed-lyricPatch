@@ -1,19 +1,16 @@
 package com.lyricpatch.lib
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
@@ -27,20 +24,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-/** 内部类，用来保存输入内容以及当前行的可见状态 */
-private class EditItem(text: String) {
+/** 一行编辑项，带稳定 id，列表增删由 animateItem 官方动画处理 */
+private class EditRow(id: Long, text: String) {
+    val id: Long = id
     var text by mutableStateOf(text)
-    var visible by mutableStateOf(true)
 }
+
+private var rowIdSeed = 0L
+
+private fun newRowId(): Long = ++rowIdSeed
 
 @Composable
 fun ListEditDialog(
@@ -51,11 +49,19 @@ fun ListEditDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<String>) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val items = remember {
-        mutableStateListOf<EditItem>().apply {
-            addAll(splitList(initial).map { EditItem(it) })
-            if (isEmpty()) add(EditItem(""))
+        mutableStateListOf<EditRow>().apply {
+            addAll(splitList(initial).map { EditRow(newRowId(), it) })
+            if (isEmpty()) add(EditRow(newRowId(), ""))
+        }
+    }
+    val listState = rememberLazyListState()
+
+    // 新增后滚到最后一行
+    LaunchedEffect(items.size) {
+        if (items.isNotEmpty()) {
+            withFrameNanos { }
+            listState.animateScrollToItem(items.lastIndex)
         }
     }
 
@@ -66,65 +72,40 @@ fun ListEditDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
-            val scrollState = rememberScrollState()
-            val visibleCount = items.count { it.visible }
-            
-            LaunchedEffect(visibleCount) {
-                withFrameNanos { }
-                if (scrollState.maxValue > 0) {
-                    scrollState.animateScrollTo(scrollState.maxValue)
-                }
-            }
-
             Column {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 260.dp)
-                        .verticalScroll(scrollState),
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.heightIn(max = 260.dp),
                 ) {
-                    items.forEach { item ->
-                        AnimatedVisibility(
-                            visible = item.visible,
-                            enter = fadeIn(tween(140)) + expandVertically(tween(160)),
-                            exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+                    items(items, key = { it.id }) { item ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.animateItem().padding(vertical = 3.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 3.dp) // padding放外层
-                            ) {
-                                OutlinedTextField(
-                                    value = item.text,
-                                    onValueChange = { item.text = it },
-                                    modifier = Modifier.weight(1f), // 去掉了 touchDebug()，它自带边框
-                                    singleLine = true,
-                                    shape = MaterialTheme.shapes.medium,
-                                    placeholder = {
-                                        Text(
-                                            placeholder,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                )
-                                BouncyIconButton(
-                                    onClick = {
-                                        item.visible = false
-                                        scope.launch {
-                                            delay(160)
-                                            items.remove(item)
-                                            if (items.isEmpty()) {
-                                                items.add(EditItem(""))
-                                            }
-                                        }
-                                    },
-                                    enabled = items.count { it.visible } > 1,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Close,
-                                        contentDescription = "删除这一行",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            OutlinedTextField(
+                                value = item.text,
+                                onValueChange = { item.text = it },
+                                modifier = Modifier.weight(1f).touchDebug(),
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.medium,
+                                placeholder = {
+                                    Text(
+                                        placeholder,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                }
+                                },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            BouncyIconButton(
+                                onClick = { items.remove(item) },
+                                enabled = items.size > 1,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = "删除这一行",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
@@ -135,20 +116,12 @@ fun ListEditDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BouncyTextButton(
-                        onClick = {
-                            val newItem = EditItem("")
-                            newItem.visible = false // 先设为不可见
-                            items.add(newItem)
-                            scope.launch {
-                                withFrameNanos { } // 等待布局渲染一帧
-                                newItem.visible = true // 触发入场动画
-                            }
-                        }
-                    ) { Text("添加一行") }
-                    
+                    BouncyTextButton(onClick = { items.add(EditRow(newRowId(), "")) }) {
+                        Text("添加一行")
+                    }
+
                     Text(
-                        "${items.count { it.visible && it.text.isNotBlank() }} 项",
+                        "${items.count { it.text.isNotBlank() }} 项",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -158,7 +131,7 @@ fun ListEditDialog(
                     supporting,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
         },
@@ -166,7 +139,7 @@ fun ListEditDialog(
             BouncyTextButton(
                 onClick = {
                     motion.close {
-                        onConfirm(items.filter { it.visible }.map { it.text.trim() }.filter { it.isNotEmpty() })
+                        onConfirm(items.map { it.text.trim() }.filter { it.isNotEmpty() })
                     }
                 },
             ) { Text("确定") }
