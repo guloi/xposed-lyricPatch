@@ -83,6 +83,7 @@ object ConfigStore {
     /** 写回文件时的顺序（键名声明在 ConfKeys） */
     val ORDER = listOf(
         ConfKeys.ENABLED, ConfKeys.CRASH_GUARD, ConfKeys.CUSTOM_ANIMS,
+        ConfKeys.HIGHLIGHT_COLOR_1, ConfKeys.HIGHLIGHT_COLOR_2, ConfKeys.HIGHLIGHT_PULSE,
         ConfKeys.PROVIDERS,
         ConfKeys.HIDE_INSTRUMENTAL,
         ConfKeys.TRANSLATION, ConfKeys.TRANSLATION_PROVIDERS, ConfKeys.MACHINE_TRANSLATION,
@@ -106,6 +107,9 @@ object ConfigStore {
         ConfKeys.ENABLED to "true",
         ConfKeys.CRASH_GUARD to "true",
         ConfKeys.CUSTOM_ANIMS to "[]",
+        ConfKeys.HIGHLIGHT_COLOR_1 to "#8A6CFF",
+        ConfKeys.HIGHLIGHT_COLOR_2 to "#E9A8FF",
+        ConfKeys.HIGHLIGHT_PULSE to "22",
         ConfKeys.PROVIDERS to "netease,lrclib",
         ConfKeys.HIDE_INSTRUMENTAL to "true",
         ConfKeys.TRANSLATION to "true",

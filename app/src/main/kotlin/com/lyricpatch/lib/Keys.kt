@@ -53,6 +53,11 @@ object ConfKeys {
     /** 自定义行动画（JSON 数组） */
     const val CUSTOM_ANIMS = "custom_anims"
 
+    /** 逐字高亮配色 + 弹动幅度 */
+    const val HIGHLIGHT_COLOR_1 = "highlight_color_1"
+    const val HIGHLIGHT_COLOR_2 = "highlight_color_2"
+    const val HIGHLIGHT_PULSE = "highlight_pulse"
+
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
 

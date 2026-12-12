@@ -868,6 +868,8 @@ private fun LyricAnimSection(grid: Boolean) {
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
+    var pickColor1 by remember { mutableStateOf(false) }
+    var pickColor2 by remember { mutableStateOf(false) }
     val customAnims = CustomAnim.parse(ConfigSession.raw(CustomAnim.KEY))
     val lineOptions = LYRIC_LINE_ANIM_OPTIONS +
         customAnims.map { "custom:${it.id}" to "自定义·${it.name}" }
@@ -912,6 +914,38 @@ private fun LyricAnimSection(grid: Boolean) {
         value = WORD_HIGHLIGHT_OPTIONS.firstOrNull { it.first == highlight }?.second ?: "关闭",
         onClick = { pickHighlight = true },
     )
+    if (highlight != "off") {
+        val color1 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" }
+        val color2 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" }
+        RowDivider()
+        ValueRow(
+            title = "高亮颜色 1",
+            subtitle = "渐变起点（已唱部分）",
+            value = color1,
+            onClick = { pickColor1 = true },
+        )
+        RowDivider()
+        ValueRow(
+            title = "高亮颜色 2",
+            subtitle = "渐变终点",
+            value = color2,
+            onClick = { pickColor2 = true },
+        )
+        if (highlight == "pulse") {
+            RowDivider()
+            val pulse = ConfigSession.number(ConfKeys.HIGHLIGHT_PULSE, 22).coerceIn(0, 60)
+            SliderRow(
+                title = "弹动幅度",
+                subtitle = "已唱部分明暗起伏的幅度",
+                value = pulse,
+                range = 0f..60f,
+                steps = 11,
+                display = if (pulse == 0) "关闭" else "${pulse}%",
+                compact = grid,
+                onChange = { ConfigSession.setNumber(ConfKeys.HIGHLIGHT_PULSE, it) },
+            )
+        }
+    }
     if (pickLine) {
         ChoiceDialog(
             title = "行切换动画",
@@ -923,6 +957,22 @@ private fun LyricAnimSection(grid: Boolean) {
     }
     if (customOpen) {
         CustomAnimsDialog(onDismiss = { customOpen = false })
+    }
+    if (pickColor1) {
+        ColorPickerDialog(
+            title = "高亮颜色 1",
+            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" },
+            onDismiss = { pickColor1 = false },
+            onConfirm = { ConfigSession.set(ConfKeys.HIGHLIGHT_COLOR_1, it) },
+        )
+    }
+    if (pickColor2) {
+        ColorPickerDialog(
+            title = "高亮颜色 2",
+            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" },
+            onDismiss = { pickColor2 = false },
+            onConfirm = { ConfigSession.set(ConfKeys.HIGHLIGHT_COLOR_2, it) },
+        )
     }
     if (pickHighlight) {
         ChoiceDialog(

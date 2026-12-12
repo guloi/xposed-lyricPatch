@@ -86,7 +86,10 @@ public final class LyricStyle {
     private static final Map<View, long[]> WORD_STATE = new WeakHashMap<>();
 
     private static final Paint OVERLAY = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static final int[] GRADIENT = {0xFF8A6CFF, 0xFFE9A8FF};
+    /** 逐字高亮的渐变起止色（可在设置里改） */
+    private static volatile int[] sGradient = {0xFF8A6CFF, 0xFFE9A8FF};
+    /** 弹动幅度：已唱部分明暗起伏的最大比例（0–60%） */
+    private static volatile int sPulsePercent = 22;
 
     private static Field sWords;
     private static Field sWordPos;
@@ -126,6 +129,11 @@ public final class LyricStyle {
         boolean appear = Util.confBool(ConfKeys.LYRIC_APPEAR, true);
         String highlight = Util.conf(ConfKeys.WORD_HIGHLIGHT, "off");
         String customAnims = Util.conf(ConfKeys.CUSTOM_ANIMS, "");
+        int color1 = parseColor(Util.conf(ConfKeys.HIGHLIGHT_COLOR_1, "#8A6CFF"), 0xFF8A6CFF);
+        int color2 = parseColor(Util.conf(ConfKeys.HIGHLIGHT_COLOR_2, "#E9A8FF"), 0xFFE9A8FF);
+        int pulse = Math.max(0, Math.min(60, Util.confInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
+        sGradient = new int[]{color1, color2};
+        sPulsePercent = pulse;
 
         Typeface font = sFont;
         String fontKey = sFontKey;
@@ -440,7 +448,9 @@ public final class LyricStyle {
                 long dt = now - state[1];
                 if (dt >= 0 && dt < 240L) {
                     float t = 1f - dt / 240f;
-                    alpha = (int) (255f * (0.78f + 0.22f * t * t));
+                    // 弹动幅度可调：dip 越大，已唱部分的明暗起伏越明显
+                    float dip = sPulsePercent / 100f;
+                    alpha = (int) (255f * (1f - dip * (1f - t * t)));
                     // 只给还挂在窗口上的 View 排重绘：回收后的 View 再画会踩到 ROM 的空数据
                     if (view.isAttachedToWindow()) view.postInvalidateDelayed(24L);
                 }
@@ -455,12 +465,21 @@ public final class LyricStyle {
         }
     }
 
+    /** "#RRGGBB" / "#AARRGGBB" → ARGB；解析失败用兜底色 */
+    private static int parseColor(String hex, int fallback) {
+        try {
+            return android.graphics.Color.parseColor(hex.trim());
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
     /** SRC_ATOP 只改已经画出来的字，水平渐变；调用方负责 clip 之前的坐标系 */
     private static void tint(Canvas canvas, float left, float right, int height, int alpha) {
         if (right - left < 1f) return;
         OVERLAY.reset();
         OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, GRADIENT, null, Shader.TileMode.CLAMP));
+        OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sGradient, null, Shader.TileMode.CLAMP));
         OVERLAY.setAlpha(alpha);
         canvas.save();
         try {
