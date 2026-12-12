@@ -373,7 +373,7 @@ public final class LyricFetcher {
                     int theirs = lines(kg.lrc);
                     // 行数差太多就不能用：说明搜到的不是同一个录音，强行套会串词
                     if (mine > 0 && theirs > 0
-                            && theirs >= mine * 0.85 && theirs <= mine * 1.15) {
+                            && theirs >= mine * 0.8 && theirs <= mine * 1.2) {
                         bundle.yrc = kg.yrc;
                         if (Util.isEmpty(bundle.lrc) && !Util.isEmpty(kg.lrc)) bundle.lrc = kg.lrc;
                         Util.d("kugou word timing: " + title + " lines=" + theirs);
@@ -387,8 +387,10 @@ public final class LyricFetcher {
         }
 
         // 还是没有逐字？用行时间轴合成一份，让状态栏也有卡拉OK动画
+        // 按行合成逐字：SYNTH_WORD_TIMING 与「本地估算逐字」任一打开都算
         if (bundle != null && !hasWordTags(bundle.yrc) && !Util.isEmpty(bundle.lrc)
-                && Util.confBool(ConfKeys.SYNTH_WORD_TIMING, false)) {
+                && (Util.confBool(ConfKeys.SYNTH_WORD_TIMING, false)
+                    || Util.confBool(ConfKeys.ESTIMATE_WORD_TIMING, false))) {
             String yrc = WordTiming.synth(bundle.lrc);
             if (yrc != null) {
                 bundle.yrc = yrc;
