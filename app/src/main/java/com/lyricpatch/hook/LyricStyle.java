@@ -478,6 +478,8 @@ public final class LyricStyle {
         private final float[] pivotX;
         private final float[] pivotY;
         private final Interpolator[] easing;
+        private final int[] delay;
+        private final int startOffset;
         private int width;
         private int height;
 
@@ -493,11 +495,13 @@ public final class LyricStyle {
             pivotX = new float[n];
             pivotY = new float[n];
             easing = new Interpolator[n];
+            delay = new int[n];
             int total = 1;
-            int delay = 0;
+            int minDelay = Integer.MAX_VALUE;
             for (int i = 0; i < n; i++) {
                 JSONObject e = layers.get(i);
                 ms[i] = Math.max(80, Math.min(1200, e.optInt("ms", 260)));
+                delay[i] = Math.max(0, Math.min(600, e.optInt("delay", 0)));
                 dx[i] = (float) e.optDouble("dx", 0.0) / 100f;
                 dy[i] = (float) e.optDouble("dy", 0.0) / 100f;
                 scale[i] = clamp((float) e.optDouble("scale", 94.0) / 100f, 0.3f, 1.6f);
@@ -506,11 +510,12 @@ public final class LyricStyle {
                 pivotX[i] = clamp((float) e.optDouble("pivotX", 50.0) / 100f, 0f, 1f);
                 pivotY[i] = clamp((float) e.optDouble("pivotY", 50.0) / 100f, 0f, 1f);
                 easing[i] = easingInterpolator(e, in);
-                delay = Math.max(delay, Math.max(0, Math.min(600, e.optInt("delay", 0))));
-                total = Math.max(total, ms[i]);
+                minDelay = Math.min(minDelay, delay[i]);
+                total = Math.max(total, delay[i] + ms[i]);
             }
+            startOffset = minDelay == Integer.MAX_VALUE ? 0 : minDelay;
             setDuration(total);
-            setStartOffset(delay);
+            setStartOffset(startOffset);
             setFillAfter(false);
             setInterpolator(new LinearInterpolator());
         }
@@ -534,9 +539,12 @@ public final class LyricStyle {
                 Matrix m = trans.getMatrix();
                 m.reset();
                 float total = getDuration();
+                float elapsed = total <= 0f ? 0f : t * total;
                 float a = 1f;
                 for (int i = 0; i < ms.length; i++) {
-                    float p = total <= 0f ? 1f : Math.min(1f, t * total / ms[i]);
+                    // 每层等自己的 delay 再开始，时长各自算；动画整体从最早的一层开始
+                    float local = elapsed - (delay[i] - startOffset);
+                    float p = local <= 0f ? 0f : Math.min(1f, local / ms[i]);
                     float e = easing[i].getInterpolation(p);
                     float tx;
                     float ty;
@@ -559,9 +567,13 @@ public final class LyricStyle {
                     }
                     float px = pivotX[i] * w;
                     float py = pivotY[i] * h;
-                    m.postTranslate(tx * w, ty * h);
-                    m.postScale(sc, sc, px, py);
-                    if (rot != 0f) m.postRotate(rot, px, py);
+                    // 每层自己组一个矩阵再拼起来：先绕轴心缩放 / 旋转，最后平移，
+                    // 这样平移不会被缩放放大，叠多层的位移才是各层相加
+                    Matrix lm = new Matrix();
+                    lm.setScale(sc, sc, px, py);
+                    if (rot != 0f) lm.postRotate(rot, px, py);
+                    lm.postTranslate(tx * w, ty * h);
+                    m.postConcat(lm);
                     a *= al;
                 }
                 trans.setAlpha(Math.max(0f, Math.min(1f, a)));

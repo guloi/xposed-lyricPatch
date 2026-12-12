@@ -38,7 +38,7 @@ fun StackAnimDialog(
         Text("叠加动画", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(4.dp))
         Text(
-            "勾选多条同时播放：位移、旋转相加，缩放、透明度相乘，总时长取最长的一条。只勾一条就是普通单选。",
+            "勾选多条同时播放：每条按自己的延迟 + 时长播放；位移、旋转相加，缩放、透明度相乘，总时长取最晚结束的一层。只勾一条就是普通单选。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

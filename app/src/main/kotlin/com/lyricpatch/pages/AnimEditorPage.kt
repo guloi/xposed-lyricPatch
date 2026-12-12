@@ -455,7 +455,7 @@ fun StackEditorPage(
     Column(Modifier.fillMaxWidth()) {
         Text("叠加动画", style = MaterialTheme.typography.titleLarge)
         Text(
-            "勾选多条一起播：位移 / 旋转相加，缩放 / 透明度相乘，总时长取最长的一条。",
+            "勾选多条一起播：每条按自己的延迟 + 时长播放，位移 / 旋转相加，缩放 / 透明度相乘，总时长取最晚结束的一层。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
