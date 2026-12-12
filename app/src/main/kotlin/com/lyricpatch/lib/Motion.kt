@@ -35,7 +35,7 @@ fun <T> bouncy(): SpringSpec<T> {
     val amp = bounceAmount()
     // 幅度 0 → 临界阻尼，不弹；幅度 1 → 明显过冲
     return spring(
-        dampingRatio = 1f - 0.45f * amp,
+        dampingRatio = 1f - 0.5f * amp,
         stiffness = 700f,
     )
 }
@@ -76,7 +76,7 @@ fun rememberBouncePop(key: Any?): Float {
             targetValue = 1f,
             animationSpec = keyframes {
                 durationMillis = 240
-                (1f + 0.16f * amp) at 80
+                (1f + 0.22f * amp) at 80
             },
         )
     }
@@ -96,7 +96,7 @@ fun Modifier.bouncyClick(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 1f - 0.12f * UiPrefs.bounceScale.coerceIn(0f, 1f) else 1f,
+        targetValue = if (pressed) 1f - 0.12f * UiPrefs.bounceScale else 1f,
         animationSpec = bouncy(),
         label = "press-scale",
     )

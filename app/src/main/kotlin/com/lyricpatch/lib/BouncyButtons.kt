@@ -17,8 +17,7 @@ import com.lyricpatch.ui.UiPrefs
 
 /** 回弹幅度换算成按下时的缩放比例，0 时完全不缩 */
 private fun pressScale(): Float {
-    val amp = UiPrefs.bounceScale.coerceIn(0f, 1f)
-    return 1f - 0.12f * amp
+    return 1f - 0.12f * UiPrefs.bounceScale
 }
 
 /** 带缩放的文字按钮：按下缩小，松开弹簧回位；幅度走「回弹幅度」设置 */

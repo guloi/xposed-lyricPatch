@@ -67,8 +67,9 @@ object UiPrefs {
     var updateCheckCi by mutableStateOf(false)
         private set
 
+    /** 0..1 的回弹强度：滑杆 0..30 对应 0..1，30 就是满幅度 */
     val bounceScale: Float
-        get() = bouncePercent / 100f
+        get() = (bouncePercent / 30f).coerceIn(0f, 1f)
 
     private var prefs: android.content.SharedPreferences? = null
 

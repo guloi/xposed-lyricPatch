@@ -82,7 +82,7 @@ fun ListEditDialog(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .animateItem()
+                                .animateItem(placementSpec = bouncy())
                                 .padding(vertical = 3.dp),
                         ) {
                             OutlinedTextField(
