@@ -41,6 +41,7 @@ import com.lyricpatch.lib.list.WORD_HIGHLIGHT_OPTIONS
 import com.lyricpatch.ui.ConfigStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
