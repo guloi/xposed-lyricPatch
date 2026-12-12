@@ -128,6 +128,7 @@ fun AnimEditorPage(
             text = previewText,
             dx = dx, dy = dy, scale = scale, alpha = alpha, rotation = rotation,
             pivotX = pivotX, pivotY = pivotY, easing = easing, bezier = bezier,
+            exprs = exprs, exprMode = exprMode,
             progress = progress,
             onOffsetStart = {
                 playing = false

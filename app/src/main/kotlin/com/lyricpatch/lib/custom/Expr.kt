@@ -38,7 +38,7 @@ object Expr {
             val parser = Parser(src)
             val node = parser.parseExpr()
             parser.ensureEnd()
-            val fn: (Float) -> Float = { t -> node(t).toFloat() }
+            val fn: (Float) -> Float = { t -> node(t.toDouble()).toFloat() }
             fn
         }.getOrNull()
     }
@@ -169,9 +169,9 @@ object Expr {
                 return function(name, args)
             }
             return when (name) {
-                "t", "x" -> { t -> t }
-                "pi" -> { PI }
-                "e" -> { kotlin.math.E }
+                "t", "x" -> { t: Double -> t }
+                "pi" -> { _: Double -> PI }
+                "e" -> { _: Double -> kotlin.math.E }
                 else -> throw IllegalArgumentException("unknown name " + name)
             }
         }
@@ -180,39 +180,56 @@ object Expr {
             fun need(n: Int) {
                 if (args.size != n) throw IllegalArgumentException(name + " 需要 " + n + " 个参数")
             }
-            return when (name) {
-                "sin" -> { need(1); { t -> sin(args[0](t)) } }
-                "cos" -> { need(1); { t -> cos(args[0](t)) } }
-                "tan" -> { need(1); { t -> kotlin.math.tan(args[0](t)) } }
-                "asin" -> { need(1); { t -> asin(args[0](t).coerceIn(-1.0, 1.0)) } }
-                "acos" -> { need(1); { t -> acos(args[0](t).coerceIn(-1.0, 1.0)) } }
-                "atan" -> { need(1); { t -> atan(args[0](t)) } }
-                "sqrt" -> { need(1); { t -> sqrt(max(0.0, args[0](t))) } }
-                "abs" -> { need(1); { t -> abs(args[0](t)) } }
-                "exp" -> { need(1); { t -> exp(args[0](t)) } }
-                "ln" -> { need(1); { t -> ln(max(1e-9, args[0](t))) } }
-                "log" -> { need(1); { t -> log10(max(1e-9, args[0](t))) } }
-                "floor" -> { need(1); { t -> floor(args[0](t)) } }
-                "ceil" -> { need(1); { t -> ceil(args[0](t)) } }
-                "round" -> { need(1); { t -> round(args[0](t)) } }
-                "min" -> { need(2); { t -> min(args[0](t), args[1](t)) } }
-                "max" -> { need(2); { t -> max(args[0](t), args[1](t)) } }
-                "pow" -> { need(2); { t -> args[0](t).pow(args[1](t)) } }
+            when (name) {
+                "sin" -> { need(1); val a = args[0]; return { t: Double -> sin(a(t)) } }
+                "cos" -> { need(1); val a = args[0]; return { t: Double -> cos(a(t)) } }
+                "tan" -> { need(1); val a = args[0]; return { t: Double -> kotlin.math.tan(a(t)) } }
+                "asin" -> {
+                    need(1); val a = args[0]
+                    return { t: Double -> asin(a(t).coerceIn(-1.0, 1.0)) }
+                }
+                "acos" -> {
+                    need(1); val a = args[0]
+                    return { t: Double -> acos(a(t).coerceIn(-1.0, 1.0)) }
+                }
+                "atan" -> { need(1); val a = args[0]; return { t: Double -> atan(a(t)) } }
+                "sqrt" -> { need(1); val a = args[0]; return { t: Double -> sqrt(max(0.0, a(t))) } }
+                "abs" -> { need(1); val a = args[0]; return { t: Double -> abs(a(t)) } }
+                "exp" -> { need(1); val a = args[0]; return { t: Double -> exp(a(t)) } }
+                "ln" -> { need(1); val a = args[0]; return { t: Double -> ln(max(1e-9, a(t))) } }
+                "log" -> { need(1); val a = args[0]; return { t: Double -> log10(max(1e-9, a(t))) } }
+                "floor" -> { need(1); val a = args[0]; return { t: Double -> floor(a(t)) } }
+                "ceil" -> { need(1); val a = args[0]; return { t: Double -> ceil(a(t)) } }
+                "round" -> { need(1); val a = args[0]; return { t: Double -> round(a(t)) } }
+                "min" -> {
+                    need(2); val a = args[0]; val b = args[1]
+                    return { t: Double -> min(a(t), b(t)) }
+                }
+                "max" -> {
+                    need(2); val a = args[0]; val b = args[1]
+                    return { t: Double -> max(a(t), b(t)) }
+                }
+                "pow" -> {
+                    need(2); val a = args[0]; val b = args[1]
+                    return { t: Double -> a(t).pow(b(t)) }
+                }
                 "clamp" -> {
-                    need(3)
-                    { t ->
-                        val v = args[0](t)
-                        v.coerceIn(min(args[1](t), args[2](t)), max(args[1](t), args[2](t)))
+                    need(3); val v = args[0]; val lo = args[1]; val hi = args[2]
+                    return { t: Double ->
+                        v(t).coerceIn(min(lo(t), hi(t)), max(lo(t), hi(t)))
                     }
                 }
-                "step" -> { need(2); { t -> if (args[1](t) >= args[0](t)) 1.0 else 0.0 } }
+                "step" -> {
+                    need(2); val edge = args[0]; val x = args[1]
+                    return { t: Double -> if (x(t) >= edge(t)) 1.0 else 0.0 }
+                }
                 "smoothstep" -> {
-                    need(3)
-                    { t ->
-                        val edge0 = min(args[0](t), args[1](t))
-                        val edge1 = max(args[0](t), args[1](t))
-                        val x = ((args[2](t) - edge0) / (edge1 - edge0).coerceAtLeast(1e-9)).coerceIn(0.0, 1.0)
-                        x * x * (3 - 2 * x)
+                    need(3); val e0 = args[0]; val e1 = args[1]; val x = args[2]
+                    return { t: Double ->
+                        val lo = min(e0(t), e1(t))
+                        val hi = max(e0(t), e1(t))
+                        val v = ((x(t) - lo) / (hi - lo).coerceAtLeast(1e-9)).coerceIn(0.0, 1.0)
+                        v * v * (3 - 2 * v)
                     }
                 }
                 else -> throw IllegalArgumentException("unknown function " + name)
