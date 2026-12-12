@@ -45,16 +45,36 @@ public final class Kugou {
 
     /** @return lrc（行级）+ yrc（逐字，转成网易云格式）；拿不到返回 null */
     public static LyricFetcher.Bundle fetch(String title, String artist, long durationMs) {
-        String[] keywords = Util.isEmpty(artist)
-                ? new String[]{title}
-                : new String[]{title + " - " + artist, title + " " + artist, title};
-
-        for (String keyword : keywords) {
+        for (String keyword : keywords(title, artist)) {
             LyricFetcher.Bundle b = tryKeyword(keyword, title, artist, durationMs);
             if (b != null) return b;
         }
         Util.d("kugou miss: " + title + " / " + artist);
         return null;
+    }
+
+    /**
+     * 搜索关键词多给几种写法：带括号的副标题、feat. 后缀经常让酷狗搜不到。
+     * 顺序按「最可能命中」排，命中就停。
+     */
+    static String[] keywords(String title, String artist) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String clean = clean(title);
+        if (!Util.isEmpty(artist)) {
+            out.add(clean + " - " + artist);
+            out.add(clean + " " + artist);
+            out.add(artist + " " + title);
+        }
+        out.add(clean);
+        if (!clean.equals(title)) out.add(title);
+        return out.toArray(new String[0]);
+    }
+
+    /** 去掉 (Live) / [伴奏] / feat. xxx 这类尾巴 */
+    private static String clean(String title) {
+        String t = title.replaceAll("[（(\\[【][^)）\\]】]*[)）\\]】]", " ");
+        t = t.replaceAll("(?i)\\s*(feat|ft)\\.?\\s+.*$", " ");
+        return t.replaceAll("\\s+", " ").trim();
     }
 
     private static LyricFetcher.Bundle tryKeyword(String keyword, String title, String artist,
@@ -145,7 +165,7 @@ public final class Kugou {
             if (o == null) continue;
 
             double ts = Util.similarity(t, Util.norm(o.optString("song", "")));
-            if (ts < 0.5) continue;
+            if (ts < 0.45) continue;
 
             double as = Util.isEmpty(a) ? 0.5
                     : Util.similarity(a, Util.norm(o.optString("singer", "")));

@@ -1,6 +1,7 @@
 package com.lyricpatch.lib
 
 import android.view.WindowManager
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -46,13 +48,19 @@ fun MotionDialog(
         val view = LocalView.current
         LaunchedEffect(view) {
             // 窗口别自己躲键盘，位置动画由下面的 imeBounce 负责
-            dialogWindowOf(view)?.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
-            )
+            dialogWindowOf(view)?.run {
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                // dim 固定 0：变暗由内容里的 scrim 负责，叠两层弹窗时关掉上层不会闪
+                setDimAmount(0f)
+            }
         }
         DialogWindowSync(motion)
         Box(Modifier.fillMaxSize()) {
-            // 遮罩：只负责“点空白关闭”，视觉上的变暗还是窗口的 dim
+            // 遮罩自己画：窗口 dim 固定 0，弹窗叠弹窗时关掉上层不会闪
+            Box(
+                Modifier.fillMaxSize().background(Color.Black).then(motion.scrimModifier),
+            )
+            // 只负责“点空白关闭”的透明层
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     detectTapGestures { onDismissRequest() }

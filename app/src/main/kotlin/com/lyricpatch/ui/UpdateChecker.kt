@@ -28,8 +28,31 @@ object UpdateChecker {
     private val RE_TAG_VERSION = Regex("""^[vV]?(\d+(?:\.\d+)*)""")
     private val RE_TAG_CODE = Regex("""\((\d+)\)""")
 
-    data class Release(val tag: String, val pageUrl: String) {
+    data class Release(
+        val tag: String,
+        val pageUrl: String,
+        /** 发布正文（GitHub release body），当更新日志用 */
+        val body: String = "",
+        /** 第一个 .apk 附件的下载地址，没有就 null */
+        val apkUrl: String? = null,
+    ) {
         val isCi: Boolean get() = tag == "ci"
+    }
+
+    /** 发布里的 .apk 附件：优先 arm64-v8a，其次第一个 */
+    private fun pickApk(o: JSONObject): String? {
+        val assets = o.optJSONArray("assets") ?: return null
+        var fallback: String? = null
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name", "")
+            if (!name.endsWith(".apk", ignoreCase = true)) continue
+            val url = a.optString("browser_download_url", "")
+            if (url.isEmpty()) continue
+            if (name.contains("arm64", ignoreCase = true)) return url
+            if (fallback == null) fallback = url
+        }
+        return fallback
     }
 
     /** 有更新才返回，否则 null */
@@ -49,6 +72,8 @@ object UpdateChecker {
             val tag = o.optString("tag_name", "")
             val page = o.optString("html_url", "")
             if (tag.isEmpty() || page.isEmpty()) return@runCatching null
+            val body = o.optString("body", "")
+            val apk = pickApk(o)
 
             val version = RE_TAG_VERSION.find(tag)?.groupValues?.getOrNull(1).orEmpty()
             val code = RE_TAG_CODE.find(tag)?.groupValues?.getOrNull(1)?.toLongOrNull()
@@ -60,7 +85,7 @@ object UpdateChecker {
                 version.isNotEmpty() -> isNewer(version, current)
                 else -> false
             }
-            if (newer) Release(tag, page) else null
+            if (newer) Release(tag, page, body, apk) else null
         }.getOrNull()
     }
 
@@ -74,16 +99,26 @@ object UpdateChecker {
                 if (o.optString("tag_name") != "ci") continue
                 val page = o.optString("html_url", "")
                 if (page.isEmpty()) return null
+                val body = o.optString("body", "")
+                val apk = pickApk(o)
 
                 val code = RE_VERSION_CODE
                     .find(o.optString("body", ""))?.groupValues?.getOrNull(1)?.toLongOrNull()
                 if (code != null) {
-                    return if (currentCode > 0L && code > currentCode) Release("ci", page) else null
+                    return if (currentCode > 0L && code > currentCode) {
+                        Release("ci", page, body, apk)
+                    } else {
+                        null
+                    }
                 }
 
                 // 旧构建正文里没写 versionCode：退回 updated_at 比安装时间
                 val updated = parseIso(o.optString("updated_at", ""))
-                return if (installedAt > 0L && updated > installedAt) Release("ci", page) else null
+                return if (installedAt > 0L && updated > installedAt) {
+                    Release("ci", page, body, apk)
+                } else {
+                    null
+                }
             }
             null
         }.getOrNull()

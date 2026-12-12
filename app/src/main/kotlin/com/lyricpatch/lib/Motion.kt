@@ -260,12 +260,14 @@ class DialogMotion internal constructor(
     private val scope: CoroutineScope,
     private val finish: () -> Unit,
     val modifier: Modifier,
+    /** 全屏遮罩：跟弹窗动画一起淡入淡出，窗口自身的 dim 固定为 0 */
+    val scrimModifier: Modifier,
 ) {
     private var closing = false
     private var window: Window? = null
     private var baseDim = 0f
 
-    /** 弹窗内容里调用：拿到窗口后，背景变暗跟着弹窗的缩放 / 淡出一起走 */
+    /** AlertDialog 用：窗口 dim 跟着弹窗动画走（MotionDialog 自己画 scrim，不走这里） */
     fun attachWindow(w: Window?) {
         if (w == null || w === window) return
         window = w
@@ -325,8 +327,11 @@ fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {
         scaleY = scale
         translationY = (1f - v) * 10.dp.toPx()
     }
+    val scrim = Modifier.graphicsLayer {
+        alpha = 0.6f * anim.value.coerceIn(0f, 1f)
+    }
     val motion = remember(anim) {
-        DialogMotion(anim, scope, { dismiss.value() }, modifier)
+        DialogMotion(anim, scope, { dismiss.value() }, modifier, scrim)
     }
     LaunchedEffect(anim) {
         anim.animateTo(1f, bouncy(stiffness = 420f))

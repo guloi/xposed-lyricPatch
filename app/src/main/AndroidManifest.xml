@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 应用内下载更新后直接拉起安装器 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 应用描述：系统设置和模块列表都会显示 -->
@@ -11,6 +13,17 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:hasCode="true">
+
+        <!-- 更新包安装：把 cacheDir/update 里的 apk 交给系统安装器 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.lyricpatch.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- 配置出入口：内部存储的文件只读地给 SystemUI 取（不设权限，设了它拿不到） -->
         <provider

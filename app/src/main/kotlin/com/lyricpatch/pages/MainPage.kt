@@ -200,32 +200,12 @@ fun MainPage(reloadKey: Int) {
     }
 
     startupUpdate?.let { release ->
-        val motion = rememberDialogMotion { startupUpdate = null }
-        AlertDialog(
-            onDismissRequest = { motion.close() },
-            modifier = motion.modifier,
-            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-            title = {
-                DialogWindowSync(motion)
-                Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
-            },
-            text = { Text("启动检查到新版本，要去 GitHub 查看并下载吗？") },
-            confirmButton = {
-                BouncyTextButton(
-                    onClick = {
-                        motion.close {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)),
-                                )
-                            }
-                        }
-                    },
-                ) { Text("去查看") }
-            },
-            dismissButton = {
-                BouncyTextButton(onClick = { motion.close() }) { Text("稍后") }
-            },
+        UpdateDialog(
+            release = release,
+            currentVersion = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            }.getOrNull().orEmpty(),
+            onDismiss = { startupUpdate = null },
         )
     }
 

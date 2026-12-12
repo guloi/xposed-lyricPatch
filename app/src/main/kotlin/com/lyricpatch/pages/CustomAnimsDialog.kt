@@ -272,6 +272,9 @@ private fun ColumnScope.AnimEditorPage(
     var alpha by remember { mutableStateOf(anim.alpha) }
     var rotation by remember { mutableStateOf(anim.rotation) }
     var ms by remember { mutableStateOf(anim.ms.toFloat()) }
+    var delay by remember { mutableStateOf(anim.delay.toFloat()) }
+    var pivotX by remember { mutableStateOf(anim.pivotX) }
+    var pivotY by remember { mutableStateOf(anim.pivotY) }
     var easing by remember { mutableStateOf(anim.easing) }
 
     Text("编辑动画", style = MaterialTheme.typography.titleLarge)
@@ -316,6 +319,21 @@ private fun ColumnScope.AnimEditorPage(
             ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
         ) { ms = it.toFloat() }
         RowDivider()
+        SliderRow(
+            "延迟", "换行后等多久再开始",
+            delay.roundToInt(), 0f..600f, 29, "${delay.roundToInt()}ms",
+        ) { delay = it.toFloat() }
+        RowDivider()
+        SliderRow(
+            "轴心 X", "缩放 / 旋转围绕的水平位置",
+            pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
+        ) { pivotX = it.toFloat() }
+        RowDivider()
+        SliderRow(
+            "轴心 Y", "缩放 / 旋转围绕的垂直位置",
+            pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
+        ) { pivotY = it.toFloat() }
+        RowDivider()
         Text(
             "缓动",
             style = MaterialTheme.typography.titleMedium,
@@ -347,6 +365,9 @@ private fun ColumnScope.AnimEditorPage(
                         alpha = alpha,
                         rotation = rotation,
                         ms = ms.roundToInt(),
+                        delay = delay.roundToInt(),
+                        pivotX = pivotX,
+                        pivotY = pivotY,
                         easing = easing,
                     ),
                 )
@@ -367,7 +388,7 @@ private fun ColumnScope.JsonPage(
     Text("编辑 JSON", style = MaterialTheme.typography.titleLarge)
     Spacer(Modifier.height(4.dp))
     Text(
-        "数组里每条字段：name, dx, dy, scale, alpha, rotation, ms, easing。",
+        "数组里每条字段：name, dx, dy, scale, alpha, rotation, ms, delay, pivotX, pivotY, easing。",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

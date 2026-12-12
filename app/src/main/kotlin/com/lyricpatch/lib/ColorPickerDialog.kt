@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +40,9 @@ fun ColorPickerDialog(
     var hue by remember { mutableStateOf(start[0]) }
     var sat by remember { mutableStateOf(start[1]) }
     var value by remember { mutableStateOf(start[2]) }
+    // 十六进制输入：可以直接粘贴 #RRGGBB / #AARRGGBB
+    var hexText by remember { mutableStateOf("") }
+    var hexError by remember { mutableStateOf(false) }
     val color = Color(hsvToArgb(hue, sat, value))
 
     MotionDialog(motion, onDismissRequest = { motion.close() }) {
@@ -64,6 +68,35 @@ fun ColorPickerDialog(
             "明度", "0% 是黑色",
             value.roundToInt(), 0f..100f, 99, "${value.roundToInt()}%",
         ) { value = it.toFloat() }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = hexText,
+                onValueChange = { input ->
+                    hexText = input
+                    val parsed = parseHex(input)
+                    hexError = input.isNotBlank() && parsed == null
+                    if (parsed != null) {
+                        val hsv = FloatArray(3)
+                        android.graphics.Color.colorToHSV(parsed, hsv)
+                        hue = hsv[0]
+                        sat = hsv[1] * 100f
+                        value = hsv[2] * 100f
+                    }
+                },
+                label = { Text("十六进制") },
+                placeholder = { Text("#8A6CFF") },
+                singleLine = true,
+                isError = hexError,
+                supportingText = {
+                    Text(
+                        if (hexError) "格式不对，用 #RRGGBB" else "可以直接输入或粘贴颜色代码",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             BouncyTextButton(onClick = { motion.close() }) { Text("取消") }
@@ -78,6 +111,16 @@ fun ColorPickerDialog(
 }
 
 private fun formatHex(argb: Int): String = String.format("#%06X", argb and 0xFFFFFF)
+
+/** 手输的 #RRGGBB / #AARRGGBB，格式不对返回 null */
+private fun parseHex(text: String): Int? {
+    val t = text.trim()
+    if (t.length !in 6..9) return null
+    val body = t.removePrefix("#")
+    if (body.length != 6 && body.length != 8) return null
+    if (body.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) return null
+    return runCatching { android.graphics.Color.parseColor("#$body") }.getOrNull()
+}
 
 private fun hsvToArgb(hue: Float, sat: Float, value: Float): Int {
     val hsv = floatArrayOf(hue, sat / 100f, value / 100f)

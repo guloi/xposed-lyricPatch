@@ -13,6 +13,8 @@ import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewParent;
 import android.graphics.Matrix;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.AccelerateInterpolator;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.AnimationSet;
@@ -366,6 +368,9 @@ public final class LyricStyle {
 
     private static Animation buildCustom(boolean in, JSONObject entry) {
         int duration = Math.max(80, Math.min(1200, entry.optInt("ms", 260)));
+        int delay = Math.max(0, Math.min(600, entry.optInt("delay", 0)));
+        float pivotX = clamp((float) entry.optDouble("pivotX", 50.0) / 100f, 0f, 1f);
+        float pivotY = clamp((float) entry.optDouble("pivotY", 50.0) / 100f, 0f, 1f);
         float dx = (float) entry.optDouble("dx", 0.0) / 100f;
         float dy = (float) entry.optDouble("dy", 0.0) / 100f;
         float scale = (float) entry.optDouble("scale", 94.0) / 100f;
@@ -375,6 +380,7 @@ public final class LyricStyle {
 
         AnimationSet set = new AnimationSet(true);
         set.setDuration(duration);
+        set.setStartOffset(delay);
         set.setFillAfter(false);
         set.setInterpolator(easingInterpolator(easing, in));
         alpha = Math.max(0f, Math.min(1f, alpha));
@@ -385,22 +391,22 @@ public final class LyricStyle {
             set.addAnimation(translate(dx, dy, 0f, 0f));
             set.addAnimation(new ScaleAnimation(
                     scale, 1f, scale, 1f,
-                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+                    Animation.RELATIVE_TO_SELF, pivotX, Animation.RELATIVE_TO_SELF, pivotY));
             if (rotation != 0f) {
                 set.addAnimation(new RotateAnimation(
                         rotation, 0f,
-                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+                        Animation.RELATIVE_TO_SELF, pivotX, Animation.RELATIVE_TO_SELF, pivotY));
             }
         } else {
             set.addAnimation(new AlphaAnimation(1f, Math.max(0f, alpha * 0.4f)));
             set.addAnimation(translate(0f, 0f, -dx * 0.5f, -dy * 0.5f));
             set.addAnimation(new ScaleAnimation(
                     1f, 1.02f, 1f, 1.02f,
-                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+                    Animation.RELATIVE_TO_SELF, pivotX, Animation.RELATIVE_TO_SELF, pivotY));
             if (rotation != 0f) {
                 set.addAnimation(new RotateAnimation(
                         0f, -rotation * 0.5f,
-                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+                        Animation.RELATIVE_TO_SELF, pivotX, Animation.RELATIVE_TO_SELF, pivotY));
             }
         }
         return set;
@@ -419,6 +425,8 @@ public final class LyricStyle {
         private final float[] scale;
         private final float[] alpha;
         private final float[] rotation;
+        private final float[] pivotX;
+        private final float[] pivotY;
         private final Interpolator[] easing;
         private int width;
         private int height;
@@ -432,8 +440,11 @@ public final class LyricStyle {
             scale = new float[n];
             alpha = new float[n];
             rotation = new float[n];
+            pivotX = new float[n];
+            pivotY = new float[n];
             easing = new Interpolator[n];
             int total = 1;
+            int delay = 0;
             for (int i = 0; i < n; i++) {
                 JSONObject e = layers.get(i);
                 ms[i] = Math.max(80, Math.min(1200, e.optInt("ms", 260)));
@@ -442,10 +453,14 @@ public final class LyricStyle {
                 scale[i] = clamp((float) e.optDouble("scale", 94.0) / 100f, 0.3f, 1.6f);
                 alpha[i] = clamp((float) e.optDouble("alpha", 0.0) / 100f, 0f, 1f);
                 rotation[i] = (float) e.optDouble("rotation", 0.0);
+                pivotX[i] = clamp((float) e.optDouble("pivotX", 50.0) / 100f, 0f, 1f);
+                pivotY[i] = clamp((float) e.optDouble("pivotY", 50.0) / 100f, 0f, 1f);
                 easing[i] = easingInterpolator(e.optString("easing", "bounce"), in);
+                delay = Math.max(delay, Math.max(0, Math.min(600, e.optInt("delay", 0))));
                 total = Math.max(total, ms[i]);
             }
             setDuration(total);
+            setStartOffset(delay);
             setFillAfter(false);
             setInterpolator(new LinearInterpolator());
         }
@@ -492,9 +507,11 @@ public final class LyricStyle {
                         al = 1f - (1f - Math.max(0f, alpha[i] * 0.4f)) * e;
                         rot = -rotation[i] * 0.5f * e;
                     }
+                    float px = pivotX[i] * w;
+                    float py = pivotY[i] * h;
                     m.postTranslate(tx * w, ty * h);
-                    m.postScale(sc, sc, w / 2f, h / 2f);
-                    if (rot != 0f) m.postRotate(rot, w / 2f, h / 2f);
+                    m.postScale(sc, sc, px, py);
+                    if (rot != 0f) m.postRotate(rot, px, py);
                     a *= al;
                 }
                 trans.setAlpha(Math.max(0f, Math.min(1f, a)));
@@ -508,14 +525,44 @@ public final class LyricStyle {
         return value < min ? min : (value > max ? max : value);
     }
 
+    /**
+     * 缓动函数：默认（bounce）是带过冲的回弹，和 App 里的弹簧手感一致。
+     * 支持 linear / decel(ease-out) / ease-in / ease-in-out / sine / elastic / back / circular / overshoot。
+     */
     private static Interpolator easingInterpolator(String easing, boolean in) {
-        if ("linear".equals(easing)) return new LinearInterpolator();
-        // ease-out / easeOut 是常用别名，当缓出处理
-        if ("decel".equals(easing) || "ease-out".equals(easing) || "easeout".equals(easing)) {
-            return new DecelerateInterpolator();
+        if (easing == null) easing = "bounce";
+        switch (easing) {
+            case "linear":
+                return new LinearInterpolator();
+            case "decel":
+            case "ease-out":
+            case "easeout":
+                return new DecelerateInterpolator();
+            case "ease-in":
+            case "easein":
+                return new AccelerateInterpolator();
+            case "ease-in-out":
+            case "easeinout":
+                return new AccelerateDecelerateInterpolator();
+            case "sine":
+                return t -> (float) (1.0 - Math.cos(t * Math.PI / 2.0));
+            case "elastic":
+                return t -> (float) (Math.pow(2.0, -10.0 * t)
+                        * Math.sin((t - 0.075) * (2.0 * Math.PI) / 0.3) + 1.0);
+            case "back":
+                return t -> {
+                    float c1 = 1.70158f;
+                    float u = t - 1f;
+                    return 1f + (c1 + 1f) * u * u * u + c1 * u * u;
+                };
+            case "circular":
+            case "circ":
+                return t -> (float) Math.sqrt(1.0 - (1.0 - t) * (1.0 - t));
+            case "overshoot":
+                return new OvershootInterpolator(1.2f);
+            default:
+                return new OvershootInterpolator(in ? 1.8f : 1.4f);
         }
-        if ("overshoot".equals(easing)) return new OvershootInterpolator(1.2f);
-        return new OvershootInterpolator(in ? 1.8f : 1.4f);
     }
 
     private static TranslateAnimation translate(float fromX, float fromY, float toX, float toY) {

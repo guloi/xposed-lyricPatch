@@ -277,32 +277,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     updateFound?.let { release ->
-        val updateMotion = rememberDialogMotion { updateFound = null }
-        AlertDialog(
-            onDismissRequest = { updateMotion.close() },
-            modifier = updateMotion.modifier,
-            icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
-            title = {
-                DialogWindowSync(updateMotion)
-                Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
-            },
-            text = { Text("当前是 v$version。要去 GitHub 查看并下载吗？") },
-            confirmButton = {
-                BouncyTextButton(
-                    onClick = {
-                        updateMotion.close {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)),
-                                )
-                            }
-                        }
-                    },
-                ) { Text("去查看") }
-            },
-            dismissButton = {
-                BouncyTextButton(onClick = { updateMotion.close() }) { Text("稍后") }
-            },
+        UpdateDialog(
+            release = release,
+            currentVersion = version,
+            onDismiss = { updateFound = null },
         )
     }
 

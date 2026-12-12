@@ -23,6 +23,9 @@ data class CustomAnim(
     val rotation: Float,
     val ms: Int,
     val easing: String,
+    val delay: Int = 0,
+    val pivotX: Float = 50f,
+    val pivotY: Float = 50f,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -34,6 +37,9 @@ data class CustomAnim(
         put("rotation", rotation.toDouble())
         put("ms", ms)
         put("easing", easing)
+        put("delay", delay)
+        put("pivotX", pivotX.toDouble())
+        put("pivotY", pivotY.toDouble())
     }
 
     /** 一行摘要，列表里直接看 */
@@ -43,6 +49,10 @@ data class CustomAnim(
         if (scale != 100f) parts += "缩放 ${scale.toInt()}%"
         if (alpha != 0f) parts += "透明 ${alpha.toInt()}%"
         if (rotation != 0f) parts += "旋转 ${rotation.toInt()}°"
+        if (delay > 0) parts += "延迟 ${delay}ms"
+        if (pivotX != 50f || pivotY != 50f) {
+            parts += "轴心 ${pivotX.toInt()}%,${pivotY.toInt()}%"
+        }
         parts += "${ms}ms"
         parts += EASING_OPTIONS.firstOrNull { it.first == easing }?.second ?: easing
         return parts.joinToString(" · ")
@@ -76,6 +86,9 @@ data class CustomAnim(
                 rotation = o.optDouble("rotation", 0.0).toFloat(),
                 ms = o.optInt("ms", 260),
                 easing = o.optString("easing", "bounce"),
+                delay = o.optInt("delay", 0),
+                pivotX = o.optDouble("pivotX", 50.0).toFloat(),
+                pivotY = o.optDouble("pivotY", 50.0).toFloat(),
             )
         }
 
@@ -91,6 +104,9 @@ data class CustomAnim(
             rotation = 0f,
             ms = 260,
             easing = "bounce",
+            delay = 0,
+            pivotX = 50f,
+            pivotY = 50f,
         )
     }
 }
@@ -101,4 +117,10 @@ val EASING_OPTIONS = listOf(
     "overshoot" to "过冲",
     "decel" to "缓出",
     "linear" to "匀速",
+    "ease-in" to "缓入",
+    "ease-in-out" to "缓入缓出",
+    "sine" to "正弦",
+    "elastic" to "弹性",
+    "back" to "回冲",
+    "circular" to "圆弧",
 )
