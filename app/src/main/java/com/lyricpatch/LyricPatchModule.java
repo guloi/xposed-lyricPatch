@@ -1,6 +1,7 @@
 package com.lyricpatch;
 
 import android.content.Context;
+import android.content.Intent;
 import com.lyricpatch.hook.LyricScroll;
 import com.lyricpatch.hook.LyricStyle;
 import com.lyricpatch.hook.LyricSourceProxy;
