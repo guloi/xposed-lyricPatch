@@ -931,6 +931,7 @@ private fun LyricAnimSection(grid: Boolean) {
             selected = highlight,
             onDismiss = { pickHighlight = false },
             onSelect = { ConfigSession.set(ConfKeys.WORD_HIGHLIGHT, it) },
+            warning = "「渐变 + 弹动」会持续重绘（每 24ms 一帧），更耗电，也可能加重 SystemUI 负担",
         )
     }
 }

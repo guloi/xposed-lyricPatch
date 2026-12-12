@@ -28,6 +28,7 @@ fun ChoiceDialog(
     selected: String,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
+    warning: String? = null,
 ) {
     val motion = rememberDialogMotion(onDismiss)
     Dialog(onDismissRequest = { motion.close() }) {
@@ -60,6 +61,15 @@ fun ChoiceDialog(
                         )
                         Text(label, style = MaterialTheme.typography.bodyLarge)
                     }
+                }
+
+                if (warning != null) {
+                    Text(
+                        "⚠ $warning",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.lyricpatch.lib
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +34,7 @@ fun ValueRow(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1.3f)) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -48,17 +49,19 @@ fun ValueRow(
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(8.dp))
         // 禁用时右侧的值和箭头一起变灰，不然只剩标题是灰的，看着像还能点
         val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        Text(
-            value.ifBlank { "未设置" },
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (enabled) MaterialTheme.colorScheme.primary else dim,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 140.dp),
-        )
+        // 值占固定比例而不是写死宽度：名字再长也只 ellipsize，不会把标题挤成一列竖字
+        Box(Modifier.weight(0.7f, fill = false), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                value.ifBlank { "未设置" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) MaterialTheme.colorScheme.primary else dim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Icon(
             Icons.Filled.KeyboardArrowRight,
             contentDescription = null,
