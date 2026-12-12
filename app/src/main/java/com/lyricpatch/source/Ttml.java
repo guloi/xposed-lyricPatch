@@ -1,27 +1,28 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Texts;
 
 /**
  * AMLL / Apple Music 风格的 TTML 逐字歌词解析（音理用的就是这套）。
  *
  * 简化结构：
- *   <p begin="12.3" end="15.6">
- *     <span begin="12.3" end="13.0">あ</span>
- *     <span begin="13.0" end="13.4">の</span>
- *     <span ttm:role="x-translation">那个</span>
- *   </p>
+ *   &lt;p begin="12.3" end="15.6"&gt;
+ *     &lt;span begin="12.3" end="13.0"&gt;あ&lt;/span&gt;
+ *     &lt;span begin="13.0" end="13.4"&gt;の&lt;/span&gt;
+ *     &lt;span ttm:role="x-translation"&gt;那个&lt;/span&gt;
+ *   &lt;/p&gt;
  *
  * 输出 lrc（行级）、yrc（逐字，转成 ROM 认的格式）、tlyric（行翻译）。
- * 只取带 span 的行：没有逐字的行在 TTML 里通常是标题/说明。
+ * 没有 span 的行（标题、说明）直接跳过。
  */
 final class Ttml {
 
-    private static final Pattern P =
+    private static final Pattern LINE =
             Pattern.compile("<p\\b([^>]*)>(.*?)</p>", Pattern.DOTALL);
     private static final Pattern SPAN =
             Pattern.compile("<span\\b([^>]*)>(.*?)</span>", Pattern.DOTALL);
@@ -38,14 +39,14 @@ final class Ttml {
 
     /** @param offsetMs 整体平移毫秒数（对应音理的 amll_ttml_lyric_default_offset_ms） */
     static LyricFetcher.Bundle parse(String xml, boolean withTranslation, long offsetMs) {
-        if (Util.isEmpty(xml)) return null;
+        if (Texts.isEmpty(xml)) return null;
         try {
             StringBuilder lrc = new StringBuilder();
             StringBuilder yrc = new StringBuilder();
             StringBuilder tl = new StringBuilder();
             int lines = 0;
 
-            Matcher pm = P.matcher(xml);
+            Matcher pm = LINE.matcher(xml);
             while (pm.find()) {
                 String attrs = pm.group(1);
                 String inner = pm.group(2);
@@ -112,10 +113,10 @@ final class Ttml {
             b.lrc = lrc.toString();
             b.yrc = yrc.toString();
             b.tlyric = tl.length() == 0 ? null : tl.toString();
-            Util.i("ttml: lines=" + lines + " yrc=" + b.yrc.length());
+            Logs.i("ttml: lines=" + lines + " yrc=" + b.yrc.length());
             return b;
         } catch (Throwable t) {
-            Util.logw("ttml parse failed", t);
+            Logs.logw("ttml parse failed", t);
             return null;
         }
     }
@@ -127,8 +128,8 @@ final class Ttml {
     }
 
     /** 12.345 / 00:00:12.345 / 1:02.5 → ms；解析不了返回 -1 */
-    private static long time(String value) {
-        if (Util.isEmpty(value)) return -1L;
+    static long time(String value) {
+        if (Texts.isEmpty(value)) return -1L;
         String v = value.trim();
         if (v.isEmpty()) return -1L;
         try {

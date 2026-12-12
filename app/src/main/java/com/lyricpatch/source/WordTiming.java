@@ -1,12 +1,12 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-
 import java.util.ArrayList;
 import java.util.List;
 
+import com.lyricpatch.core.Texts;
+
 /**
- * 没拿到真逐字歌词时，按行时间轴「合成」一份逐字数据，让状态栏至少有动画。
+ * 没拿到真逐字歌词时，按行时间轴合成一份逐字数据，让状态栏至少有动画。
  *
  * 输出格式必须和 ROM 的 LyricResponseParser#parseYrc 完全一致：
  *   [行开始ms,行时长ms](词开始ms,词时长ms,0)词...
@@ -15,12 +15,19 @@ import java.util.List;
  */
 public final class WordTiming {
 
+    /** 每个字重单位大约唱多久；超过这个速度就说明是间奏，别把整行拉长 */
+    private static final long MS_PER_WEIGHT = 180L;
+    /** 一行最少给多久，太快的话高亮一闪而过 */
+    private static final long MIN_LINE_MS = 1200L;
+    /** 一行最多给多久（最后一行没有下一行时间时兜底） */
+    private static final long MAX_LINE_MS = 12000L;
+
     private WordTiming() {
     }
 
     /** @return 合成的 yrc 文本；行数不足/内容空返回 null */
     public static String synth(String lrc) {
-        if (Util.isEmpty(lrc)) return null;
+        if (Texts.isEmpty(lrc)) return null;
 
         List<Long> times = new ArrayList<>();
         List<String> texts = new ArrayList<>();
@@ -41,11 +48,10 @@ public final class WordTiming {
 
             long dur = end - begin;
             if (dur < 600L) dur = 600L;
-            // 间奏里的长行别被拉成几十秒：按字重封顶，大约每单位 180ms，整行最少 1.2 秒。
-            // 唱完就停在整句高亮，等下一行接上，比一个字一个字慢慢爬自然。
-            long cap = Math.max(1200L, (long) total * 180L);
+            // 间奏里的长行别被拉成几十秒：按字重封顶，唱完就停在整句高亮，等下一行接上
+            long cap = Math.max(MIN_LINE_MS, (long) total * MS_PER_WEIGHT);
             if (dur > cap) dur = cap;
-            if (dur > 12000L) dur = 12000L;
+            if (dur > MAX_LINE_MS) dur = MAX_LINE_MS;
 
             sb.append('[').append(begin).append(',').append(dur).append(']');
             long cursor = begin;
