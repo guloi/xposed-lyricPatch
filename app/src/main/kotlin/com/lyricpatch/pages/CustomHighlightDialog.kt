@@ -163,7 +163,9 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                         .padding(horizontal = 16.dp)
                         .alpha((alpha / 100f) * factor)
                         .drawWithContent {
-                            clipRect(right = size.width * progress) { this.drawContent() }
+                            clipRect(right = size.width * progress) {
+                                this@drawWithContent.drawContent()
+                            }
                         },
                 )
             }
@@ -211,12 +213,12 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                 SliderRow(
                     "不透明度", "已唱部分整体的不透明度",
                     alpha, 0f..100f, 99, "$alpha%",
-                ) { alpha = it.roundToInt(); persist() }
+                ) { alpha = it; persist() }
                 RowDivider()
                 SliderRow(
                     "弹动幅度", "每唱到一个新词，先亮一下再回落",
                     pulse, 0f..60f, 59, "$pulse%",
-                ) { pulse = it.roundToInt(); persist() }
+                ) { pulse = it; persist() }
                 RowDivider()
                 EasingSection(
                     easing = easing,
