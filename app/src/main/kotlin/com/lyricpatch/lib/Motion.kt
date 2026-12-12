@@ -55,7 +55,7 @@ fun Modifier.bouncyClick(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && UiPrefs.bounceScale > 0f) 0.95f else 1f,
+        targetValue = if (pressed) 1f - 0.12f * UiPrefs.bounceScale.coerceIn(0f, 1f) else 1f,
         animationSpec = bouncy(),
         label = "press-scale",
     )
