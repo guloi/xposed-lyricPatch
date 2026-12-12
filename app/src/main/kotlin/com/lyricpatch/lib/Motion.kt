@@ -4,11 +4,9 @@ import android.view.View
 import android.view.Window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.WindowInsets
@@ -191,9 +189,10 @@ fun rememberBouncePop(key: Any?): Float {
         }
         if (amp <= 0f) return@LaunchedEffect
         scale.snapTo(1f)
+        // 起跳和回落都用弹簧，避免中间夹一段 tween
         scale.animateTo(
             targetValue = 1f + 0.2f * amp,
-            animationSpec = tween(durationMillis = 90, easing = LinearOutSlowInEasing),
+            animationSpec = spring(dampingRatio = 0.5f, stiffness = 1400f),
         )
         scale.animateTo(1f, bouncy(stiffness = 620f))
     }

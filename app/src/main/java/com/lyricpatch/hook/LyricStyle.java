@@ -15,7 +15,6 @@ import android.view.ViewParent;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.AnimationSet;
-import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.animation.ScaleAnimation;
 import android.view.animation.TranslateAnimation;
@@ -250,37 +249,39 @@ public final class LyricStyle {
         SWITCHER_OUT.put(ts, out);
     }
 
+    /**
+     * 进出场动画统一用带过冲的缓动（OvershootInterpolator），和 App 里的弹簧手感一致；
+     * 纯淡入也会叠一个很小的缩放，否则 alpha 看不出「弹」。
+     */
     private static Animation buildAnim(boolean in, String style, int ms, boolean appear) {
         AnimationSet set = new AnimationSet(true);
         set.setDuration(ms);
         set.setFillAfter(false);
-        boolean bounce = "bounce".equals(style);
-        set.setInterpolator(in && bounce ? new OvershootInterpolator(1.4f) : new DecelerateInterpolator());
+        set.setInterpolator(new OvershootInterpolator(in ? 1.8f : 1.4f));
         set.addAnimation(new AlphaAnimation(in ? 0f : 1f, in ? 1f : 0f));
 
         float d = 0.6f;
-        if ("fade".equals(style)) {
-            // 纯淡入淡出
-        } else if ("down".equals(style)) {
+        if ("down".equals(style)) {
             set.addAnimation(in ? translate(0f, -d, 0f, 0f) : translate(0f, 0f, 0f, d));
         } else if ("left".equals(style)) {
             set.addAnimation(in ? translate(d, 0f, 0f, 0f) : translate(0f, 0f, -d, 0f));
         } else if ("right".equals(style)) {
             set.addAnimation(in ? translate(-d, 0f, 0f, 0f) : translate(0f, 0f, d, 0f));
-        } else if ("zoom".equals(style)) {
-            set.addAnimation(new ScaleAnimation(in ? 1.16f : 1f, in ? 1f : 0.84f,
-                    in ? 1.16f : 1f, in ? 1f : 0.84f,
-                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
-        } else {
+        } else if (!"fade".equals(style) && !"zoom".equals(style)) {
             // up / slide / bounce：从下面滑上来
             set.addAnimation(in ? translate(0f, d, 0f, 0f) : translate(0f, 0f, 0f, -d));
-            if (bounce || (in && appear)) {
-                set.addAnimation(new ScaleAnimation(0.86f, 1f, 0.86f, 1f,
-                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
-            }
         }
-        if (!in) {
-            set.addAnimation(new ScaleAnimation(1f, 0.94f, 1f, 0.94f,
+
+        float from = 0.94f;
+        if ("bounce".equals(style)) from = 0.84f;
+        else if ("zoom".equals(style)) from = 1.16f;
+        else if (in && appear) from = 0.88f;
+        if (in) {
+            set.addAnimation(new ScaleAnimation(from, 1f, from, 1f,
+                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+        } else {
+            float to = "zoom".equals(style) ? 0.84f : 1.05f;
+            set.addAnimation(new ScaleAnimation(1f, to, 1f, to,
                     Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
         }
         return set;
@@ -351,7 +352,8 @@ public final class LyricStyle {
             if ("pulse".equals(mode)) {
                 long dt = now - state[1];
                 if (dt >= 0 && dt < 240L) {
-                    alpha = (int) (255f * (0.78f + 0.22f * (1f - dt / 240f)));
+                    float t = 1f - dt / 240f;
+                    alpha = (int) (255f * (0.78f + 0.22f * t * t));
                     view.postInvalidateDelayed(24L);
                 }
             }
