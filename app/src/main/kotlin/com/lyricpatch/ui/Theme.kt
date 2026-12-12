@@ -2,6 +2,8 @@ package com.lyricpatch.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
+import com.lyricpatch.lib.DialogScrimOverlay
 import com.lyricpatch.lib.LocalTouchDebug
 import com.lyricpatch.lib.color.accentColor
 
@@ -199,7 +203,12 @@ fun LyricPatchTheme(
         shapes = ExpressiveShapes,
     ) {
         CompositionLocalProvider(LocalTouchDebug provides UiPrefs.touchDebug) {
-            content()
+            // 页面内容 + 全局弹窗遮罩：遮罩放在 Activity 这一层，
+            // 才能连状态栏那一条一起压暗（弹窗窗口会被系统栏挤在下面）
+            Box(Modifier.fillMaxSize()) {
+                content()
+                DialogScrimOverlay()
+            }
         }
     }
 }

@@ -14,14 +14,18 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -260,8 +265,6 @@ class DialogMotion internal constructor(
     private val scope: CoroutineScope,
     private val finish: () -> Unit,
     val modifier: Modifier,
-    /** 全屏遮罩：跟弹窗动画一起淡入淡出，窗口自身的 dim 固定为 0 */
-    val scrimModifier: Modifier,
 ) {
     private var closing = false
     private var window: Window? = null
@@ -290,6 +293,36 @@ class DialogMotion internal constructor(
             runCatching { anim.animateTo(0f, bouncy(stiffness = 1600f)) }
             finish()
         }
+    }
+}
+
+/**
+ * 全局弹窗遮罩：当前开着几个弹窗。
+ *
+ * 遮罩不画在弹窗窗口里：弹窗窗口会被系统栏挤在“内容区”，状态栏那一条永远盖不住。
+ * 改成画在 Activity 窗口里（edge-to-edge，能一直画到状态栏后面），
+ * 弹窗窗口只负责卡片和点空白关闭，窗口本身保持透明。
+ */
+object DialogScrim {
+    var depth by mutableStateOf(0)
+        internal set
+}
+
+/** 由 LyricPatchTheme 挂在页面最上层；淡入淡出跟弹窗用同一套弹簧 */
+@Composable
+fun DialogScrimOverlay() {
+    val visible = DialogScrim.depth > 0
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = if (visible) bouncy(stiffness = 420f) else bouncy(stiffness = 1600f),
+        label = "dialog-scrim",
+    )
+    if (alpha > 0.001f) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f * alpha)),
+        )
     }
 }
 
@@ -327,14 +360,16 @@ fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {
         scaleY = scale
         translationY = (1f - v) * 10.dp.toPx()
     }
-    val scrim = Modifier.graphicsLayer {
-        alpha = 0.6f * anim.value.coerceIn(0f, 1f)
-    }
     val motion = remember(anim) {
-        DialogMotion(anim, scope, { dismiss.value() }, modifier, scrim)
+        DialogMotion(anim, scope, { dismiss.value() }, modifier)
     }
     LaunchedEffect(anim) {
         anim.animateTo(1f, bouncy(stiffness = 420f))
+    }
+    // 弹窗开着的这段时间，让 Activity 那层画遮罩
+    DisposableEffect(motion) {
+        DialogScrim.depth++
+        onDispose { DialogScrim.depth-- }
     }
     return motion
 }

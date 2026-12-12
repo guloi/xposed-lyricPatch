@@ -83,13 +83,8 @@ fun MotionDialog(
             )
         }
         Box(Modifier.fillMaxSize()) {
-            // 遮罩自己画：窗口 dim 固定 0，弹窗叠弹窗时关掉上层不会闪
-            // 注意顺序：graphicsLayer 要在 background 前面，
-            // 否则黑色底色画在 layer 外面，alpha 管不到它，整屏直接全黑
-            Box(
-                Modifier.fillMaxSize().then(motion.scrimModifier).background(Color.Black),
-            )
-            // 只负责“点空白关闭”的透明层
+            // 变暗交给 Activity 层的 DialogScrimOverlay：弹窗窗口盖不到状态栏那一条。
+            // 这里只留“点空白关闭”的透明层
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     detectTapGestures { onDismissRequest() }
