@@ -1,10 +1,12 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-import com.lyricpatch.lib.QQMusicApi;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
+
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Net;
+import com.lyricpatch.core.Texts;
+import com.lyricpatch.lib.QQMusicApi;
 
 /** QQ 音乐（非官方接口，只有行级歌词 + 翻译，没有逐字） */
 public final class QQMusic {
@@ -14,10 +16,7 @@ public final class QQMusic {
 
     public static LyricFetcher.Bundle search(String title, String artist, long durationMs,
                                              boolean withTranslation) {
-        String[] keywords = Util.isEmpty(artist)
-                ? new String[]{title}
-                : new String[]{title + " " + artist, title};
-        for (String keyword : keywords) {
+        for (String keyword : keywords(title, artist)) {
             LyricFetcher.Bundle b = searchOnce(keyword, title, artist, durationMs, withTranslation);
             if (b != null) return b;
         }
@@ -27,8 +26,9 @@ public final class QQMusic {
     private static LyricFetcher.Bundle searchOnce(String keyword, String title, String artist,
                                                   long durationMs, boolean withTranslation) {
         try {
-            String res = Util.get(String.format(QQMusicApi.SEARCH, Util.enc(keyword)), QQMusicApi.REFERER);
-            if (Util.isEmpty(res)) return null;
+            String res = Net.get(String.format(QQMusicApi.SEARCH, Texts.enc(keyword)),
+                    QQMusicApi.REFERER);
+            if (Texts.isEmpty(res)) return null;
 
             JSONObject data = new JSONObject(res).optJSONObject("data");
             if (data == null) return null;
@@ -40,33 +40,31 @@ public final class QQMusic {
             String mid = pickBest(list, title, artist, durationMs);
             if (mid == null) return null;
 
-            String lyr = Util.get(String.format(QQMusicApi.LYRIC, Util.enc(mid)), QQMusicApi.REFERER);
-            if (Util.isEmpty(lyr)) return null;
+            String lyr = Net.get(String.format(QQMusicApi.LYRIC, Texts.enc(mid)),
+                    QQMusicApi.REFERER);
+            if (Texts.isEmpty(lyr)) return null;
             JSONObject o = new JSONObject(lyr);
 
             LyricFetcher.Bundle bundle = new LyricFetcher.Bundle();
             bundle.lrc = decode(o.optString("lyric", ""));
             if (withTranslation) bundle.tlyric = decode(o.optString("trans", ""));
-            if (Util.isEmpty(bundle.lrc)) return null;
+            if (Texts.isEmpty(bundle.lrc)) return null;
 
-            Util.i("qq hit \"" + title + " / " + artist + "\" -> mid=" + mid);
+            Logs.i("qq hit \"" + title + " / " + artist + "\" -> mid=" + mid);
             return bundle;
         } catch (Throwable t) {
-            Util.logw("qq search failed", t);
+            Logs.logw("qq search failed", t);
             return null;
         }
     }
 
     /** 只要能翻译（QQ 的 trans 字段），主源不是 QQ 时也能用 */
     public static String tlyric(String title, String artist, long durationMs) {
-        String[] keywords = Util.isEmpty(artist)
-                ? new String[]{title}
-                : new String[]{title + " " + artist, title};
-
-        for (String keyword : keywords) {
+        for (String keyword : keywords(title, artist)) {
             try {
-                String res = Util.get(String.format(QQMusicApi.SEARCH, Util.enc(keyword)), QQMusicApi.REFERER);
-                if (Util.isEmpty(res)) continue;
+                String res = Net.get(String.format(QQMusicApi.SEARCH, Texts.enc(keyword)),
+                        QQMusicApi.REFERER);
+                if (Texts.isEmpty(res)) continue;
 
                 JSONObject data = new JSONObject(res).optJSONObject("data");
                 if (data == null) continue;
@@ -78,24 +76,31 @@ public final class QQMusic {
                 String mid = pickBest(list, title, artist, durationMs);
                 if (mid == null) continue;
 
-                String lyr = Util.get(String.format(QQMusicApi.LYRIC, Util.enc(mid)), QQMusicApi.REFERER);
-                if (Util.isEmpty(lyr)) continue;
+                String lyr = Net.get(String.format(QQMusicApi.LYRIC, Texts.enc(mid)),
+                        QQMusicApi.REFERER);
+                if (Texts.isEmpty(lyr)) continue;
 
                 String tl = decode(new JSONObject(lyr).optString("trans", ""));
-                if (!Util.isEmpty(tl)) {
-                    Util.d("qq tlyric ok -> mid=" + mid + " lines=" + tl.length());
+                if (!Texts.isEmpty(tl)) {
+                    Logs.d("qq tlyric ok -> mid=" + mid + " lines=" + tl.length());
                     return tl;
                 }
             } catch (Throwable t) {
-                Util.logw("qq tlyric failed", t);
+                Logs.logw("qq tlyric failed", t);
             }
         }
         return null;
     }
 
+    private static String[] keywords(String title, String artist) {
+        return Texts.isEmpty(artist)
+                ? new String[]{title}
+                : new String[]{title + " " + artist, title};
+    }
+
     private static String pickBest(JSONArray list, String title, String artist, long durationMs) {
-        String t = Util.norm(title);
-        String a = Util.norm(artist);
+        String t = Texts.norm(title);
+        String a = Texts.norm(artist);
 
         String bestMid = null;
         double bestScore = 0;
@@ -104,10 +109,10 @@ public final class QQMusic {
             JSONObject s = list.optJSONObject(i);
             if (s == null) continue;
 
-            double ts = Util.similarity(t, Util.norm(s.optString("songname", "")));
+            double ts = Texts.similarity(t, Texts.norm(s.optString("songname", "")));
             if (ts < 0.5) continue;
 
-            double as = Util.isEmpty(a) ? 0.5 : Util.similarity(a, Util.norm(singers(s)));
+            double as = Texts.isEmpty(a) ? 0.5 : Texts.similarity(a, Texts.norm(singers(s)));
 
             long dur = s.optLong("interval", 0L) * 1000L;   // interval 单位是秒
             double ds = 0;

@@ -1,8 +1,5 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-import com.lyricpatch.lib.KugouApi;
-
 import android.util.Base64;
 
 import org.json.JSONArray;
@@ -10,24 +7,30 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.InflaterInputStream;
 
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Net;
+import com.lyricpatch.core.Texts;
+import com.lyricpatch.lib.KugouApi;
+
 /**
  * 酷狗 KRC 逐字歌词。
  *
  * 参考音理(NeriPlayer)的 KlLyricsCore：它把 TTML / NeteaseYrc / LyricifySyllable /
- * EnhancedLrc / KugouKrc 都当“真逐字”吃。其中酷狗 KRC 覆盖面大、免费、无需登录，
- * 所以这里先把这条路搭上：
+ * EnhancedLrc / KugouKrc 都当“真逐字”吃。酷狗 KRC 覆盖面大、免费、无需登录：
  *
  *   搜索  krcs.kugou.com/search   → candidates[{id, accesskey, song, singer, duration}]
  *   下载  lyrics.kugou.com/download?fmt=krc → {content: base64}
  *   解密  base64 → 去掉首 4 字节 "krc1" → 异或 KEY → zlib 解压 → UTF-8 KRC 文本
  *
  * KRC 行格式：`[行开始ms,行时长ms]<词偏移ms,词时长ms,0>词...`
- * ROM 只认网易云 yrc 格式，所以这里顺手转成：`[行开始ms,行时长ms](词开始ms,词时长ms,0)词...`
+ * ROM 只认网易云 yrc 格式，这里顺手转成：`[行开始ms,行时长ms](词开始ms,词时长ms,0)词...`
  */
 public final class Kugou {
 
@@ -49,7 +52,7 @@ public final class Kugou {
             LyricFetcher.Bundle b = tryKeyword(keyword, title, artist, durationMs);
             if (b != null) return b;
         }
-        Util.d("kugou miss: " + title + " / " + artist);
+        Logs.d("kugou miss: " + title + " / " + artist);
         return null;
     }
 
@@ -58,9 +61,9 @@ public final class Kugou {
      * 顺序按「最可能命中」排，命中就停。
      */
     static String[] keywords(String title, String artist) {
-        java.util.List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
         String clean = clean(title);
-        if (!Util.isEmpty(artist)) {
+        if (!Texts.isEmpty(artist)) {
             out.add(clean + " - " + artist);
             out.add(clean + " " + artist);
             out.add(artist + " " + title);
@@ -78,68 +81,68 @@ public final class Kugou {
     }
 
     private static LyricFetcher.Bundle tryKeyword(String keyword, String title, String artist,
-                                                 long durationMs) {
+                                                  long durationMs) {
         try {
-            String res = Util.get(String.format(Locale.ROOT, KugouApi.SEARCH,
-                    Util.enc(keyword), Math.max(0L, durationMs)), KugouApi.REFERER);
-            if (Util.isEmpty(res)) {
-                Util.d("kugou search empty: " + keyword);
+            String res = Net.get(String.format(Locale.ROOT, KugouApi.SEARCH,
+                    Texts.enc(keyword), Math.max(0L, durationMs)), KugouApi.REFERER);
+            if (Texts.isEmpty(res)) {
+                Logs.d("kugou search empty: " + keyword);
                 return null;
             }
 
             JSONArray list = new JSONObject(res).optJSONArray("candidates");
             if (list == null || list.length() == 0) {
-                Util.d("kugou no candidate: " + keyword);
+                Logs.d("kugou no candidate: " + keyword);
                 return null;
             }
-            Util.v("kugou candidates=" + list.length() + " for " + keyword);
+            Logs.v("kugou candidates=" + list.length() + " for " + keyword);
 
             JSONObject best = pickBest(list, title, artist, durationMs);
             if (best == null) {
-                Util.d("kugou pick none: " + keyword);
+                Logs.d("kugou pick none: " + keyword);
                 return null;
             }
 
             String id = best.optString("id", "");
             String accesskey = best.optString("accesskey", "");
-            if (Util.isEmpty(id) || Util.isEmpty(accesskey)) {
-                Util.w("kugou candidate has no id/accesskey");
+            if (Texts.isEmpty(id) || Texts.isEmpty(accesskey)) {
+                Logs.w("kugou candidate has no id/accesskey");
                 return null;
             }
-            Util.d("kugou pick: " + best.optString("song", "?") + " / "
+            Logs.d("kugou pick: " + best.optString("song", "?") + " / "
                     + best.optString("singer", "?"));
 
-            String dl = Util.get(String.format(Locale.ROOT, KugouApi.DOWNLOAD,
-                    Util.enc(id), Util.enc(accesskey)), KugouApi.REFERER);
-            if (Util.isEmpty(dl)) {
-                Util.d("kugou download empty");
+            String dl = Net.get(String.format(Locale.ROOT, KugouApi.DOWNLOAD,
+                    Texts.enc(id), Texts.enc(accesskey)), KugouApi.REFERER);
+            if (Texts.isEmpty(dl)) {
+                Logs.d("kugou download empty");
                 return null;
             }
 
             String b64 = new JSONObject(dl).optString("content", "");
-            if (Util.isEmpty(b64)) {
-                Util.d("kugou download has no content");
+            if (Texts.isEmpty(b64)) {
+                Logs.d("kugou download has no content");
                 return null;
             }
 
             String krc = decode(b64);
-            if (Util.isEmpty(krc)) {
-                Util.d("kugou decode empty");
+            if (Texts.isEmpty(krc)) {
+                Logs.d("kugou decode empty");
                 return null;
             }
 
             LyricFetcher.Bundle bundle = parseKrc(krc);
             if (bundle == null) {
-                Util.d("kugou krc parse empty");
+                Logs.d("kugou krc parse empty");
                 return null;
             }
 
-            Util.i("kugou hit: " + title + " / " + artist
+            Logs.i("kugou hit: " + title + " / " + artist
                     + " lrcLines=" + lineCount(bundle.lrc)
                     + " yrcLines=" + lineCount(bundle.yrc));
             return bundle;
         } catch (Throwable t) {
-            Util.logw("kugou failed: " + keyword, t);
+            Logs.logw("kugou failed: " + keyword, t);
             return null;
         }
     }
@@ -154,8 +157,8 @@ public final class Kugou {
     }
 
     private static JSONObject pickBest(JSONArray list, String title, String artist, long durationMs) {
-        String t = Util.norm(title);
-        String a = Util.norm(artist);
+        String t = Texts.norm(title);
+        String a = Texts.norm(artist);
 
         JSONObject best = null;
         double bestScore = 0;
@@ -164,11 +167,11 @@ public final class Kugou {
             JSONObject o = list.optJSONObject(i);
             if (o == null) continue;
 
-            double ts = Util.similarity(t, Util.norm(o.optString("song", "")));
+            double ts = Texts.similarity(t, Texts.norm(o.optString("song", "")));
             if (ts < 0.45) continue;
 
-            double as = Util.isEmpty(a) ? 0.5
-                    : Util.similarity(a, Util.norm(o.optString("singer", "")));
+            double as = Texts.isEmpty(a) ? 0.5
+                    : Texts.similarity(a, Texts.norm(o.optString("singer", "")));
 
             long dur = o.optLong("duration", 0L);
             if (dur > 0 && dur < 10000L) dur *= 1000L;      // 有的返回秒
