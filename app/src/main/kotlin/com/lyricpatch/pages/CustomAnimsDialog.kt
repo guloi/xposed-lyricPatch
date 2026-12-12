@@ -230,9 +230,8 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BouncyTextButton(
                         onClick = {
+                            // 先只建草稿，保存时才进列表：点取消不该留下任何一条
                             draft = CustomAnim.default(CustomAnim.newId(list))
-                            list.add(draft!!)
-                            persist()
                             page = 1
                         },
                     ) { Text("新增") }
