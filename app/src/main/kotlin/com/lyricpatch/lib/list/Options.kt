@@ -32,6 +32,13 @@ val LYRIC_LINE_ANIM_OPTIONS = listOf(
     "bounce" to "弹入",
 )
 
+/** 歌词背景样式 */
+val LYRIC_BG_OPTIONS = listOf(
+    "off" to "关闭",
+    "solid" to "单色",
+    "gradient" to "渐变",
+)
+
 /** 逐字高亮效果（需要真逐字） */
 val WORD_HIGHLIGHT_OPTIONS = listOf(
     "off" to "关闭",

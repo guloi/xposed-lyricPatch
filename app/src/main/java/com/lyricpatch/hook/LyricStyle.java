@@ -91,6 +91,13 @@ public final class LyricStyle {
     /** 弹动幅度：已唱部分明暗起伏的最大比例（0–60%） */
     private static volatile int sPulsePercent = 22;
 
+    /** 歌词背景：off / solid / gradient */
+    private static volatile String sBgMode = "off";
+    private static volatile int[] sBgColors = {0xFF000000, 0xFF000000};
+    private static volatile int sBgAlpha = 30;
+    private static volatile int sBgRadius = 12;
+    private static final Paint BG_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     private static Field sWords;
     private static Field sWordPos;
     private static Field sRtl;
@@ -134,6 +141,13 @@ public final class LyricStyle {
         int pulse = Math.max(0, Math.min(60, Util.confInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
         sGradient = new int[]{color1, color2};
         sPulsePercent = pulse;
+        sBgMode = Util.conf(ConfKeys.LYRIC_BG, "off");
+        sBgColors = new int[]{
+                parseColor(Util.conf(ConfKeys.LYRIC_BG_COLOR_1, "#000000"), 0xFF000000),
+                parseColor(Util.conf(ConfKeys.LYRIC_BG_COLOR_2, "#000000"), 0xFF000000),
+        };
+        sBgAlpha = Math.max(0, Math.min(100, Util.confInt(ConfKeys.LYRIC_BG_ALPHA, 30)));
+        sBgRadius = Math.max(0, Math.min(24, Util.confInt(ConfKeys.LYRIC_BG_RADIUS, 12)));
 
         Typeface font = sFont;
         String fontKey = sFontKey;
@@ -462,6 +476,40 @@ public final class LyricStyle {
             }
         } catch (Throwable ignored) {
             // 染色失败就保持 ROM 原样
+        }
+    }
+
+    /**
+     * 歌词背景：画在文字下面（DST_OVER）。
+     * 调用方在 ROM 的 onDraw 和逐字高亮之后调用，这样已唱部分的高亮只染字、不染背景。
+     */
+    public static void drawBackground(Canvas canvas, View view) {
+        String mode = sBgMode;
+        if (mode == null || "off".equals(mode)) return;
+        int alpha = (int) (255f * sBgAlpha / 100f);
+        if (alpha <= 0) return;
+        int w = view.getWidth();
+        int h = view.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float radius = sBgRadius * view.getResources().getDisplayMetrics().density;
+        Paint paint = BG_PAINT;
+        paint.reset();
+        paint.setAntiAlias(true);
+        paint.setAlpha(alpha);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OVER));
+        if ("gradient".equals(mode)) {
+            paint.setShader(new LinearGradient(0f, 0f, w, 0f, sBgColors[0], sBgColors[1], Shader.TileMode.CLAMP));
+        } else {
+            paint.setColor(sBgColors[0]);
+            paint.setAlpha(alpha);
+        }
+        try {
+            canvas.drawRoundRect(0f, 0f, w, h, radius, radius, paint);
+        } catch (Throwable ignored) {
+            // 背景画不上就算了
+        } finally {
+            paint.setShader(null);
+            paint.setXfermode(null);
         }
     }
 

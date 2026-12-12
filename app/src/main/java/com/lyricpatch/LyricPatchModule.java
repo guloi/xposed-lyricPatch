@@ -608,6 +608,13 @@ public final class LyricPatchModule extends XposedModule {
                     // 染色失败就保持 ROM 原样
                 }
 
+                // 歌词背景：画在字和已唱高亮的下面，跟着整行不跟滚动
+                try {
+                    LyricStyle.drawBackground(canvas, view);
+                } catch (Throwable ignored) {
+                    // 背景失败不影响出字
+                }
+
                 if (scroll != null && scroll.delayMs > 0) {
                     view.postInvalidateDelayed(scroll.delayMs);
                 }

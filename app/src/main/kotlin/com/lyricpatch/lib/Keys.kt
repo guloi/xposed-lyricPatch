@@ -58,6 +58,13 @@ object ConfKeys {
     const val HIGHLIGHT_COLOR_2 = "highlight_color_2"
     const val HIGHLIGHT_PULSE = "highlight_pulse"
 
+    /** 歌词背景 */
+    const val LYRIC_BG = "lyric_bg"
+    const val LYRIC_BG_COLOR_1 = "lyric_bg_color_1"
+    const val LYRIC_BG_COLOR_2 = "lyric_bg_color_2"
+    const val LYRIC_BG_ALPHA = "lyric_bg_alpha"
+    const val LYRIC_BG_RADIUS = "lyric_bg_radius"
+
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
 

@@ -36,6 +36,7 @@ import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.list.LOG_LEVELS
+import com.lyricpatch.lib.list.LYRIC_BG_OPTIONS
 import com.lyricpatch.lib.list.LYRIC_LINE_ANIM_OPTIONS
 import com.lyricpatch.lib.list.MACHINE_MODES
 import com.lyricpatch.lib.list.WORD_HIGHLIGHT_OPTIONS
@@ -870,6 +871,9 @@ private fun LyricAnimSection(grid: Boolean) {
     var customOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
     var pickColor2 by remember { mutableStateOf(false) }
+    var pickBg by remember { mutableStateOf(false) }
+    var pickBg1 by remember { mutableStateOf(false) }
+    var pickBg2 by remember { mutableStateOf(false) }
     val customAnims = CustomAnim.parse(ConfigSession.raw(CustomAnim.KEY))
     val lineOptions = LYRIC_LINE_ANIM_OPTIONS +
         customAnims.map { "custom:${it.id}" to "自定义·${it.name}" }
@@ -946,6 +950,58 @@ private fun LyricAnimSection(grid: Boolean) {
             )
         }
     }
+    RowDivider()
+    val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
+    ValueRow(
+        title = "歌词背景",
+        subtitle = "状态栏歌词后面的底色，和逐字高亮一起用",
+        value = LYRIC_BG_OPTIONS.firstOrNull { it.first == bgMode }?.second ?: "关闭",
+        onClick = { pickBg = true },
+    )
+    if (bgMode != "off") {
+        val bgColor1 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" }
+        val bgColor2 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" }
+        val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100)
+        val bgRadius = ConfigSession.number(ConfKeys.LYRIC_BG_RADIUS, 12).coerceIn(0, 24)
+        RowDivider()
+        ValueRow(
+            title = "背景颜色 1",
+            subtitle = if (bgMode == "gradient") "渐变起点" else "底色",
+            value = bgColor1,
+            onClick = { pickBg1 = true },
+        )
+        if (bgMode == "gradient") {
+            RowDivider()
+            ValueRow(
+                title = "背景颜色 2",
+                subtitle = "渐变终点",
+                value = bgColor2,
+                onClick = { pickBg2 = true },
+            )
+        }
+        RowDivider()
+        SliderRow(
+            title = "背景不透明度",
+            subtitle = "0 完全透明",
+            value = bgAlpha,
+            range = 0f..100f,
+            steps = 19,
+            display = "${bgAlpha}%",
+            compact = grid,
+            onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_ALPHA, it) },
+        )
+        RowDivider()
+        SliderRow(
+            title = "背景圆角",
+            subtitle = "0 是直角",
+            value = bgRadius,
+            range = 0f..24f,
+            steps = 23,
+            display = "${bgRadius}dp",
+            compact = grid,
+            onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_RADIUS, it) },
+        )
+    }
     if (pickLine) {
         ChoiceDialog(
             title = "行切换动画",
@@ -972,6 +1028,31 @@ private fun LyricAnimSection(grid: Boolean) {
             initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" },
             onDismiss = { pickColor2 = false },
             onConfirm = { ConfigSession.set(ConfKeys.HIGHLIGHT_COLOR_2, it) },
+        )
+    }
+    if (pickBg) {
+        ChoiceDialog(
+            title = "歌词背景",
+            options = LYRIC_BG_OPTIONS,
+            selected = bgMode,
+            onDismiss = { pickBg = false },
+            onSelect = { ConfigSession.set(ConfKeys.LYRIC_BG, it) },
+        )
+    }
+    if (pickBg1) {
+        ColorPickerDialog(
+            title = "背景颜色 1",
+            initial = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" },
+            onDismiss = { pickBg1 = false },
+            onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_1, it) },
+        )
+    }
+    if (pickBg2) {
+        ColorPickerDialog(
+            title = "背景颜色 2",
+            initial = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
+            onDismiss = { pickBg2 = false },
+            onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_2, it) },
         )
     }
     if (pickHighlight) {
