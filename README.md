@@ -2,6 +2,8 @@
 
 给 DerpFest（Android 17）的 SystemUI 状态栏歌词补数据源、补逐字、换字体和加动画的 LSPosed 模块，基于 libxposed API 102。
 
+> ⚠ 测试使用：只在 **DerpFest v17 `giuliac-Official-Stable(20261116)`** 上验证过，其他 ROM / 版本不保证可用。
+
 - 源：网易云 / LRCLIB / QQ / 酷狗 / 自定义 HTTP，按列表顺序回退
 - 逐字：真逐字优先；没有时按行时间轴估算或合成，补逐字时可优先问支持 TTML 的源
 - 显示：自定义字体（ttf / otf / ttc）与字重；长句自动滚动
