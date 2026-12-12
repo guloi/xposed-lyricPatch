@@ -1,5 +1,10 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +61,8 @@ fun ListEditDialog(
         }
     }
     val listState = rememberLazyListState()
+    // 刚添加的行做一次展开动画，已有行不动
+    var justAddedId by remember { mutableStateOf<Long?>(null) }
 
     // 新增后滚到最后一行
     LaunchedEffect(items.size) {
@@ -78,34 +85,44 @@ fun ListEditDialog(
                     modifier = Modifier.heightIn(max = 260.dp),
                 ) {
                     items(items, key = { it.id }) { item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.animateItem().padding(vertical = 3.dp),
+                        val isNew = item.id == justAddedId
+                        val visibleState = remember {
+                            MutableTransitionState(!isNew).apply { targetState = true }
+                        }
+                        AnimatedVisibility(
+                            visibleState = visibleState,
+                            enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+                            modifier = Modifier.animateItem(),
                         ) {
-                            OutlinedTextField(
-                                value = item.text,
-                                onValueChange = { item.text = it },
-                                modifier = Modifier.weight(1f).touchDebug(),
-                                singleLine = true,
-                                shape = MaterialTheme.shapes.medium,
-                                placeholder = {
-                                    Text(
-                                        placeholder,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            BouncyIconButton(
-                                onClick = { items.remove(item) },
-                                enabled = items.size > 1,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 3.dp),
                             ) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "删除这一行",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                OutlinedTextField(
+                                    value = item.text,
+                                    onValueChange = { item.text = it },
+                                    modifier = Modifier.weight(1f).touchDebug(),
+                                    singleLine = true,
+                                    shape = MaterialTheme.shapes.medium,
+                                    placeholder = {
+                                        Text(
+                                            placeholder,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
                                 )
+                                Spacer(Modifier.width(10.dp))
+                                BouncyIconButton(
+                                    onClick = { items.remove(item) },
+                                    enabled = items.size > 1,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "删除这一行",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -116,7 +133,13 @@ fun ListEditDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BouncyTextButton(onClick = { items.add(EditRow(newRowId(), "")) }) {
+                    BouncyTextButton(
+                        onClick = {
+                            val row = EditRow(newRowId(), "")
+                            items.add(row)
+                            justAddedId = row.id
+                        },
+                    ) {
                         Text("添加一行")
                     }
 
