@@ -58,6 +58,17 @@ object ConfKeys {
     const val HIGHLIGHT_COLOR_2 = "highlight_color_2"
     const val HIGHLIGHT_PULSE = "highlight_pulse"
 
+    /** 自定义逐字高亮（word_highlight = custom 时生效） */
+    const val CH_GRADIENT = "ch_gradient"
+    const val CH_COLOR_1 = "ch_color_1"
+    const val CH_COLOR_2 = "ch_color_2"
+    const val CH_ALPHA = "ch_alpha"
+    const val CH_PULSE = "ch_pulse"
+    const val CH_EASING = "ch_easing"
+    const val CH_BEZIER = "ch_bezier"
+    const val CH_EXPRS = "ch_exprs"
+    const val CH_EXPR_MODE = "ch_expr_mode"
+
     /** 歌词背景 */
     const val LYRIC_BG = "lyric_bg"
     const val LYRIC_BG_COLOR_1 = "lyric_bg_color_1"

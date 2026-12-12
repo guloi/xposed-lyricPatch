@@ -44,4 +44,5 @@ val WORD_HIGHLIGHT_OPTIONS = listOf(
     "off" to "关闭",
     "gradient" to "颜色渐变",
     "pulse" to "渐变 + 弹动",
+    "custom" to "自定义",
 )

@@ -845,6 +845,7 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
 private fun LyricAnimSection(grid: Boolean) {
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
+    var customHighlightOpen by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
     var stackOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
@@ -1054,14 +1055,20 @@ private fun LyricAnimSection(grid: Boolean) {
             onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_2, it) },
         )
     }
+    if (customHighlightOpen) {
+        CustomHighlightDialog(onDismiss = { customHighlightOpen = false })
+    }
     if (pickHighlight) {
         ChoiceDialog(
             title = "逐字高亮",
             options = WORD_HIGHLIGHT_OPTIONS,
             selected = highlight,
             onDismiss = { pickHighlight = false },
-            onSelect = { ConfigSession.set(ConfKeys.WORD_HIGHLIGHT, it) },
-            warning = "「渐变 + 弹动」会持续重绘（每 24ms 一帧），更耗电，也可能加重 SystemUI 负担",
+            onSelect = {
+                ConfigSession.set(ConfKeys.WORD_HIGHLIGHT, it)
+                if (it == "custom") customHighlightOpen = true
+            },
+            warning = "「渐变 + 弹动」和「自定义」的弹动都会持续重绘（每 24ms 一帧），更耗电，也可能加重 SystemUI 负担",
         )
     }
 }

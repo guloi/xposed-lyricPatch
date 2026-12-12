@@ -96,6 +96,12 @@ public final class LyricStyle {
     private static final Paint OVERLAY = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 逐字高亮的渐变起止色（可在设置里改） */
     private static volatile int[] sGradient = {0xFF8A6CFF, 0xFFE9A8FF};
+    /** 自定义逐字高亮：颜色 / 不透明度 / 弹动幅度 / 弹动曲线 */
+    private static volatile boolean sChGradient = true;
+    private static volatile int[] sChColors = {0xFF8A6CFF, 0xFFE9A8FF};
+    private static volatile int sChAlpha = 100;
+    private static volatile int sChPulse = 22;
+    private static volatile Interpolator sChEasing = new OvershootInterpolator(1.8f);
     /** 弹动幅度：已唱部分明暗起伏的最大比例（0–60%） */
     private static volatile int sPulsePercent = 22;
 
@@ -149,6 +155,25 @@ public final class LyricStyle {
         int pulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
         sGradient = new int[]{color1, color2};
         sPulsePercent = pulse;
+
+        // 自定义逐字高亮
+        sChGradient = Conf.bool(ConfKeys.CH_GRADIENT, true);
+        sChColors = new int[]{
+                parseColor(Conf.get(ConfKeys.CH_COLOR_1, "#8A6CFF"), 0xFF8A6CFF),
+                parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#E9A8FF"), 0xFFE9A8FF),
+        };
+        sChAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.CH_ALPHA, 100)));
+        sChPulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.CH_PULSE, 22)));
+        try {
+            JSONObject ch = new JSONObject();
+            ch.put("easing", Conf.get(ConfKeys.CH_EASING, "bounce"));
+            ch.put("bezier", new JSONArray(Conf.get(ConfKeys.CH_BEZIER, "[]")));
+            ch.put("exprs", new JSONArray(Conf.get(ConfKeys.CH_EXPRS, "[]")));
+            ch.put("exprMode", Conf.get(ConfKeys.CH_EXPR_MODE, "avg"));
+            sChEasing = easingInterpolator(ch, true);
+        } catch (Throwable ignored) {
+            sChEasing = new OvershootInterpolator(1.8f);
+        }
         sBgMode = Conf.get(ConfKeys.LYRIC_BG, "off");
         sBgColors = new int[]{
                 parseColor(Conf.get(ConfKeys.LYRIC_BG_COLOR_1, "#000000"), 0xFF000000),
@@ -679,7 +704,12 @@ public final class LyricStyle {
 
             if (count == 0) {
                 // 非逐字：整句渐变
-                tint(canvas, 0f, width, height, 255);
+                if ("custom".equals(mode)) {
+                    tintCustom(canvas, 0f, width, height,
+                            Math.round(255f * sChAlpha / 100f));
+                } else {
+                    tint(canvas, 0f, width, height, 255);
+                }
                 return;
             }
 
@@ -692,6 +722,27 @@ public final class LyricStyle {
                 state[0] = count;
                 state[1] = now;
             }
+            if ("custom".equals(mode)) {
+                // 自定义：颜色 / 不透明度 / 弹动幅度都由用户配置，弹动曲线可以是预设、贝塞尔或表达式
+                int base = Math.round(255f * sChAlpha / 100f);
+                int alpha = base;
+                float dip = sChPulse / 100f;
+                long dt = now - state[1];
+                if (dip > 0f && dt >= 0 && dt < 240L) {
+                    float t = 1f - dt / 240f;
+                    float eased = sChEasing == null ? t : sChEasing.getInterpolation(t);
+                    alpha = Math.round(base * (1f - dip * (1f - eased)));
+                    if (view.isAttachedToWindow()) view.postInvalidateDelayed(24L);
+                }
+                if (alpha <= 0) return;
+                if (rtl) {
+                    tintCustom(canvas, width - used, width, height, alpha);
+                } else {
+                    tintCustom(canvas, 0f, used, height, alpha);
+                }
+                return;
+            }
+
             int alpha = 255;
             if ("pulse".equals(mode)) {
                 long dt = now - state[1];
@@ -762,6 +813,27 @@ public final class LyricStyle {
         OVERLAY.reset();
         OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
         OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sGradient, null, Shader.TileMode.CLAMP));
+        OVERLAY.setAlpha(alpha);
+        canvas.save();
+        try {
+            canvas.clipRect(left, 0f, right, height);
+            canvas.drawRect(left, 0f, right, height, OVERLAY);
+        } finally {
+            canvas.restore();
+        }
+    }
+
+    /** 自定义高亮的染色：单色或水平渐变，只改已经画出来的字 */
+    private static void tintCustom(Canvas canvas, float left, float right, int height, int alpha) {
+        if (right - left < 1f || alpha <= 0) return;
+        OVERLAY.reset();
+        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        if (sChGradient) {
+            OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sChColors, null,
+                    Shader.TileMode.CLAMP));
+        } else {
+            OVERLAY.setColor(sChColors[0]);
+        }
         OVERLAY.setAlpha(alpha);
         canvas.save();
         try {
