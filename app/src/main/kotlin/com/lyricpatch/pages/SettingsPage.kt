@@ -789,7 +789,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             },
             footer = {
                 Column {
-                    CardNote("改完就生效，不用保存，也不用重启系统界面。")
                     if (catalog.title == "模块") {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
