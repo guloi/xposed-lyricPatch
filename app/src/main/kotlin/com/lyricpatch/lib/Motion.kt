@@ -61,7 +61,7 @@ private fun bounceAmount(): Float =
  * 第一次组合不播（避免打开页面时所有开关一起弹）。
  */
 @Composable
-fun rememberBouncePop(key: Any): Float {
+fun rememberBouncePop(key: Any?): Float {
     val amp = UiPrefs.bounceScale.coerceIn(0f, 1f)
     val scale = remember { Animatable(1f) }
     var first by remember { mutableStateOf(true) }
