@@ -167,7 +167,7 @@ fun MainPage(reloadKey: Int) {
                         ) + fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
                             scaleIn(
                                 initialScale = 0.94f,
-                                animationSpec = spring(dampingRatio = 0.62f, stiffness = 520f),
+                                animationSpec = bouncy(),
                             )
                         val exit = slideOutHorizontally(
                             animationSpec = tween(220, easing = FastOutSlowInEasing),

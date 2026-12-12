@@ -78,7 +78,7 @@ fun HomePage(modifier: Modifier = Modifier) {
                 enter = fadeIn(tween(260)) +
                     scaleIn(
                         initialScale = 0.96f,
-                        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+                        animationSpec = bouncy(),
                     ),
             ) {
                 HomeHero(

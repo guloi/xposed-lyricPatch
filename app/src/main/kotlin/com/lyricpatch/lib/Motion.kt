@@ -28,19 +28,30 @@ import com.lyricpatch.ui.UiPrefs
  * 全局统一的“Q 弹”弹簧：用于高度、位移、缩放这类有实际距离的动画。
  * 阻尼压得比较低，松手后会明显过冲再回到原位。
  */
-fun <T> bouncy(): SpringSpec<T> = spring(
-    dampingRatio = 0.55f,
-    stiffness = 700f,
-)
+fun <T> bouncy(): SpringSpec<T> {
+    val amp = bounceAmount()
+    // 幅度 0 → 临界阻尼，不弹；幅度 1 → 明显过冲
+    return spring(
+        dampingRatio = 1f - 0.45f * amp,
+        stiffness = 700f,
+    )
+}
 
 /**
  * 条件展开（“打开某个开关后多出几行”）用的弹簧。
  * 行程很短，用 bouncy() 那套阻尼根本看不出回弹，所以单独调强一点。
  */
-fun <T> bouncyExpand(): SpringSpec<T> = spring(
-    dampingRatio = 0.5f,
-    stiffness = Spring.StiffnessMedium,
-)
+fun <T> bouncyExpand(): SpringSpec<T> {
+    val amp = bounceAmount()
+    return spring(
+        dampingRatio = 1f - 0.5f * amp,
+        stiffness = Spring.StiffnessMedium,
+    )
+}
+
+/** 0..1 的回弹幅度，所有回弹动画统一从这里取 */
+private fun bounceAmount(): Float =
+    runCatching { UiPrefs.bounceScale }.getOrDefault(0f).coerceIn(0f, 1f)
 
 /**
  * 可点元素的点击反馈：短按也会先缩一下（0.95），再用弹簧弹回。
@@ -118,7 +129,7 @@ fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {
         DialogMotion(anim, scope, { dismiss.value() }, modifier)
     }
     LaunchedEffect(anim) {
-        anim.animateTo(1f, animationSpec = spring(dampingRatio = 0.6f, stiffness = 520f))
+        anim.animateTo(1f, animationSpec = bouncy())
     }
     return motion
 }
