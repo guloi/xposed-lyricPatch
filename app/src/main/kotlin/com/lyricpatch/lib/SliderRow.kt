@@ -116,7 +116,6 @@ fun SliderRow(
                 modifier = Modifier.bouncyClick { editing = true },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(2.dp, edgeColor(MaterialTheme.colorScheme.primary)),
             ) {
                 Text(
                     display,
@@ -399,14 +398,15 @@ private fun Dial(
                 center = knob,
             )
         }
+        // 数值不加描边：变灰、退到背景里，描边只留给圆环本身
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(2.dp, outline),
         ) {
             Text(
                 display,
                 style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
