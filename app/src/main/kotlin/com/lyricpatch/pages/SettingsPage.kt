@@ -2,6 +2,7 @@ package com.lyricpatch.pages
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +35,9 @@ import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.list.LOG_LEVELS
+import com.lyricpatch.lib.list.LYRIC_LINE_ANIM_OPTIONS
 import com.lyricpatch.lib.list.MACHINE_MODES
+import com.lyricpatch.lib.list.WORD_HIGHLIGHT_OPTIONS
 import com.lyricpatch.ui.ConfigStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
@@ -126,6 +129,40 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     fun launchExport() {
         val stamp = DateFormat.format("yyyyMMdd-HHmm", System.currentTimeMillis())
         exportLauncher.launch("lyricpatch-$stamp.zip")
+    }
+
+    // 选字体：复制到应用私有目录，SystemUI 侧通过 ConfigProvider 拿一份缓存
+    val fontLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val info = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = context.contentResolver
+                        .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                        ?: "自定义字体"
+                    val file = File(context.filesDir, ConfigStore.FONT_FILE)
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        file.outputStream().use { out -> input.copyTo(out) }
+                    } ?: error("读不到字体文件")
+                    if (file.length() <= 0L) error("字体文件是空的")
+                    name to "${file.length()}#${file.lastModified()}"
+                }
+            }
+            val pair = info.getOrNull()
+            if (pair == null) {
+                snackbar.showSnackbar(
+                    "字体导入失败：" + (info.exceptionOrNull()?.message ?: "读不到文件"),
+                )
+                return@launch
+            }
+            session.set(ConfKeys.FONT_NAME, pair.first)
+            session.set(ConfKeys.FONT_STAMP, pair.second)
+            session.setFlag(ConfKeys.CUSTOM_FONT, true)
+            snackbar.showSnackbar("已应用字体：${pair.first}")
+        }
     }
 
     // 导入：支持新版 zip（配置 + 外观）与旧的纯 JSON
@@ -458,6 +495,13 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         )
                         RowDivider()
                         SwitchRow(
+                            title = "优先 TTML",
+                            subtitle = "补逐字时先问支持 TTML 的 HTTP 源（音理 / ler）",
+                            checked = session.flag(ConfKeys.PREFER_TTML),
+                            onCheckedChange = { session.setFlag(ConfKeys.PREFER_TTML, it) },
+                        )
+                        RowDivider()
+                        SwitchRow(
                             title = "按行合成逐字",
                             subtitle = "按行时间轴合成逐字，节奏可能不准",
                             checked = session.flag(ConfKeys.SYNTH_WORD_TIMING),
@@ -570,6 +614,129 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             },
                         )
             }
+            }
+
+            if ("字体" in visibleSections) {
+                sections += SettingsSection("字体") {
+                    SwitchRow(
+                        title = "自定义字体",
+                        subtitle = "状态栏歌词使用下面选的字体文件",
+                        checked = session.flag(ConfKeys.CUSTOM_FONT),
+                        onCheckedChange = { session.setFlag(ConfKeys.CUSTOM_FONT, it) },
+                    )
+                    RowDivider()
+                    ValueRow(
+                        title = "字体文件",
+                        subtitle = "支持 ttf / otf / ttc，选完自动复制一份",
+                        value = session.raw(ConfKeys.FONT_NAME).ifBlank { "未选择" },
+                        onClick = { fontLauncher.launch(arrayOf("*/*")) },
+                    )
+                    RowDivider()
+                    val weight = session.number(ConfKeys.FONT_WEIGHT, 400).coerceIn(100, 900)
+                    SliderRow(
+                        title = "字重",
+                        subtitle = "100–900，400 常规，700 粗体",
+                        value = weight,
+                        range = 100f..900f,
+                        steps = 7,
+                        display = "$weight",
+                        compact = grid,
+                        onChange = { session.setNumber(ConfKeys.FONT_WEIGHT, it) },
+                    )
+                    RowDivider()
+                    ActionRow(
+                        title = "恢复默认字体",
+                        subtitle = "关闭自定义字体并清掉字体记录",
+                        icon = Icons.Filled.Refresh,
+                        onClick = {
+                            session.setFlag(ConfKeys.CUSTOM_FONT, false)
+                            session.set(ConfKeys.FONT_NAME, "")
+                            session.set(ConfKeys.FONT_STAMP, "")
+                        },
+                    )
+                }
+            }
+
+            if ("歌词动画" in visibleSections) {
+                sections += SettingsSection("歌词动画") {
+                    var pickLine by remember { mutableStateOf(false) }
+                    var pickHighlight by remember { mutableStateOf(false) }
+                    val lineAnim = session.raw(ConfKeys.LYRIC_LINE_ANIM).ifBlank { "fade" }
+                    ValueRow(
+                        title = "行切换动画",
+                        subtitle = "状态栏歌词换行时的进出场效果",
+                        value = LYRIC_LINE_ANIM_OPTIONS
+                            .firstOrNull { it.first == lineAnim }?.second ?: "淡入",
+                        onClick = { pickLine = true },
+                    )
+                    RowDivider()
+                    val animMs = session.number(ConfKeys.LYRIC_ANIM_MS, 260)
+                        .coerceIn(120, 600)
+                    SliderRow(
+                        title = "切换时长",
+                        subtitle = "换行动画的持续时间",
+                        value = animMs,
+                        range = 120f..600f,
+                        steps = 23,
+                        display = "${animMs}ms",
+                        compact = grid,
+                        onChange = { session.setNumber(ConfKeys.LYRIC_ANIM_MS, it) },
+                    )
+                    RowDivider()
+                    SwitchRow(
+                        title = "整句弹入",
+                        subtitle = "换行时整句带一点缩放，上滑 / 弹入更明显",
+                        checked = session.flag(ConfKeys.LYRIC_APPEAR),
+                        onCheckedChange = { session.setFlag(ConfKeys.LYRIC_APPEAR, it) },
+                    )
+                    RowDivider()
+                    val highlight = session.raw(ConfKeys.WORD_HIGHLIGHT).ifBlank { "off" }
+                    ValueRow(
+                        title = "逐字高亮",
+                        subtitle = "已唱部分的染色效果，需要真逐字",
+                        value = WORD_HIGHLIGHT_OPTIONS
+                            .firstOrNull { it.first == highlight }?.second ?: "关闭",
+                        onClick = { pickHighlight = true },
+                    )
+                    if (pickLine) {
+                        ChoiceDialog(
+                            title = "行切换动画",
+                            options = LYRIC_LINE_ANIM_OPTIONS,
+                            selected = lineAnim,
+                            onDismiss = { pickLine = false },
+                            onSelect = { session.set(ConfKeys.LYRIC_LINE_ANIM, it) },
+                        )
+                    }
+                    if (pickHighlight) {
+                        ChoiceDialog(
+                            title = "逐字高亮",
+                            options = WORD_HIGHLIGHT_OPTIONS,
+                            selected = highlight,
+                            onDismiss = { pickHighlight = false },
+                            onSelect = { session.set(ConfKeys.WORD_HIGHLIGHT, it) },
+                        )
+                    }
+                }
+            }
+
+            if ("界面动画" in visibleSections) {
+                sections += SettingsSection("界面动画") {
+                    SliderRow(
+                        title = "动画时长",
+                        subtitle = "界面弹簧动画的速度倍率，100% 为默认",
+                        value = UiPrefs.animSpeedPercent,
+                        range = 50f..200f,
+                        steps = 29,
+                        display = "${UiPrefs.animSpeedPercent}%",
+                        compact = grid,
+                        onChange = { UiPrefs.updateAnimSpeed(it) },
+                    )
+                    RowDivider()
+                    InfoRow(
+                        title = "回弹幅度 / 按压弹动",
+                        value = "在外观 → 动画里调",
+                    )
+                }
             }
 
                         if ("应用过滤" in visibleSections) {

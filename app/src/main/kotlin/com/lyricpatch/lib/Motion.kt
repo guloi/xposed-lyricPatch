@@ -62,10 +62,11 @@ fun pressAmount(): Float =
  */
 fun <T> bouncy(stiffness: Float = 520f): SpringSpec<T> {
     val amp = bounceAmount()
-    // 0 → 1（临界阻尼），1 → 0.55（回弹明显）；刚度越大收得越快
+    // 界面动画时长倍率：百分比越大刚度越高，动得越快
+    val speed = runCatching { UiPrefs.animScale }.getOrDefault(1f).coerceIn(0.5f, 2f)
     return spring(
         dampingRatio = 1f - 0.45f * amp,
-        stiffness = stiffness,
+        stiffness = stiffness * speed,
     )
 }
 

@@ -43,6 +43,11 @@ object ConfigStore {
     const val LEGACY_FILE_NAME = "lyricpatch.conf"
 
     const val AUTHORITY = "com.lyricpatch.config"
+
+    /** 自定义字体：应用私有目录里的文件名 / provider 路径 / 完整 URI */
+    const val FONT_FILE = "custom_font"
+    const val FONT_PATH = "font"
+    const val FONT_URI = "content://$AUTHORITY/$FONT_PATH"
     const val METHOD_READ = "read"
     const val METHOD_REPORT = "report"
     const val METHOD_STATUS = "status"
@@ -85,8 +90,12 @@ object ConfigStore {
         ConfKeys.PARSE_WORD_FORMATS, ConfKeys.KUGOU_WORD_TIMING, ConfKeys.ESTIMATE_WORD_TIMING,
         ConfKeys.PREFER_NETWORK_WORD_TIMING, ConfKeys.SYNTH_WORD_TIMING,
         ConfKeys.AUTO_WORD_TIMING, ConfKeys.WORD_TIMING_MAX_CHARS, ConfKeys.WORD_TIMING_OFFSET,
+        ConfKeys.PREFER_TTML,
         ConfKeys.WORD_SCROLL, ConfKeys.WORD_SCROLL_FOLLOW, ConfKeys.WORD_SCROLL_START_PCT,
         ConfKeys.WORD_SCROLL_SPEED, ConfKeys.WORD_SCROLL_DELAY,
+        ConfKeys.CUSTOM_FONT, ConfKeys.FONT_NAME, ConfKeys.FONT_STAMP, ConfKeys.FONT_WEIGHT,
+        ConfKeys.LYRIC_LINE_ANIM, ConfKeys.LYRIC_ANIM_MS, ConfKeys.LYRIC_APPEAR,
+        ConfKeys.WORD_HIGHLIGHT,
         ConfKeys.APP_WHITELIST, ConfKeys.APP_BLACKLIST,
         ConfKeys.LOG_LEVEL, ConfKeys.DEBUG_LOG,
     )
@@ -108,12 +117,21 @@ object ConfigStore {
         ConfKeys.SYNTH_WORD_TIMING to "false",
         ConfKeys.AUTO_WORD_TIMING to "true",
         ConfKeys.WORD_TIMING_MAX_CHARS to "0",
+        ConfKeys.PREFER_TTML to "true",
         ConfKeys.WORD_SCROLL to "true",
         ConfKeys.WORD_TIMING_OFFSET to "0",
         ConfKeys.WORD_SCROLL_FOLLOW to "true",
         ConfKeys.WORD_SCROLL_START_PCT to "0",
         ConfKeys.WORD_SCROLL_SPEED to "0",
         ConfKeys.WORD_SCROLL_DELAY to "500",
+        ConfKeys.CUSTOM_FONT to "false",
+        ConfKeys.FONT_NAME to "",
+        ConfKeys.FONT_STAMP to "",
+        ConfKeys.FONT_WEIGHT to "400",
+        ConfKeys.LYRIC_LINE_ANIM to "fade",
+        ConfKeys.LYRIC_ANIM_MS to "260",
+        ConfKeys.LYRIC_APPEAR to "true",
+        ConfKeys.WORD_HIGHLIGHT to "off",
         ConfKeys.APP_WHITELIST to "",
         ConfKeys.APP_BLACKLIST to "",
         ConfKeys.LOG_LEVEL to "info",

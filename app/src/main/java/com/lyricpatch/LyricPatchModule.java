@@ -486,6 +486,13 @@ public final class LyricPatchModule extends XposedModule {
                 View view = (View) self;
                 Canvas canvas = (Canvas) args.get(0);
 
+                // 外观层：自定义字体 / 字重 / 整行切换动画（缓存命中时几乎没开销）
+                try {
+                    LyricStyle.install(view);
+                } catch (Throwable ignored) {
+                    // 外观失败不影响歌词
+                }
+
                 // 这里在 onDraw 里跑，出任何岔子都不能拖累 SystemUI 绘制
                 LyricScroll.Scroll scroll;
                 try {
@@ -493,14 +500,14 @@ public final class LyricPatchModule extends XposedModule {
                 } catch (Throwable ignored) {
                     scroll = null;
                 }
-                if (scroll == null) return chain.proceed();   // 短句/无逐字：ROM 原生逻辑
 
-                Object result = null;
-                if (scroll.dx == 0f) {
-                    result = chain.proceed();
+                Object result;
+                float dx = (scroll == null) ? 0f : scroll.dx;
+                if (dx == 0f) {
+                    result = chain.proceed();   // 短句/无逐字：ROM 原生逻辑
                 } else {
                     canvas.save();
-                    canvas.translate(scroll.dx, 0f);
+                    canvas.translate(dx, 0f);
                     try {
                         result = chain.proceed();
                     } finally {
@@ -508,7 +515,22 @@ public final class LyricPatchModule extends XposedModule {
                     }
                 }
 
-                if (scroll.delayMs > 0) {
+                // 逐字高亮：画在 ROM 的「底字 + 已唱前缀」上，坐标系跟滚动平移一致
+                try {
+                    if (dx != 0f) {
+                        canvas.save();
+                        canvas.translate(dx, 0f);
+                    }
+                    try {
+                        LyricStyle.drawHighlight(canvas, view);
+                    } finally {
+                        if (dx != 0f) canvas.restore();
+                    }
+                } catch (Throwable ignored) {
+                    // 染色失败就保持 ROM 原样
+                }
+
+                if (scroll != null && scroll.delayMs > 0) {
                     view.postInvalidateDelayed(scroll.delayMs);
                 }
                 return result;

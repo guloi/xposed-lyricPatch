@@ -14,7 +14,7 @@ val SETTINGS_CATEGORIES = listOf(
     SettingsCategory(
         title = "全部",
         subtitle = "列出全部设置(不包括外观)",
-        sections = listOf("数据源", "翻译","逐字","长句滚动","应用过滤","其他设置","调试"),
+        sections = listOf("数据源", "翻译","逐字","长句滚动","字体","歌词动画","界面动画","应用过滤","其他设置","调试"),
     ),
     SettingsCategory(
         title = "歌词",
@@ -24,7 +24,12 @@ val SETTINGS_CATEGORIES = listOf(
     SettingsCategory(
         title = "显示",
         subtitle = "逐字与长句滚动",
-        sections = listOf("逐字", "长句滚动"),
+        sections = listOf("逐字", "长句滚动", "字体"),
+    ),
+    SettingsCategory(
+        title = "动画",
+        subtitle = "歌词切换与界面动效",
+        sections = listOf("歌词动画", "界面动画"),
     ),
     SettingsCategory(
         title = "应用",

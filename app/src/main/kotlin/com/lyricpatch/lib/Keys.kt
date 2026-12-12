@@ -19,6 +19,8 @@ object ConfKeys {
     const val PARSE_WORD_FORMATS = "parse_word_formats"
     const val KUGOU_WORD_TIMING = "kugou_word_timing"
     const val ESTIMATE_WORD_TIMING = "estimate_word_timing"
+    /** 补逐字时优先问支持 TTML 的 HTTP 源（音理 / ler） */
+    const val PREFER_TTML = "prefer_ttml"
     const val PREFER_NETWORK_WORD_TIMING = "prefer_network_word_timing"
     const val SYNTH_WORD_TIMING = "synth_word_timing"
     const val AUTO_WORD_TIMING = "auto_word_timing"
@@ -31,6 +33,18 @@ object ConfKeys {
     const val WORD_SCROLL_START_PCT = "word_scroll_start_pct"
     const val WORD_SCROLL_SPEED = "word_scroll_speed"
     const val WORD_SCROLL_DELAY = "word_scroll_delay"
+
+    /** 自定义字体：开关、显示名、文件指纹（长度#修改时间）、字重 */
+    const val CUSTOM_FONT = "custom_font"
+    const val FONT_NAME = "font_name"
+    const val FONT_STAMP = "font_stamp"
+    const val FONT_WEIGHT = "font_weight"
+
+    /** 歌词动画：整行切换样式、时长、整句弹入、逐字高亮 */
+    const val LYRIC_LINE_ANIM = "lyric_line_anim"
+    const val LYRIC_ANIM_MS = "lyric_anim_ms"
+    const val LYRIC_APPEAR = "lyric_appear"
+    const val WORD_HIGHLIGHT = "word_highlight"
 
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
@@ -69,4 +83,7 @@ object UiKeys {
 
     /** 调试：描出所有可触摸区域 */
     const val TOUCH_DEBUG = "touch_debug"
+
+    /** 界面动画速度倍率（百分比 50..200） */
+    const val ANIM_SPEED = "anim_speed"
 }

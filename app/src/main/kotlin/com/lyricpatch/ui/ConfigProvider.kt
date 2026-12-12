@@ -5,7 +5,9 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import java.io.File
 
 /**
  * 模块 App ↔ SystemUI 的配置通道，另外兼一个“心跳”接口。
@@ -50,6 +52,21 @@ class ConfigProvider : ContentProvider() {
         reply.putString("text", raw.text)
         reply.putLong("mtime", raw.mtime)
         reply.putString("format", if (raw.json) "json" else "conf")
+    }
+
+    /**
+     * 自定义字体：SystemUI 侧的 hook 通过 content://.../font 拿字体字节，
+     * 复制到自己的缓存目录后再 Typeface.createFromFile。
+     */
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
+        val ctx = context ?: return null
+        if (uri.lastPathSegment == ConfigStore.FONT_PATH) {
+            val file = File(ctx.filesDir, ConfigStore.FONT_FILE)
+            if (file.exists() && file.length() > 0L) {
+                return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            }
+        }
+        return super.openFile(uri, mode)
     }
 
     override fun query(

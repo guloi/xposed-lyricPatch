@@ -19,3 +19,18 @@ val LOG_LEVELS = listOf(
     "debug" to "调试",
     "verbose" to "详细",
 )
+
+/** 歌词整行切换动画 */
+val LYRIC_LINE_ANIM_OPTIONS = listOf(
+    "off" to "关闭",
+    "fade" to "淡入",
+    "slide" to "上滑",
+    "bounce" to "弹入",
+)
+
+/** 逐字高亮效果（需要真逐字） */
+val WORD_HIGHLIGHT_OPTIONS = listOf(
+    "off" to "关闭",
+    "gradient" to "颜色渐变",
+    "pulse" to "渐变 + 弹动",
+)

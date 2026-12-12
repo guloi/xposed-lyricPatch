@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -194,6 +195,7 @@ private fun iconOf(category: String): ImageVector = when (category) {
     "歌词" -> Icons.Filled.List
     "显示" -> Icons.Filled.Star
     "应用" -> Icons.Filled.Lock
+    "动画" -> Icons.Filled.PlayArrow
     "外观" -> Icons.Filled.Create
     else -> Icons.Filled.Info
 }

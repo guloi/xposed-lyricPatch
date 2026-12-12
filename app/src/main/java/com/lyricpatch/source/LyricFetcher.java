@@ -401,10 +401,28 @@ public final class LyricFetcher {
         return bundle;
     }
 
-    /** 只要逐字（不换歌词）：网易云 → 酷狗 */
+    /** 只要逐字（不换歌词）：TTML（可选）→ 网易云 → 酷狗 */
     public static String wordTimingOnly(String title, String artist, long durationMs,
                                         String mediaId) {
         String yrc = null;
+
+        // 优先 TTML：先问支持 TTML 的 HTTP 源（音理 / ler），拿到的是真逐字
+        if (Util.confBool(ConfKeys.PREFER_TTML, true) && !Util.isEmpty(sUpstream)) {
+            for (String base : sUpstream.split(";")) {
+                if (Util.isEmpty(base)) continue;
+                try {
+                    Bundle ttml = HttpSource.fetch(base.trim(), title, artist, null,
+                            durationMs, null, mediaId, false);
+                    if (ttml != null && hasWordTags(ttml.yrc)) {
+                        Util.d("wordTimingOnly: TTML 命中 " + title);
+                        return ttml.yrc;
+                    }
+                } catch (Throwable t) {
+                    Util.logw("wordTimingOnly ttml failed", t);
+                }
+            }
+        }
+
         try {
             if (isNumeric(mediaId)) yrc = Netease.yrcById(mediaId);
             if (Util.isEmpty(yrc)) yrc = Netease.searchYrc(title, artist, durationMs);

@@ -279,6 +279,11 @@ public final class Util {
         if (ctx != null && sContext == null) sContext = ctx;
     }
 
+    /** 给 hook 侧用：拿模块 App 的 context（读字体、读配置都靠它） */
+    public static Context context() {
+        return appContext();
+    }
+
     private static Context appContext() {
         Context ctx = sContext;
         if (ctx != null) return ctx;
