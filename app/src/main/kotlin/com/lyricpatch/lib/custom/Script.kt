@@ -45,7 +45,7 @@ object Script {
 
     data class Output(val alpha: Float, val mix: Float, val hue: Float, val light: Float)
 
-    private class Line(val name: String, val fn: (Vars) -> Double)
+    internal class Line(val name: String, val fn: (Vars) -> Double)
 
     class Plan internal constructor(private val lines: List<Line>) {
         fun run(t: Float, i: Int, n: Int, p: Float): Output {
