@@ -114,7 +114,7 @@ fun SliderRow(
                 modifier = Modifier.bouncyClick { editing = true },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
                     display,
@@ -344,13 +344,14 @@ private fun Dial(
         val outline = MaterialTheme.colorScheme.outline
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 9.dp.toPx()
-            val edge = 1.dp.toPx()
+            // 描边要看得出来：1.5dp、不透明
+            val edge = 1.5.dp.toPx()
             val topLeft = Offset(stroke / 2f, stroke / 2f)
             val arcSize = Size(size.width - stroke, size.height - stroke)
             // 描边：先画一条比轨道宽 2dp 的弧，露出来的就是轨道内外各 1dp 的细边；
             // 轨道就算没选中（颜色很暗）也能看清整圈范围
             drawArc(
-                color = outline.copy(alpha = 0.6f),
+                color = outline,
                 startAngle = 135f,
                 sweepAngle = 270f,
                 useCenter = false,
@@ -384,8 +385,8 @@ private fun Dial(
             )
             // 旋钮也描一圈，像滑杆的拇指
             drawCircle(
-                color = outline.copy(alpha = 0.6f),
-                radius = stroke * 0.8f + edge,
+                color = outline,
+                radius = stroke * 0.8f + edge / 2f,
                 center = knob,
                 style = Stroke(width = edge),
             )
@@ -398,7 +399,7 @@ private fun Dial(
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, outline.copy(alpha = 0.6f)),
+            border = BorderStroke(1.5.dp, outline),
         ) {
             Text(
                 display,
