@@ -593,6 +593,13 @@ public final class LyricPatchModule extends XposedModule {
                     }
                 }
 
+                // 未高亮文字颜色：先铺整行，再让逐字高亮盖住已唱部分
+                try {
+                    LyricStyle.drawBaseText(canvas, view);
+                } catch (Throwable ignored) {
+                    // 染色失败就保持 ROM 原样
+                }
+
                 // 逐字高亮：画在 ROM 的「底字 + 已唱前缀」上，坐标系跟滚动平移一致
                 try {
                     if (dx != 0f) {
@@ -606,13 +613,6 @@ public final class LyricPatchModule extends XposedModule {
                     }
                 } catch (Throwable ignored) {
                     // 染色失败就保持 ROM 原样
-                }
-
-                // 歌词背景：画在字和已唱高亮的下面，跟着整行不跟滚动
-                try {
-                    LyricStyle.drawBackground(canvas, view);
-                } catch (Throwable ignored) {
-                    // 背景失败不影响出字
                 }
 
                 if (scroll != null && scroll.delayMs > 0) {

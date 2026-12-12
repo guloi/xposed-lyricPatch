@@ -96,7 +96,7 @@ public final class LyricStyle {
     private static volatile int[] sBgColors = {0xFF000000, 0xFF000000};
     private static volatile int sBgAlpha = 30;
     private static volatile int sBgRadius = 12;
-    private static final Paint BG_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint BASE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private static Field sWords;
     private static Field sWordPos;
@@ -480,10 +480,10 @@ public final class LyricStyle {
     }
 
     /**
-     * 歌词背景：画在文字下面（DST_OVER）。
-     * 调用方在 ROM 的 onDraw 和逐字高亮之后调用，这样已唱部分的高亮只染字、不染背景。
+     * 未高亮部分的颜色：整行先铺一层（SRC_ATOP 只改已经画出来的字），
+     * 之后逐字高亮再盖住已唱部分，于是没唱到的字就是这里的颜色。
      */
-    public static void drawBackground(Canvas canvas, View view) {
+    public static void drawBaseText(Canvas canvas, View view) {
         String mode = sBgMode;
         if (mode == null || "off".equals(mode)) return;
         int alpha = (int) (255f * sBgAlpha / 100f);
@@ -491,12 +491,11 @@ public final class LyricStyle {
         int w = view.getWidth();
         int h = view.getHeight();
         if (w <= 0 || h <= 0) return;
-        float radius = sBgRadius * view.getResources().getDisplayMetrics().density;
-        Paint paint = BG_PAINT;
+        Paint paint = BASE_PAINT;
         paint.reset();
         paint.setAntiAlias(true);
         paint.setAlpha(alpha);
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OVER));
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
         if ("gradient".equals(mode)) {
             paint.setShader(new LinearGradient(0f, 0f, w, 0f, sBgColors[0], sBgColors[1], Shader.TileMode.CLAMP));
         } else {
@@ -504,9 +503,9 @@ public final class LyricStyle {
             paint.setAlpha(alpha);
         }
         try {
-            canvas.drawRoundRect(0f, 0f, w, h, radius, radius, paint);
+            canvas.drawRect(0f, 0f, w, h, paint);
         } catch (Throwable ignored) {
-            // 背景画不上就算了
+            // 染色失败就保持 ROM 原样
         } finally {
             paint.setShader(null);
             paint.setXfermode(null);

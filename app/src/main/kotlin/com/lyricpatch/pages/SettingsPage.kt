@@ -955,8 +955,8 @@ private fun LyricAnimSection(grid: Boolean) {
     RowDivider()
     val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
     ValueRow(
-        title = "歌词背景",
-        subtitle = "状态栏歌词后面的底色，和逐字高亮一起用",
+        title = "未高亮颜色",
+        subtitle = "没唱到的那部分歌词的颜色，已唱部分由上方的逐字高亮负责",
         value = LYRIC_BG_OPTIONS.firstOrNull { it.first == bgMode }?.second ?: "关闭",
         onClick = { pickBg = true },
     )
@@ -965,18 +965,17 @@ private fun LyricAnimSection(grid: Boolean) {
         val bgColor1 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" }
         val bgColor2 = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" }
         val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100)
-        val bgRadius = ConfigSession.number(ConfKeys.LYRIC_BG_RADIUS, 12).coerceIn(0, 24)
         RowDivider()
         ValueRow(
-            title = "背景颜色 1",
-            subtitle = if (bgMode == "gradient") "渐变起点" else "底色",
+            title = "颜色 1",
+            subtitle = if (bgMode == "gradient") "渐变起点（未唱部分）" else "未唱部分的字色",
             value = bgColor1,
             onClick = { pickBg1 = true },
         )
         if (bgMode == "gradient") {
             RowDivider()
             ValueRow(
-                title = "背景颜色 2",
+                title = "颜色 2",
                 subtitle = "渐变终点",
                 value = bgColor2,
                 onClick = { pickBg2 = true },
@@ -984,25 +983,14 @@ private fun LyricAnimSection(grid: Boolean) {
         }
         RowDivider()
         SliderRow(
-            title = "背景不透明度",
-            subtitle = "0 完全透明",
+            title = "不透明度",
+            subtitle = "0 完全透明，等于不改字色",
             value = bgAlpha,
             range = 0f..100f,
             steps = 19,
             display = "${bgAlpha}%",
             compact = grid,
             onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_ALPHA, it) },
-        )
-        RowDivider()
-        SliderRow(
-            title = "背景圆角",
-            subtitle = "0 是直角",
-            value = bgRadius,
-            range = 0f..24f,
-            steps = 23,
-            display = "${bgRadius}dp",
-            compact = grid,
-            onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_RADIUS, it) },
         )
         }
     }
@@ -1036,7 +1024,7 @@ private fun LyricAnimSection(grid: Boolean) {
     }
     if (pickBg) {
         ChoiceDialog(
-            title = "歌词背景",
+            title = "未高亮颜色",
             options = LYRIC_BG_OPTIONS,
             selected = bgMode,
             onDismiss = { pickBg = false },
@@ -1045,7 +1033,7 @@ private fun LyricAnimSection(grid: Boolean) {
     }
     if (pickBg1) {
         ColorPickerDialog(
-            title = "背景颜色 1",
+            title = "颜色 1",
             initial = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" },
             onDismiss = { pickBg1 = false },
             onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_1, it) },
@@ -1053,7 +1041,7 @@ private fun LyricAnimSection(grid: Boolean) {
     }
     if (pickBg2) {
         ColorPickerDialog(
-            title = "背景颜色 2",
+            title = "颜色 2",
             initial = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
             onDismiss = { pickBg2 = false },
             onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_2, it) },
