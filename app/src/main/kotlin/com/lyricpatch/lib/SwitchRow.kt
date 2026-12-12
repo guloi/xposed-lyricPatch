@@ -57,17 +57,19 @@ fun SwitchRow(
     var areaPressed by remember { mutableStateOf(false) }
     // 点整行、点开关 box 都算；弹动只画在开关上，行里的文字不跟着晃
     val pressScale = rememberPressScale(rowPressed || switchPressed || areaPressed)
-    // 切换时整个开关再弹一下
-    val pop = rememberBouncePop(checked)
+    // 只要开关状态变了（点整行、点开关、外部改值）整行都弹一下；
+    // 「开关弹动」只控制按下时的缩放，不影响这个反馈
+    val pop = rememberBouncePop(checked, amount = 0.1f)
     // 「开关弹动」关掉时，普通开关就不做缩放，只保留颜色和拇指动画
     val bounceSwitch = UiPrefs.switchBounce
 
     Row(
         modifier = Modifier.fillMaxWidth()
             .touchDebug()
-            // 按下时整行（文字 + 开关）一起缩，松手弹回来
+            // 按下时整行（文字 + 开关）一起缩，松手弹回来；状态一变整行再弹一下
             .graphicsLayer {
-                val scale = if (bounceSwitch) pressScale else 1f
+                val press = if (bounceSwitch) pressScale else 1f
+                val scale = press * pop
                 scaleX = scale
                 scaleY = scale
             }
@@ -89,8 +91,7 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(14.dp))
-        // 缩放在整行的 box 上做（见上面的 Row），这里给开关自己再叠一层切换弹动；
-        // 切换弹动不跟「开关弹动」设置走，关掉它那一下也还有反馈
+        // 按在开关上也算整行按下：上面 Row 的缩放会把文字和开关一起带动
         Box(
             modifier = Modifier
                 .pointerInput(Unit) {
@@ -103,10 +104,6 @@ fun SwitchRow(
                         }
                         areaPressed = false
                     }
-                }
-                .graphicsLayer {
-                    scaleX = pop
-                    scaleY = pop
                 },
             contentAlignment = Alignment.Center,
         ) {
