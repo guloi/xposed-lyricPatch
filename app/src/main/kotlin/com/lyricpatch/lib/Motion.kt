@@ -178,8 +178,12 @@ fun Modifier.bouncyTextField(enabled: Boolean = true): Modifier {
  * 第一次组合不播（避免打开页面时所有开关一起弹）。
  */
 @Composable
-fun rememberBouncePop(key: Any?, amount: Float = 0.2f): Float {
-    val amp = bounceAmount()
+fun rememberBouncePop(
+    key: Any?,
+    amount: Float = 0.2f,
+    scaleWithBounce: Boolean = true,
+): Float {
+    val amp = if (scaleWithBounce) bounceAmount() else 1f
     val scale = remember { Animatable(1f) }
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(key) {
@@ -187,7 +191,7 @@ fun rememberBouncePop(key: Any?, amount: Float = 0.2f): Float {
             first = false
             return@LaunchedEffect
         }
-        if (amp <= 0f) return@LaunchedEffect
+        if (amp <= 0f || amount <= 0f) return@LaunchedEffect
         scale.snapTo(1f)
         // 起跳和回落都用弹簧，避免中间夹一段 tween
         scale.animateTo(

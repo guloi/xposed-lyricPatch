@@ -57,19 +57,17 @@ fun SwitchRow(
     var areaPressed by remember { mutableStateOf(false) }
     // 点整行、点开关 box 都算；弹动只画在开关上，行里的文字不跟着晃
     val pressScale = rememberPressScale(rowPressed || switchPressed || areaPressed)
-    // 只要开关状态变了（点整行、点开关、外部改值）整行都弹一下；
-    // 「开关弹动」只控制按下时的缩放，不影响这个反馈
-    val pop = rememberBouncePop(checked, amount = 0.1f)
-    // 「开关弹动」关掉时，普通开关就不做缩放，只保留颜色和拇指动画
-    val bounceSwitch = UiPrefs.switchBounce
+    // 只要开关状态变了（点整行、点开关、外部改值）整行都弹一下。
+    // 弹动幅度由「开关弹动」滑杆单独控制，0 就不弹。
+    val switchBounce = UiPrefs.switchBounceScale
+    val pop = rememberBouncePop(checked, amount = switchBounce, scaleWithBounce = false)
 
     Row(
         modifier = Modifier.fillMaxWidth()
             .touchDebug()
             // 按下时整行（文字 + 开关）一起缩，松手弹回来；状态一变整行再弹一下
             .graphicsLayer {
-                val press = if (bounceSwitch) pressScale else 1f
-                val scale = press * pop
+                val scale = pressScale * pop
                 scaleX = scale
                 scaleY = scale
             }

@@ -60,6 +60,7 @@ object UiKeys {
     const val BOUNCE = "bounce_percent"
     const val PRESS = "press_percent"
     const val SWITCH_BOUNCE = "switch_bounce"
+    const val SWITCH_BOUNCE_PERCENT = "switch_bounce_percent"
     const val COLOR_STYLE = "color_style"
     const val COLOR_SPEC = "color_spec"
 

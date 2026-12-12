@@ -34,8 +34,8 @@ object UiPrefs {
     var pressPercent by mutableStateOf(DEFAULT_PRESS)
         private set
 
-    /** 按压弹动是否也作用到开关本身 */
-    var switchBounce by mutableStateOf(true)
+    /** 开关切换时的弹动幅度（百分比 0..20），0 = 关闭 */
+    var switchBouncePercent by mutableStateOf(10)
         private set
 
     /** 界面动画速度倍率（百分比 50..200），100 = 默认 */
@@ -88,6 +88,10 @@ object UiPrefs {
     val pressScale: Float
         get() = (pressPercent / 10f).coerceIn(0f, 1f)
 
+    /** 0..0.2 的开关弹动幅度 */
+    val switchBounceScale: Float
+        get() = (switchBouncePercent / 100f).coerceIn(0f, 0.2f)
+
     /** 0.5..2 的动画速度：越大概率越大、动得越快 */
     val animScale: Float
         get() = (animSpeedPercent / 100f).coerceIn(0.5f, 2f)
@@ -102,7 +106,11 @@ object UiPrefs {
         accent = p.getString(UiKeys.ACCENT, DEFAULT_ACCENT) ?: DEFAULT_ACCENT
         bouncePercent = p.getInt(UiKeys.BOUNCE, DEFAULT_BOUNCE).coerceIn(0, 30)
         pressPercent = p.getInt(UiKeys.PRESS, DEFAULT_PRESS).coerceIn(0, 10)
-        switchBounce = p.getBoolean(UiKeys.SWITCH_BOUNCE, true)
+        // 旧版是布尔开关，迁移成百分比（true = 默认 10%，false = 关闭）
+        switchBouncePercent = p.getInt(
+            UiKeys.SWITCH_BOUNCE_PERCENT,
+            if (p.getBoolean(UiKeys.SWITCH_BOUNCE, true)) 10 else 0,
+        ).coerceIn(0, 20)
         animSpeedPercent = p.getInt(UiKeys.ANIM_SPEED, 100).coerceIn(50, 200)
         colorStyle = ColorStyle.of(p.getString(UiKeys.COLOR_STYLE, null))
         colorSpec = ColorSpec.of(p.getString(UiKeys.COLOR_SPEC, null))
@@ -139,9 +147,9 @@ object UiPrefs {
         prefs?.edit()?.putInt(UiKeys.PRESS, pressPercent)?.apply()
     }
 
-    fun updateSwitchBounce(on: Boolean) {
-        switchBounce = on
-        prefs?.edit()?.putBoolean(UiKeys.SWITCH_BOUNCE, on)?.apply()
+    fun updateSwitchBounce(percent: Int) {
+        switchBouncePercent = percent.coerceIn(0, 20)
+        prefs?.edit()?.putInt(UiKeys.SWITCH_BOUNCE_PERCENT, switchBouncePercent)?.apply()
     }
 
     fun updateAnimSpeed(percent: Int) {
@@ -220,7 +228,7 @@ object UiPrefs {
         put(UiKeys.ACCENT, accent)
         put(UiKeys.BOUNCE, bouncePercent)
         put(UiKeys.PRESS, pressPercent)
-        put(UiKeys.SWITCH_BOUNCE, switchBounce)
+        put(UiKeys.SWITCH_BOUNCE_PERCENT, switchBouncePercent)
         put(UiKeys.ANIM_SPEED, animSpeedPercent)
         put(UiKeys.COLOR_STYLE, colorStyle.name)
         put(UiKeys.COLOR_SPEC, colorSpec.name)
@@ -243,7 +251,8 @@ object UiPrefs {
         accent = o.optString(UiKeys.ACCENT, accent)
         bouncePercent = o.optInt(UiKeys.BOUNCE, bouncePercent).coerceIn(0, 30)
         pressPercent = o.optInt(UiKeys.PRESS, pressPercent).coerceIn(0, 10)
-        switchBounce = o.optBoolean(UiKeys.SWITCH_BOUNCE, switchBounce)
+        switchBouncePercent = o.optInt(UiKeys.SWITCH_BOUNCE_PERCENT, switchBouncePercent)
+            .coerceIn(0, 20)
         animSpeedPercent = o.optInt(UiKeys.ANIM_SPEED, animSpeedPercent).coerceIn(50, 200)
         colorStyle = ColorStyle.of(o.optString(UiKeys.COLOR_STYLE, null))
         colorSpec = ColorSpec.of(o.optString(UiKeys.COLOR_SPEC, null))
@@ -267,7 +276,7 @@ object UiPrefs {
             putString(UiKeys.ACCENT, accent)
             putInt(UiKeys.BOUNCE, bouncePercent)
             putInt(UiKeys.PRESS, pressPercent)
-            putBoolean(UiKeys.SWITCH_BOUNCE, switchBounce)
+            putInt(UiKeys.SWITCH_BOUNCE_PERCENT, switchBouncePercent)
             putInt(UiKeys.ANIM_SPEED, animSpeedPercent)
             putString(UiKeys.COLOR_STYLE, colorStyle.name)
             putString(UiKeys.COLOR_SPEC, colorSpec.name)
@@ -296,7 +305,7 @@ object UiPrefs {
         accent = DEFAULT_ACCENT
         bouncePercent = DEFAULT_BOUNCE
         pressPercent = DEFAULT_PRESS
-        switchBounce = true
+        switchBouncePercent = 10
         animSpeedPercent = 100
         colorStyle = ColorStyle.EXPRESSIVE
         colorSpec = ColorSpec.SPEC_2025

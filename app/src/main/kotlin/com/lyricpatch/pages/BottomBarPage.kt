@@ -132,11 +132,16 @@ fun BottomBarPage(onBack: () -> Unit) {
                     onChange = { UiPrefs.updatePress(it) },
                 )
                 RowDivider()
-                SwitchRow(
+                SliderRow(
                     title = "开关弹动",
-                    subtitle = "按压弹动也作用到普通开关上",
-                    checked = UiPrefs.switchBounce,
-                    onCheckedChange = { UiPrefs.updateSwitchBounce(it) },
+                    subtitle = "切换开关时整行弹一下的幅度，0 为关闭",
+                    value = UiPrefs.switchBouncePercent,
+                    range = 0f..20f,
+                    steps = 19,
+                    display = if (UiPrefs.switchBouncePercent <= 0) "关闭"
+                    else "${UiPrefs.switchBouncePercent}%",
+                    compact = grid,
+                    onChange = { UiPrefs.updateSwitchBounce(it) },
                 )
             },
             SettingsSection("布局") {
