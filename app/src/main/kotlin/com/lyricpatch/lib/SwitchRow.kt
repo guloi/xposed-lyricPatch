@@ -1,7 +1,10 @@
 package com.lyricpatch.lib
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,12 +24,16 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-/** 整行可点的开关；拇指里带勾/叉，切换时旋转形变 + 弹一下 */
+/**
+ * 整行可点的开关：拇指里带勾 / 叉，切换时图标旋转 + 弹一下，
+ * 按住整行或按住开关本身，开关都会先缩一点再弹回来。
+ */
 @Composable
 fun SwitchRow(
     title: String,
@@ -34,9 +41,20 @@ fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val rowInteraction = remember { MutableInteractionSource() }
+    val switchInteraction = remember { MutableInteractionSource() }
+    val rowPressed by rowInteraction.collectIsPressedAsState()
+    val switchPressed by switchInteraction.collectIsPressedAsState()
+    // 点整行和直接点开关都算，缩放只画在开关上，行里的文字不跟着晃
+    val switchScale = rememberPressScale(rowPressed || switchPressed)
+
     Row(
         modifier = Modifier.fillMaxWidth()
-            .bouncyClick { onCheckedChange(!checked) }
+            .touchDebug()
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = LocalIndication.current,
+            ) { onCheckedChange(!checked) }
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -54,6 +72,11 @@ fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            interactionSource = switchInteraction,
+            modifier = Modifier.graphicsLayer {
+                scaleX = switchScale
+                scaleY = switchScale
+            },
             // 浅色底上未选中的轨道几乎看不见，补一圈描边
             colors = SwitchDefaults.colors(
                 checkedBorderColor = MaterialTheme.colorScheme.primary,

@@ -3,8 +3,6 @@ package com.lyricpatch.pages
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
@@ -78,7 +76,7 @@ fun HomePage(modifier: Modifier = Modifier) {
             val heroVisible = remember { MutableTransitionState(false).apply { targetState = true } }
             AnimatedVisibility(
                 visibleState = heroVisible,
-                enter = fadeIn(tween(260)) +
+                enter = fadeIn(animationSpec = bouncy()) +
                     scaleIn(
                         initialScale = 0.96f,
                         animationSpec = bouncy(),

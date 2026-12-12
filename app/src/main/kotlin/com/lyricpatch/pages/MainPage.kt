@@ -5,12 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -164,15 +160,15 @@ fun MainPage(reloadKey: Int) {
                         val enter = slideInHorizontally(
                             animationSpec = bouncy(),
                             initialOffsetX = { it * dir / 10 },
-                        ) + fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
+                        ) + fadeIn(animationSpec = bouncy()) +
                             scaleIn(
                                 initialScale = 0.94f,
                                 animationSpec = bouncy(),
                             )
                         val exit = slideOutHorizontally(
-                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            animationSpec = bouncy(),
                             targetOffsetX = { -it * dir / 14 },
-                        ) + fadeOut(tween(150))
+                        ) + fadeOut(animationSpec = bouncy())
                         enter togetherWith exit
                     },
                     label = "tab",
@@ -330,7 +326,7 @@ private fun FloatingItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(180),
+        animationSpec = bouncy(),
         label = "item-color",
     )
     Column(
@@ -379,7 +375,7 @@ private fun ClassicItem(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(180),
+        animationSpec = bouncy(),
         label = "item-color",
     )
     val indicator by animateDpAsState(

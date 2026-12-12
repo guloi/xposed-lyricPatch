@@ -1,10 +1,6 @@
 package com.lyricpatch.pages
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +30,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -48,9 +46,10 @@ import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ActionRow
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
-import com.lyricpatch.lib.bouncy
+import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.ui.UiPrefs
+import kotlinx.coroutines.delay
 
 /**
  * 设置入口页：默认两列网格，可在「外观 → 布局」里切回单列列表。
@@ -94,18 +93,20 @@ private fun SettingsGrid(modifier: Modifier, onOpenCategory: (String) -> Unit) {
         }
 
         itemsIndexed(SETTINGS_CATEGORIES, key = { _, item -> item.title }) { index, category ->
-            // 每张卡片延迟 45ms 依次淡入
-            val visible = remember { MutableTransitionState(false).apply { targetState = true } }
-            AnimatedVisibility(
-                visibleState = visible,
-                enter = fadeIn(tween(240, delayMillis = index * 45)) +
-                    expandVertically(tween(280, delayMillis = index * 45)) { it / 8 },
-            ) {
-                CategoryCard(
-                    category = category,
-                    onClick = { onOpenCategory(category.title) },
-                )
+            // 每张卡片延迟 45ms 依次弹出：透明度 + 位移都走带幅度的弹簧
+            val appear = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                delay(index * 45L)
+                appear.animateTo(1f, bouncyExpand())
             }
+            CategoryCard(
+                category = category,
+                modifier = Modifier.graphicsLayer {
+                    alpha = appear.value.coerceIn(0f, 1f)
+                    translationY = (1f - appear.value) * 18.dp.toPx()
+                },
+                onClick = { onOpenCategory(category.title) },
+            )
         }
     }
 }

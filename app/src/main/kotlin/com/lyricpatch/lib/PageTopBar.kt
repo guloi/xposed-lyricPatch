@@ -12,7 +12,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -38,14 +37,10 @@ fun PageTopBar(
                 .padding(start = 4.dp, end = 20.dp, top = 4.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 按下时缩一下，松手弹回来
+            // 按下时缩一下，松手弹簧弹回来
             val backInteraction = remember { MutableInteractionSource() }
             val backPressed by backInteraction.collectIsPressedAsState()
-            val backScale by animateFloatAsState(
-                targetValue = if (backPressed) 0.8f else 1f,
-                animationSpec = bouncy(),
-                label = "back-scale",
-            )
+            val backScale = rememberPressScale(backPressed)
             IconButton(
                 onClick = onBack,
                 interactionSource = backInteraction,

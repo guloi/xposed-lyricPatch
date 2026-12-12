@@ -1,6 +1,5 @@
 package com.lyricpatch.lib
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.RowScope
@@ -13,14 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import com.lyricpatch.ui.UiPrefs
 
-/** 回弹幅度换算成按下时的缩放比例，0 时完全不缩 */
-private fun pressScale(): Float {
-    return 1f - 0.12f * UiPrefs.bounceScale
-}
-
-/** 带缩放的文字按钮：按下缩小，松开弹簧回位；幅度走「回弹幅度」设置 */
+/**
+ * 带按压反馈的文字按钮：按下缩小、松开弹簧回位，
+ * 缩多少跟着外观设置「按压缩放」，弹回来的幅度跟着「回弹幅度」。
+ */
 @Composable
 fun BouncyTextButton(
     onClick: () -> Unit,
@@ -31,11 +27,7 @@ fun BouncyTextButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressScale() else 1f,
-        animationSpec = bouncy(),
-        label = "button-press",
-    )
+    val scale = rememberPressScale(pressed, enabled)
     TextButton(
         onClick = onClick,
         modifier = modifier.touchDebug().graphicsLayer {
@@ -49,7 +41,7 @@ fun BouncyTextButton(
     )
 }
 
-/** 带缩放的图标按钮 */
+/** 带按压反馈的图标按钮 */
 @Composable
 fun BouncyIconButton(
     onClick: () -> Unit,
@@ -59,11 +51,7 @@ fun BouncyIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressScale() else 1f,
-        animationSpec = bouncy(),
-        label = "icon-press",
-    )
+    val scale = rememberPressScale(pressed, enabled)
     IconButton(
         onClick = onClick,
         modifier = modifier.touchDebug().graphicsLayer {

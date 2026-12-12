@@ -1,12 +1,9 @@
 package com.lyricpatch.lib
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
@@ -14,79 +11,85 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.lyricpatch.ui.UiPrefs
 
 /**
- * 全局统一的“Q 弹”弹簧：用于高度、位移、缩放这类有实际距离的动画。
- * 阻尼压得比较低，松手后会明显过冲再回到原位。
+ * 页面里所有动画都从这一个文件取缓动：
+ *
+ * - 位移、尺寸、缩放、淡入淡出统一用 [bouncy] / [bouncyExpand]，都是官方 spring，
+ *   阻尼比跟着外观设置里的「回弹幅度」走，幅度 0 时不弹、30 时明显过冲。
+ * - 可点区域统一用 [bouncyClick] 或 [rememberPressScale]，按下去缩多少跟着
+ *   「按压缩放」走，松手用同一个弹簧弹回来。
+ * - 弹窗进出场用 [rememberDialogMotion]，列表增删用 LazyColumn 的 animateItem。
  */
-fun <T> bouncy(): SpringSpec<T> {
-    val amp = bounceAmount()
-    // 幅度 0 → 临界阻尼，不弹；幅度 1 → 明显过冲
-    return spring(
-        dampingRatio = 1f - 0.5f * amp,
-        stiffness = 700f,
-    )
-}
 
-/**
- * 条件展开（“打开某个开关后多出几行”）用的弹簧。
- * 行程很短，用 bouncy() 那套阻尼根本看不出回弹，所以单独调强一点。
- */
-fun <T> bouncyExpand(): SpringSpec<T> {
-    val amp = bounceAmount()
-    return spring(
-        dampingRatio = 1f - 0.5f * amp,
-        stiffness = Spring.StiffnessMedium,
-    )
-}
-
-/** 0..1 的回弹幅度，所有回弹动画统一从这里取 */
-private fun bounceAmount(): Float =
+/** 0..1 的回弹幅度，来自外观设置「回弹幅度」 */
+fun bounceAmount(): Float =
     runCatching { UiPrefs.bounceScale }.getOrDefault(0f).coerceIn(0f, 1f)
 
+/** 0..1 的按压幅度，来自外观设置「按压缩放」 */
+fun pressAmount(): Float =
+    runCatching { UiPrefs.pressScale }.getOrDefault(0f).coerceIn(0f, 1f)
+
 /**
- * 选中 / 开关切换时的一次回弹缩放。用官方 Animatable + keyframes，幅度取自「回弹幅度」。
- * 第一次组合不播（避免打开页面时所有开关一起弹）。
+ * 全局弹簧：位移、尺寸、缩放、透明度都用它。
+ * 阻尼比随「回弹幅度」变化：0 是临界阻尼（不弹），1 时明显过冲再回来。
+ */
+fun <T> bouncy(stiffness: Float = 520f): SpringSpec<T> {
+    val amp = bounceAmount()
+    // 0 → 1（临界阻尼），1 → 0.55（回弹明显）；刚度越大收得越快
+    return spring(
+        dampingRatio = 1f - 0.45f * amp,
+        stiffness = stiffness,
+    )
+}
+
+/** 展开 / 收起这类短行程动画：刚度略低，小位移也能看出回弹又不拖沓 */
+fun <T> bouncyExpand(): SpringSpec<T> = bouncy(900f)
+
+/**
+ * 按下时收得干脆：刚度调高、阻尼压低，
+ * 短按也能在 60ms 左右压到位并轻微过冲，松手再交给 [bouncy] 弹回来。
+ */
+private fun pressSpec(): SpringSpec<Float> = spring(
+    dampingRatio = 0.5f,
+    stiffness = 2600f,
+)
+
+/**
+ * 按压缩放：按住缩到 (1 - 按压缩放)，松开弹回原大小。
+ * 量很小（默认 5%），只走 graphicsLayer，不触发重新布局。
+ * 把「按压缩放」拖到 0 就完全不缩。
  */
 @Composable
-fun rememberBouncePop(key: Any?): Float {
-    val amp = UiPrefs.bounceScale.coerceIn(0f, 1f)
+fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
+    val target = 1f - 0.1f * pressAmount()
     val scale = remember { Animatable(1f) }
-    var first by remember { mutableStateOf(true) }
-    LaunchedEffect(key) {
-        if (first) {
-            first = false
-            return@LaunchedEffect
+    LaunchedEffect(pressed, enabled, target) {
+        when {
+            !enabled -> scale.animateTo(1f, bouncy())
+            pressed -> scale.animateTo(target, pressSpec())
+            else -> scale.animateTo(1f, bouncy())
         }
-        if (amp <= 0f) return@LaunchedEffect
-        scale.snapTo(1f)
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec = keyframes {
-                durationMillis = 240
-                (1f + 0.22f * amp) at 80
-            },
-        )
     }
     return scale.value
 }
 
 /**
- * 可点元素的点击反馈：短按也会先缩一下（0.95），再用弹簧弹回。
- * 不依赖按住时长；缩放只走 graphicsLayer，不触发布局。
- * 设置里把「回弹幅度」拖到 0 就不播。
+ * 可点区域的统一封装：按下缩放 + 官方 ripple + 触摸调试描边。
+ * 弹窗按钮、行、卡片都用它，按压缩放由外观设置统一调整。
  */
 @Composable
 fun Modifier.bouncyClick(
@@ -95,11 +98,7 @@ fun Modifier.bouncyClick(
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 1f - 0.12f * UiPrefs.bounceScale else 1f,
-        animationSpec = bouncy(),
-        label = "press-scale",
-    )
+    val scale = rememberPressScale(pressed, enabled)
     return this
         .touchDebug()
         .graphicsLayer {
@@ -115,10 +114,35 @@ fun Modifier.bouncyClick(
 }
 
 /**
- * 弹窗进出场：入场从 0.9 倍弹簧放大，关闭时先缩回去再真正 dismiss。
+ * 选中 / 开关切换时的一次回弹缩放：先快速胀一下，再让官方 spring 弹回。
+ * 第一次组合不播（避免打开页面时所有开关一起弹）。
+ */
+@Composable
+fun rememberBouncePop(key: Any?): Float {
+    val amp = bounceAmount()
+    val scale = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(key) {
+        if (first) {
+            first = false
+            return@LaunchedEffect
+        }
+        if (amp <= 0f) return@LaunchedEffect
+        scale.snapTo(1f)
+        scale.animateTo(
+            targetValue = 1f + 0.2f * amp,
+            animationSpec = tween(durationMillis = 90, easing = LinearOutSlowInEasing),
+        )
+        scale.animateTo(1f, bouncy(stiffness = 620f))
+    }
+    return scale.value
+}
+
+/**
+ * 弹窗进出场：入场从 0.92 倍放大并带上一点点上移，关闭时缩回去再真正 dismiss。
  * 用法：val motion = rememberDialogMotion(onDismiss)
  *      Dialog(onDismissRequest = { motion.close() }) { Surface(modifier = motion.modifier) { ... } }
- *      确认 / 取消按钮也用 motion.close { 真正要做的事 }。
+ *      确认 / 取消按钮用 motion.close { 真正要做的事 }，动作会在窗口收起之后才执行。
  */
 class DialogMotion internal constructor(
     private val anim: Animatable<Float, AnimationVector1D>,
@@ -131,14 +155,9 @@ class DialogMotion internal constructor(
     fun close(after: () -> Unit = {}) {
         if (closing) return
         closing = true
-        after()
         scope.launch {
-            runCatching {
-                anim.animateTo(
-                    0f,
-                    animationSpec = bouncy(),
-                )
-            }
+            runCatching { anim.animateTo(0f, bouncy(stiffness = 900f)) }
+            after()
             finish()
         }
     }
@@ -150,16 +169,18 @@ fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {
     val scope = rememberCoroutineScope()
     val dismiss = rememberUpdatedState(onDismiss)
     val modifier = Modifier.graphicsLayer {
-        alpha = anim.value.coerceIn(0f, 1f)
-        val scale = 0.9f + 0.1f * anim.value
+        val v = anim.value
+        alpha = v.coerceIn(0f, 1f)
+        val scale = 0.92f + 0.08f * v
         scaleX = scale
         scaleY = scale
+        translationY = (1f - v) * 10.dp.toPx()
     }
     val motion = remember(anim) {
         DialogMotion(anim, scope, { dismiss.value() }, modifier)
     }
     LaunchedEffect(anim) {
-        anim.animateTo(1f, animationSpec = bouncy())
+        anim.animateTo(1f, bouncy(stiffness = 420f))
     }
     return motion
 }

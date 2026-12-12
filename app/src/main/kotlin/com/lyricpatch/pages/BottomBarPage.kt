@@ -119,6 +119,18 @@ fun BottomBarPage(onBack: () -> Unit) {
                     compact = grid,
                     onChange = { UiPrefs.updateBounce(it) },
                 )
+                RowDivider()
+                SliderRow(
+                    title = "按压缩放",
+                    subtitle = "按下可点区域时缩小一点再弹回来，0 为关闭",
+                    value = UiPrefs.pressPercent,
+                    range = 0f..10f,
+                    steps = 9,
+                    display = if (UiPrefs.pressPercent <= 0) "关闭"
+                    else "${UiPrefs.pressPercent}%",
+                    compact = grid,
+                    onChange = { UiPrefs.updatePress(it) },
+                )
             },
             SettingsSection("布局") {
                 SwitchRow(

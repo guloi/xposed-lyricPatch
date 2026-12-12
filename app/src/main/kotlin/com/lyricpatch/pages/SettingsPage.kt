@@ -6,7 +6,6 @@ import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -516,10 +515,9 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         AnimatedVisibility(
                             visible = session.flag(ConfKeys.WORD_SCROLL_FOLLOW),
                             enter = expandVertically(animationSpec = bouncyExpand()) +
-                                fadeIn(animationSpec = tween(120)),
-                            // 收起保持 tween：弹簧收尾会“先慢慢追、再小过冲”，看着会顿一下
-                            exit = shrinkVertically(animationSpec = tween(180)) +
-                                fadeOut(animationSpec = tween(110)),
+                                fadeIn(animationSpec = bouncyExpand()),
+                            exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                                fadeOut(animationSpec = bouncyExpand()),
                         ) {
                             Column {
                                 RowDivider()

@@ -44,6 +44,7 @@ object UiKeys {
     const val DYNAMIC_COLOR = "dynamic_color"
     const val ACCENT = "accent"
     const val BOUNCE = "bounce_percent"
+    const val PRESS = "press_percent"
     const val COLOR_STYLE = "color_style"
     const val COLOR_SPEC = "color_spec"
 

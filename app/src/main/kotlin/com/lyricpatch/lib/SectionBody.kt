@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -25,8 +24,10 @@ fun SectionBody(expanded: Boolean, content: @Composable ColumnScope.() -> Unit) 
 
     AnimatedVisibility(
         visibleState = state,
-        enter = expandVertically(animationSpec = bouncyExpand()) + fadeIn(animationSpec = tween(120)),
-        exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140)),
+        enter = expandVertically(animationSpec = bouncyExpand()) +
+            fadeIn(animationSpec = bouncyExpand()),
+        exit = shrinkVertically(animationSpec = bouncyExpand()) +
+            fadeOut(animationSpec = bouncyExpand()),
     ) {
         Column(content = content)
     }
