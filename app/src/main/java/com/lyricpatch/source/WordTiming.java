@@ -15,10 +15,14 @@ import com.lyricpatch.core.Texts;
  */
 public final class WordTiming {
 
-    /** 每个字重单位大约唱多久；超过这个速度就说明是间奏，别把整行拉长 */
-    private static final long MS_PER_WEIGHT = 180L;
-    /** 一行最少给多久，太快的话高亮一闪而过 */
-    private static final long MIN_LINE_MS = 1200L;
+    /**
+     * 每个字重单位大约唱多久，用来给「长间奏」封顶。
+     * 给得比正常语速宽：正常两行之间的时间照旧用，只有明显是间奏的空档才截断，
+     * 否则会把唱得慢的长音提前掐掉。
+     */
+    private static final long MS_PER_WEIGHT = 600L;
+    /** 封顶下限：再短的句子也要留够 2.4 秒，避免高亮一闪而过 */
+    private static final long MIN_LINE_MS = 2400L;
     /** 一行最多给多久（最后一行没有下一行时间时兜底） */
     private static final long MAX_LINE_MS = 12000L;
 

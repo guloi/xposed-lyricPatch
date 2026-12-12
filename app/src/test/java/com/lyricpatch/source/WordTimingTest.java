@@ -17,8 +17,8 @@ public class WordTimingTest {
         assertEquals(2, lines.length);
         // 2 个汉字，2000ms，平分
         assertEquals("[1000,2000](1000,1000,0)你(2000,1000,0)好", lines[0]);
-        // 拉丁按词切；5000ms 被字重封顶到 1980ms（11 个权重单位 * 180）
-        assertEquals("[3000,1980](3000,900,0)hello(3900,180,0) (4080,900,0)world", lines[1]);
+        // 拉丁按词切，5000ms 没超过封顶（11 个权重单位 * 600），按字重平分
+        assertEquals("[3000,5000](3000,2272,0)hello(5272,454,0) (5726,2272,0)world", lines[1]);
     }
 
     @Test
@@ -34,8 +34,8 @@ public class WordTimingTest {
     public void synth_capsLongGap() {
         String yrc = WordTiming.synth("[00:01.00]短句\n[01:01.00]下一句\n");
         assertNotNull(yrc);
-        // 60 秒的间奏不能把 2 个字拉成一分钟：封顶 1200ms
-        assertTrue(yrc.startsWith("[1000,1200](1000,600,0)短(1600,600,0)句"));
+        // 60 秒的间奏不能把 2 个字拉成一分钟：封顶 2400ms
+        assertTrue(yrc.startsWith("[1000,2400](1000,1200,0)短(2200,1200,0)句"));
     }
 
     @Test
@@ -43,7 +43,9 @@ public class WordTimingTest {
         String yrc = WordTiming.synth("[00:01.00]abc 中文 XyZ\n[00:05.00]尾\n");
         assertNotNull(yrc);
         assertTrue(yrc.contains("abc"));
-        assertTrue(yrc.contains("中文"));
+        // 汉字是逐字切的，两个字之间会插时间段，不能整词匹配
+        assertTrue(yrc.contains(")中("));
+        assertTrue(yrc.contains(")文("));
         assertTrue(yrc.contains("XyZ"));
     }
 }

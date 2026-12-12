@@ -60,6 +60,13 @@ android {
     // 而不是抛 "Stub!"。解析类只碰字符串，不依赖真实 Android 行为。
     testOptions {
         unitTests.returnDefaultValues = true
+        // 失败时把 expected / actual 打出来，省得只看一句 AssertionError
+        unitTests.all { test ->
+            test.testLogging {
+                events "failed"
+                exceptionFormat "full"
+            }
+        }
     }
 
     // 只保留中文和默认资源，丢掉库里的其它语言翻译（resources.arsc 会小一截）
