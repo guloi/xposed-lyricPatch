@@ -25,7 +25,7 @@ fun SettingsCard(
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shape = MaterialTheme.shapes.extraLarge,
             ),
     ) {
