@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -172,58 +172,59 @@ private fun NumberInputDialog(
     val valid = parsed != null && parsed in min..max
 
     val motion = rememberDialogMotion(onDismiss)
-    AlertDialog(
-        onDismissRequest = { motion.close() },
-        modifier = motion.modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier.fillMaxWidth().touchDebug().focusRequester(focusRequester),
-                    singleLine = true,
-                    isError = text.text.isNotBlank() && !valid,
-                    shape = MaterialTheme.shapes.medium,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = if (min < 0) KeyboardType.Text else KeyboardType.Number,
-                        imeAction = ImeAction.Done,
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            parsed?.takeIf { it in min..max }?.let { value ->
-                                motion.close { onConfirm(value) }
-                            }
-                        },
-                    ),
-                    supportingText = {
-                        Text(
-                            if (valid) "范围 $min–$max" else "请输入 $min–$max 之间的整数",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
+    MotionDialog(motion = motion, onDismissRequest = { motion.close() }) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            modifier = Modifier.fillMaxWidth().touchDebug().focusRequester(focusRequester)
+                .bouncyTextField(),
+            singleLine = true,
+            isError = text.text.isNotBlank() && !valid,
+            shape = MaterialTheme.shapes.medium,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (min < 0) KeyboardType.Text else KeyboardType.Number,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    parsed?.takeIf { it in min..max }?.let { value ->
+                        motion.close { onConfirm(value) }
+                    }
+                },
+            ),
+            supportingText = {
+                Text(
+                    if (valid) "范围 $min–$max" else "请输入 $min–$max 之间的整数",
+                    style = MaterialTheme.typography.bodySmall,
                 )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
+            },
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BouncyTextButton(onClick = { motion.close() }) { Text("取消") }
+            Spacer(Modifier.width(8.dp))
             BouncyTextButton(
                 enabled = valid,
                 onClick = {
                     parsed?.let { value -> motion.close { onConfirm(value) } }
                 },
             ) { Text("确定") }
-        },
-        dismissButton = { BouncyTextButton(onClick = { motion.close() }) { Text("取消") } },
-    )
+        }
+    }
 }
 
 /** 网格卡片里的紧凑滑杆：一个可拖动的圆环，中间显示当前值 */

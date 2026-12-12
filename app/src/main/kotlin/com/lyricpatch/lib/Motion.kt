@@ -3,11 +3,16 @@ package com.lyricpatch.lib
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
@@ -20,6 +25,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
@@ -129,6 +136,34 @@ fun Modifier.bouncyClick(
 }
 
 /**
+ * 输入框专用的按压弹动：输入框要能聚焦、能拖动光标，所以这里只旁路观察手指，
+ * 不消费任何触摸事件；按下去照样缩一下再弹回来，手感和其他可点区域一致。
+ */
+@Composable
+fun Modifier.bouncyTextField(enabled: Boolean = true): Modifier {
+    var pressed by remember { mutableStateOf(false) }
+    val scale = rememberPressScale(pressed, enabled)
+    return this
+        .pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                pressed = true
+                // 只看还有没有手指按着；不 consume，输入框自己的手势不受影响
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) break
+                }
+                pressed = false
+            }
+        }
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+}
+
+/**
  * 选中 / 开关切换时的一次回弹缩放：先快速胀一下，再让官方 spring 弹回。
  * 第一次组合不播（避免打开页面时所有开关一起弹）。
  */
@@ -151,6 +186,25 @@ fun rememberBouncePop(key: Any?): Float {
         scale.animateTo(1f, bouncy(stiffness = 620f))
     }
     return scale.value
+}
+
+/**
+ * 键盘弹起时把弹窗整体抬上去：偏移量按 IME 高度算，用弹簧缓动，
+ * 不再让窗口自己一下跳到新位置。配合全屏窗口 + SOFT_INPUT_ADJUST_NOTHING 使用（见 [MotionDialog]）。
+ */
+@Composable
+fun Modifier.imeBounce(): Modifier {
+    val density = LocalDensity.current
+    val ime = WindowInsets.ime.getBottom(density)
+    // 窗口保持不动，往上抬一半的键盘高度，弹窗就在键盘上方居中
+    val shift by animateFloatAsState(
+        targetValue = ime / 2f,
+        animationSpec = bouncy(stiffness = 500f),
+        label = "ime-lift",
+    )
+    return this.graphicsLayer {
+        translationY = -shift
+    }
 }
 
 /**

@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -98,65 +96,66 @@ fun ListEditDialog(
     )
 
     val motion = rememberDialogMotion(onDismiss)
-    AlertDialog(
-        onDismissRequest = { motion.close() },
-        modifier = motion.modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        text = {
-            Column {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth().height(listHeight),
-                ) {
-                    items(
-                        items = items,
-                        key = { it.id },
-                        contentType = { "row" },
-                    ) { item ->
-                        EditableRow(
-                            item = item,
-                            placeholder = placeholder,
-                            canDelete = items.size > 1,
-                            animateEnter = item.id !in initialIds,
-                            listState = listState,
-                            onDelete = { items.remove(item) },
-                            // 行本身的出现 / 消失 / 换位都走官方 animateItem，
-                            // 缓动统一用带幅度的弹簧
-                            modifier = Modifier.animateItem(
-                                fadeInSpec = bouncy(),
-                                placementSpec = bouncy(),
-                                fadeOutSpec = bouncy(),
-                            ),
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BouncyTextButton(onClick = { items.add(EditRow(newRowId(), "")) }) {
-                        Text("添加一行")
-                    }
-
-                    Text(
-                        "${items.count { it.text.isNotBlank() }} 项",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Text(
-                    supporting,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+    MotionDialog(motion = motion, onDismissRequest = { motion.close() }) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxWidth().height(listHeight),
+        ) {
+            items(
+                items = items,
+                key = { it.id },
+                contentType = { "row" },
+            ) { item ->
+                EditableRow(
+                    item = item,
+                    placeholder = placeholder,
+                    canDelete = items.size > 1,
+                    animateEnter = item.id !in initialIds,
+                    listState = listState,
+                    onDelete = { items.remove(item) },
+                    // 行本身的出现 / 消失 / 换位都走官方 animateItem，
+                    // 缓动统一用带幅度的弹簧
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = bouncy(),
+                        placementSpec = bouncy(),
+                        fadeOutSpec = bouncy(),
+                    ),
                 )
             }
-        },
-        confirmButton = {
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BouncyTextButton(onClick = { items.add(EditRow(newRowId(), "")) }) {
+                Text("添加一行")
+            }
+
+            Text(
+                "${items.count { it.text.isNotBlank() }} 项",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Text(
+            supporting,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BouncyTextButton(onClick = { motion.close() }) { Text("取消") }
+            Spacer(Modifier.width(8.dp))
             BouncyTextButton(
                 onClick = {
                     motion.close {
@@ -164,9 +163,8 @@ fun ListEditDialog(
                     }
                 },
             ) { Text("确定") }
-        },
-        dismissButton = { BouncyTextButton(onClick = { motion.close() }) { Text("取消") } },
-    )
+        }
+    }
 }
 
 /** 单行：输入框 + 删除按钮，高度固定，方便列表总高做弹簧动画 */
@@ -201,7 +199,7 @@ private fun EditableRow(
         OutlinedTextField(
             value = item.text,
             onValueChange = { item.text = it },
-            modifier = Modifier.weight(1f).touchDebug(),
+            modifier = Modifier.weight(1f).touchDebug().bouncyTextField(),
             singleLine = true,
             shape = MaterialTheme.shapes.medium,
             textStyle = MaterialTheme.typography.bodyLarge,
