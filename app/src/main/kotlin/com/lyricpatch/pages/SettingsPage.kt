@@ -669,6 +669,18 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         onCheckedChange = { UiPrefs.updateTouchDebug(it) },
                     )
                     RowDivider()
+                    SliderRow(
+                        title = "缓动幅度",
+                        subtitle = "调试用：所有动画的回弹强度，0 为关闭",
+                        value = UiPrefs.bouncePercent,
+                        range = 0f..30f,
+                        steps = 29,
+                        display = if (UiPrefs.bouncePercent <= 0) "关闭"
+                        else "${UiPrefs.bouncePercent}%",
+                        compact = grid,
+                        onChange = { UiPrefs.updateBounce(it) },
+                    )
+                    RowDivider()
                     InfoRow(
                         title = "SystemUI 侧",
                         value = when (session.active) {

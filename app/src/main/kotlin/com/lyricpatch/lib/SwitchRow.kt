@@ -62,7 +62,7 @@ fun SwitchRow(
             thumbContent = {
                 val progress by animateFloatAsState(
                     targetValue = if (checked) 1f else 0f,
-                    animationSpec = tween(160),
+                    animationSpec = bouncy(),
                     label = "thumb-progress",
                 )
                 val pop = rememberBouncePop(checked)

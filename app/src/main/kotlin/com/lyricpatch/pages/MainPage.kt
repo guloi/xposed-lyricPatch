@@ -162,7 +162,7 @@ fun MainPage(reloadKey: Int) {
                     transitionSpec = {
                         val dir = if (targetState > initialState) 1 else -1
                         val enter = slideInHorizontally(
-                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            animationSpec = bouncy(),
                             initialOffsetX = { it * dir / 10 },
                         ) + fadeIn(tween(200, easing = LinearOutSlowInEasing)) +
                             scaleIn(

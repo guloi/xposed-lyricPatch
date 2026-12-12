@@ -136,7 +136,7 @@ class DialogMotion internal constructor(
             runCatching {
                 anim.animateTo(
                     0f,
-                    animationSpec = tween(150, easing = FastOutLinearInEasing),
+                    animationSpec = bouncy(),
                 )
             }
             finish()

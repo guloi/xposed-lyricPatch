@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ActionRow
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.ui.UiPrefs
 

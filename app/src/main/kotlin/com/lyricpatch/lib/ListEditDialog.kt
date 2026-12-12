@@ -1,5 +1,6 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,7 +73,7 @@ fun ListEditDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
-            Column {
+            Column(Modifier.animateContentSize(animationSpec = bouncy())) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.heightIn(max = 260.dp),
