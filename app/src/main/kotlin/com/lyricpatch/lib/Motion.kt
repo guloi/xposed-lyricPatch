@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -83,7 +84,7 @@ private fun pressSpec(): SpringSpec<Float> = spring(
 )
 
 /**
- * 按压弹动：按住缩到 (1 - 按压弹动)，松手先弹过原大小一点再落回来。
+ * 按压弹动：轻按缩一小下，按住超过 320ms 再加深到设定的幅度，松手弹回。
  * 量很小（默认 5%），只走 graphicsLayer，不触发重新布局。
  * 把「按压弹动」拖到 0 就完全不缩。
  */
@@ -101,7 +102,11 @@ fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
             }
             pressed -> {
                 wasPressed = true
-                scale.animateTo(target, pressSpec())
+                // 轻按只缩一点点；按住不放再加深，长按更有「压下去」的感觉
+                val light = 1f - (1f - target) * 0.4f
+                scale.animateTo(light, pressSpec())
+                delay(320L)
+                scale.animateTo(target, bouncy(stiffness = 900f))
             }
             wasPressed -> {
                 wasPressed = false

@@ -24,7 +24,11 @@ val LOG_LEVELS = listOf(
 val LYRIC_LINE_ANIM_OPTIONS = listOf(
     "off" to "关闭",
     "fade" to "淡入",
-    "slide" to "上滑",
+    "up" to "上滑",
+    "down" to "下滑",
+    "left" to "左滑",
+    "right" to "右滑",
+    "zoom" to "缩放",
     "bounce" to "弹入",
 )
 

@@ -1,15 +1,16 @@
 # LyricPatch
 
-给 DerpFest（Android 17）的 SystemUI 状态栏歌词补源、补逐字的 LSPosed 模块，libxposed API 102。
+给 DerpFest（Android 17）的 SystemUI 状态栏歌词补数据源、补逐字、换字体和加动画的 LSPosed 模块，基于 libxposed API 102。
 
-- 往 `LyricSourceFactory#create` 的源列表里插入自己的源：网易云 / LRCLIB / QQ / 酷狗 / 自定义 HTTP
-- 没有真逐字时按字数和行间隙估算；长间奏只算一个合理的演唱时长，不会把高亮拖到下一句
-- 配置存扁平 JSON，改完立即保存，并让 SystemUI 重新取当前这首歌的歌词
-- 首页只放状态信息；设置分「全部 / 歌词 / 显示 / 应用 / 外观 / 模块」
+- 源：网易云 / LRCLIB / QQ / 酷狗 / 自定义 HTTP，按列表顺序回退
+- 逐字：真逐字优先；没有时按行时间轴估算或合成，补逐字时可优先问支持 TTML 的源
+- 显示：自定义字体（ttf / otf / ttc）与字重；长句自动滚动
+- 动画：歌词行切换（淡入 / 上滑 / 下滑 / 左滑 / 右滑 / 缩放 / 弹入）、逐字渐变高亮、界面弹簧动效
+- 配置是扁平 JSON，改完直接写盘；SystemUI 通过 ContentProvider 读取，不用重启
 
 ## 安装
 
-1. 安装 APK
+1. 安装 APK（CI 产物在 `ci` release：`LyricPatch-<版本>-<code>.apk`）
 2. LSPosed 里启用「歌词补丁」，作用域勾选 **系统界面**
 3. 重启 SystemUI（或重启手机）
    - 之后只改代码：装新 APK 会自动热更新，不用再重启
@@ -21,23 +22,32 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 
 「歌词源」留空即可，内置源会作垫底。
 
-## 构建
+## 设置
 
-```bash
-chmod +x gradlew            # 仓库里的 gradlew 没带可执行位
-./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk
-```
+首页只放状态信息和入口；设置分 7 个分类：
 
-| 项 | 版本 |
+| 分类 | 内容 |
 |---|---|
-| compileSdk / targetSdk | 37 |
-| minSdk | 29 |
-| AGP / Gradle | 9.0.0 / 9.3.0 |
-| Kotlin | 2.2.0（AGP 内置） |
-| Compose BOM | 2024.12.01 |
+| 全部 | 所有设置（不含外观） |
+| 歌词 | 歌词源、备用源、翻译源 |
+| 显示 | 逐字来源、长句滚动、字体 |
+| 动画 | 歌词行切换、逐字高亮、界面动画时长 |
+| 应用 | 白名单 / 黑名单 |
+| 外观 | 取色、底栏样式、页面过渡、回弹幅度、按压弹动 |
+| 模块 | 导出 / 导入、重置、日志、调试 |
 
-需要 JDK 17+。
+### 字体
+
+- 「自定义字体」打开后，用系统文件选择器选一个 ttf / otf / ttc，会复制到应用私有目录
+- 「字重」100–900（400 常规、700 粗体），对自定义字体和系统字体都生效
+- 字体在 SystemUI 的下一次绘制生效，不需要重启；「恢复默认字体」一键还原
+
+### 歌词动画
+
+- 行切换动画：关闭 / 淡入 / 上滑 / 下滑 / 左滑 / 右滑 / 缩放 / 弹入，时长 120–600ms
+- 整句弹入：换行时整句带一点缩放
+- 逐字高亮：关闭 / 颜色渐变 / 渐变 + 弹动。有真逐字时按已唱进度染色，没有真逐字时整句染成渐变
+- 界面动画：App 内弹簧动画的速度倍率（50–200%）
 
 ## 配置
 
@@ -51,19 +61,22 @@ chmod +x gradlew            # 仓库里的 gradlew 没带可执行位
 {
   "providers": ["netease", "lrclib"],
   "translation": true,
-  "word_scroll_delay": 500
+  "word_scroll_delay": 500,
+  "prefer_ttml": true,
+  "custom_font": false,
+  "font_weight": 400,
+  "lyric_line_anim": "fade",
+  "lyric_anim_ms": 260,
+  "word_highlight": "off"
 }
 ```
 
-- 扁平 JSON：键直接放顶层，没有 `schema` / `values` 这层私有包装，别的工具可以直接读写
+- 扁平 JSON：键直接放顶层，没有 `schema` / `values` 这层私有包装
 - 值用原生类型：列表写数组，开关写 `true` / `false`，数字写数字，其余写字符串
 - 旧的嵌套 `{"values": {...}}`、全字符串写法仍能读，下次保存时自动改写
 - 缺的键自动补默认值，手写的未知键会保留
 - 先写 `.tmp` 再 `rename`，SystemUI 不会读到半截文件
 - 第一次打开 App 时自动生成；旧 `lyricpatch.conf` 会自动迁移
-- 设置项改动即时保存并广播，SystemUI 收到后重新取当前歌词
-- 「外观」里有取色、底栏样式、悬浮底栏、首页渐变、切换 / 过渡动画等选项
-- 「模块 → 其他设置」可导出配置包（zip，含 JSON 与外观）、导入 zip / JSON 或恢复默认
 
 ## 翻译与自定义源
 
@@ -97,8 +110,27 @@ GET {base}/v1/lyrics?title=&artist=&album=&durationMs=&sourcePackage=&mediaId=
 ```
 
 - 原词也认 `lyric` / `original`，翻译也认 `translation` / `translated`，都可以嵌套成 `{"lrc":{"lyric":"..."}}`
-- 请求会带 `fmt=ttml`：服务端支持时直接返回 TTML，能拿到真逐字，不支持会忽略这个参数
+- 请求会带 `fmt=ttml`：服务端支持时直接返回 TTML，能拿到真逐字；不支持会忽略这个参数
+- 「显示 → 逐字 → 优先 TTML」打开时，补逐字会先问这些支持 TTML 的源
 - 翻译 URL 支持占位符：`{title}` `{artist}` `{album}` `{durationMs}` `{mediaId}` `{sourcePackage}`
+
+## 构建
+
+```bash
+chmod +x gradlew            # 仓库里的 gradlew 没带可执行位
+./gradlew assembleRelease
+# app/build/outputs/apk/release/app-release.apk
+```
+
+| 项 | 版本 |
+|---|---|
+| compileSdk / targetSdk | 37 |
+| minSdk | 29 |
+| AGP / Gradle | 9.0.0 / 9.3.0 |
+| Kotlin | 2.2.0（AGP 内置） |
+| Compose BOM | 2024.12.01 |
+
+需要 JDK 17+。发布包约 1.1 MB：dex 压缩存储、只保留中文资源、去掉 x86 原生库。
 
 ## 调试
 
@@ -113,13 +145,14 @@ adb logcat -s LyricPatch LyricViewController AppleMusicLyricSource LrcLibLyricSo
 ```
 app/src/main/java/com/lyricpatch/
 ├─ LyricPatchModule.java   入口与钩子安装
-├─ hook/                   源代理、逐字长句滚动
-├─ source/                 歌词源、翻译、逐字格式转换
+├─ hook/                   源代理、长句滚动、歌词外观（字体 / 动画 / 高亮）
+├─ source/                 歌词源、翻译、TTML / 逐字格式转换
 └─ lib/                    Util、Version
 
 app/src/main/kotlin/com/lyricpatch/
-├─ lib/                    Api.kt、键名、可复用 UI 组件
-├─ pages/                  页面
+├─ lib/                    Api.kt、键名、动效、可复用 UI 组件
+├─ lib/list/               固定选项表（颜色风格、日志级别、动画样式…）
+├─ pages/                  页面（首页 / 设置 / 外观）
 └─ ui/                     Activity / 主题 / 配置读写
 ```
 
@@ -128,3 +161,5 @@ app/src/main/kotlin/com/lyricpatch/
 1. 第三方歌词接口只改 `lib/Api.kt`，请求和解析留在 `source/`
 2. 和 SystemUI 交互的代码放 `hook/`，通用工具放 `lib/`
 3. 新增配置项先加 `ConfKeys`（同步 `ConfigStore.ORDER` / `DEFAULTS`），界面偏好加 `UiKeys`
+4. 动效统一走 `lib/Motion.kt`：弹簧、按压反馈、弹窗进出场都在那里，别在页面里手写 `tween`
+5. 给 SystemUI 用的钩子只读 volatile 快照，不在 `onDraw` 里读配置、读文件或建字体

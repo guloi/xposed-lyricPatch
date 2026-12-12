@@ -165,7 +165,7 @@ fun BottomBarPage(onBack: () -> Unit) {
                 grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
                 else -> PaddingValues(top = 6.dp, bottom = 28.dp)
             },
-            footer = { CardNote("改完立即生效。") },
+            footer = null,
         )
         if (pickStyle) {
             ChoiceDialog(

@@ -32,106 +32,123 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 状态栏歌词的“外观层”：自定义字体 / 字重、整行切换动画、逐字高亮。
+ * 状态栏歌词的「外观层」：自定义字体 / 字重、整行切换动画、逐字高亮。
  *
- * 全部由配置控制，默认关闭；所有实现都套了 try/catch，出问题只影响这些效果，
- * 不会拖累 ROM 自己的歌词绘制。
+ * 线程模型很重要：onDraw 里只读 volatile 快照，不碰 provider、不读文件、不建字体；
+ * 这些都在一个后台线程里做（[ensureFresh]），避免在 SystemUI 绘制线程上阻塞。
+ * 所有对外入口都吞异常，任何效果失败都只是效果不出现，不影响 ROM 自己画歌词。
  */
 public final class LyricStyle {
 
     private static final String FONT_URI = "content://com.lyricpatch.config/font";
+    private static final long CONFIG_TTL_MS = 1500L;
+    private static final long FONT_MAX_BYTES = 16L * 1024 * 1024;
+
+    private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "lyricpatch-style");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final AtomicBoolean LOADING = new AtomicBoolean(false);
+    private static volatile long sNextLoadAt;
+
+    /** 配置快照：onDraw 只读这些字段 */
+    private static volatile boolean sLoaded;
+    private static volatile boolean sCustomFont;
+    private static volatile int sWeight = 400;
+    private static volatile String sFontStamp = "";
+    private static volatile String sLineAnim = "fade";
+    private static volatile int sAnimMs = 260;
+    private static volatile boolean sAppear = true;
+    private static volatile String sHighlight = "off";
+    private static volatile Typeface sFont;
+    private static volatile String sFontKey = "";
 
     private static final Map<View, String> FONT_APPLIED = new WeakHashMap<>();
     private static final Map<View, Typeface> FONT_ORIGINAL = new WeakHashMap<>();
-    private static final Map<TextSwitcher, String> SWITCHER_APPLIED = new WeakHashMap<>();
+    private static final Map<TextSwitcher, String> SWITCHER_KEY = new WeakHashMap<>();
+    private static final Map<TextSwitcher, Animation> SWITCHER_IN = new WeakHashMap<>();
+    private static final Map<TextSwitcher, Animation> SWITCHER_OUT = new WeakHashMap<>();
     /** 每个歌词控件：[已唱词数, 这个词开始的时间] */
     private static final Map<View, long[]> WORD_STATE = new WeakHashMap<>();
 
     private static final Paint OVERLAY = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final int[] GRADIENT = {0xFF8A6CFF, 0xFFE9A8FF};
 
-    private static long sConfAt;
-    private static boolean sCustomFont;
-    private static String sFontStamp = "";
-    private static int sWeight = 400;
-    private static String sLineAnim = "fade";
-    private static int sAnimMs = 260;
-    private static boolean sAppear = true;
-    private static String sHighlight = "off";
-
-    private static String sFontCacheKey = "";
-    private static Typeface sFontCache;
-
     private static Field sWords;
     private static Field sWordPos;
     private static Field sRtl;
     private static boolean sFieldsResolved;
 
-    private static Class<?> sWordClass;
     private static Field sWordText;
     private static Field sWordBegin;
 
     private LyricStyle() {
     }
 
-    private static void refreshConf() {
-        long now = SystemClock.uptimeMillis();
-        if (sConfAt != 0 && now - sConfAt < 2000L) return;
-        sConfAt = now;
-        sCustomFont = Util.confBool(ConfKeys.CUSTOM_FONT, false);
-        sFontStamp = Util.conf(ConfKeys.FONT_STAMP, "");
-        sWeight = Math.max(100, Math.min(900, Util.confInt(ConfKeys.FONT_WEIGHT, 400)));
-        sLineAnim = Util.conf(ConfKeys.LYRIC_LINE_ANIM, "fade");
-        sAnimMs = Math.max(80, Math.min(1200, Util.confInt(ConfKeys.LYRIC_ANIM_MS, 260)));
-        sAppear = Util.confBool(ConfKeys.LYRIC_APPEAR, true);
-        sHighlight = Util.conf(ConfKeys.WORD_HIGHLIGHT, "off");
+    // ---------------- 配置 / 字体：后台加载 ----------------
+
+    /** 每次绘制都调；命中缓存时只有一次时间比较，过期了才丢给后台线程 */
+    private static void ensureFresh() {
+        if (sLoaded && SystemClock.uptimeMillis() < sNextLoadAt) return;
+        if (!LOADING.compareAndSet(false, true)) return;
+        WORK.execute(() -> {
+            try {
+                loadSnapshot();
+            } catch (Throwable ignored) {
+                // 读配置失败就继续用旧快照
+            } finally {
+                sNextLoadAt = SystemClock.uptimeMillis() + CONFIG_TTL_MS;
+                LOADING.set(false);
+            }
+        });
     }
 
-    /** onDraw 前调用：字体 / 字重 / 整行切换动画，只改 View，不动绘制 */
-    public static void install(View view) {
-        try {
-            refreshConf();
-            if (!(view instanceof TextView)) return;
-            applyFont((TextView) view);
-            applyLineAnim(view);
-        } catch (Throwable ignored) {
-            // 外观效果失败不影响歌词
+    private static void loadSnapshot() {
+        boolean custom = Util.confBool(ConfKeys.CUSTOM_FONT, false);
+        int weight = Math.max(100, Math.min(900, Util.confInt(ConfKeys.FONT_WEIGHT, 400)));
+        String stamp = Util.conf(ConfKeys.FONT_STAMP, "");
+        String lineAnim = Util.conf(ConfKeys.LYRIC_LINE_ANIM, "fade");
+        int animMs = Math.max(80, Math.min(1200, Util.confInt(ConfKeys.LYRIC_ANIM_MS, 260)));
+        boolean appear = Util.confBool(ConfKeys.LYRIC_APPEAR, true);
+        String highlight = Util.conf(ConfKeys.WORD_HIGHLIGHT, "off");
+
+        Typeface font = sFont;
+        String fontKey = sFontKey;
+        if (custom && !stamp.isEmpty()) {
+            if (!stamp.equals(fontKey) || font == null) {
+                font = loadFont(stamp);
+                fontKey = font == null ? "" : stamp;
+            }
+        } else {
+            font = null;
+            fontKey = "";
         }
+
+        sFont = font;
+        sFontKey = fontKey;
+        sCustomFont = custom && font != null;
+        sWeight = weight;
+        sFontStamp = stamp;
+        sLineAnim = lineAnim;
+        sAnimMs = animMs;
+        sAppear = appear;
+        sHighlight = highlight;
+        sLoaded = true;
     }
 
-    // ---------------- 字体 / 字重 ----------------
-
-    private static void applyFont(TextView tv) {
-        String key = (sCustomFont ? sFontStamp : "default") + "#" + sWeight;
-        if (key.equals(FONT_APPLIED.get(tv))) return;
-
-        Typeface original = FONT_ORIGINAL.get(tv);
-        if (original == null) {
-            original = tv.getTypeface();
-            FONT_ORIGINAL.put(tv, original == null ? Typeface.DEFAULT : original);
-        }
-        if (original == null) original = Typeface.DEFAULT;
-
-        Typeface base = original;
-        if (sCustomFont && !sFontStamp.isEmpty()) {
-            Typeface custom = customFont();
-            if (custom != null) base = custom;
-        }
-        Typeface tf = sWeight == 400 ? base : Typeface.create(base, sWeight, false);
-        tv.setTypeface(tf);
-        FONT_APPLIED.put(tv, key);
-    }
-
-    private static Typeface customFont() {
+    private static Typeface loadFont(String stamp) {
         Context ctx = Util.context();
-        if (ctx == null || sFontStamp.isEmpty()) return null;
-        if (sFontStamp.equals(sFontCacheKey)) return sFontCache;
+        if (ctx == null) return null;
         try {
             File dir = new File(ctx.getCacheDir(), "lyricpatch_font");
             if (!dir.exists() && !dir.mkdirs()) return null;
-            File f = new File(dir, "font_" + Integer.toHexString(sFontStamp.hashCode()) + ".ttf");
+            File f = new File(dir, "font_" + Integer.toHexString(stamp.hashCode()) + ".ttf");
             if (!f.exists() || f.length() == 0L) {
                 InputStream in = ctx.getContentResolver().openInputStream(Uri.parse(FONT_URI));
                 if (in == null) return null;
@@ -139,8 +156,13 @@ public final class LyricStyle {
                     FileOutputStream out = new FileOutputStream(f);
                     try {
                         byte[] buf = new byte[16 * 1024];
+                        long total = 0L;
                         int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        while ((n = in.read(buf)) > 0) {
+                            total += n;
+                            if (total > FONT_MAX_BYTES) throw new IllegalStateException("font too large");
+                            out.write(buf, 0, n);
+                        }
                     } finally {
                         out.close();
                     }
@@ -149,9 +171,7 @@ public final class LyricStyle {
                 }
             }
             Typeface tf = Typeface.createFromFile(f);
-            sFontCacheKey = sFontStamp;
-            sFontCache = tf;
-            Util.i("lyric font loaded: " + sFontStamp.hashCode());
+            Util.i("lyric font loaded: " + stamp.hashCode());
             return tf;
         } catch (Throwable t) {
             Util.logw("load lyric font failed", t);
@@ -159,92 +179,165 @@ public final class LyricStyle {
         }
     }
 
-    // ---------------- 整行切换动画 ----------------
+    // ---------------- onDraw 入口 ----------------
+
+    /** onDraw 前调用：字体 / 字重 / 整行切换动画，只改 View，不动绘制 */
+    public static void install(View view) {
+        try {
+            ensureFresh();
+            if (!(view instanceof TextView)) return;
+            applyFont((TextView) view);
+            applyLineAnim(view);
+        } catch (Throwable ignored) {
+            // 外观效果失败不影响歌词
+        }
+    }
+
+    private static void applyFont(TextView tv) {
+        boolean custom = sCustomFont;
+        int weight = sWeight;
+        String key = (custom ? sFontKey : "raw") + "#" + weight;
+        if (key.equals(FONT_APPLIED.get(tv))) return;
+
+        Typeface original = FONT_ORIGINAL.get(tv);
+        if (original == null) {
+            original = tv.getTypeface();
+            if (original == null) original = Typeface.DEFAULT;
+            FONT_ORIGINAL.put(tv, original);
+        }
+        Typeface base = custom ? sFont : original;
+        Typeface tf = (custom || weight != 400) ? Typeface.create(base, weight, false) : original;
+        FONT_APPLIED.put(tv, key);
+
+        // setTypeface 会 requestLayout，放到下一帧做，别在 draw 里改布局
+        tv.post(() -> {
+            try {
+                tv.setTypeface(tf);
+            } catch (Throwable ignored) {
+                // 单次设置失败就保持原样
+            }
+        });
+    }
 
     private static void applyLineAnim(View view) {
         ViewParent parent = view.getParent();
         if (!(parent instanceof TextSwitcher)) return;
         TextSwitcher ts = (TextSwitcher) parent;
-        String key = sLineAnim + "#" + sAnimMs + "#" + sAppear;
-        if (key.equals(SWITCHER_APPLIED.get(ts))) return;
 
-        if ("off".equals(sLineAnim)) {
-            ts.setInAnimation(null);
-            ts.setOutAnimation(null);
-        } else {
-            ts.setInAnimation(buildAnim(true));
-            ts.setOutAnimation(buildAnim(false));
+        String style = sLineAnim;
+        int ms = sAnimMs;
+        boolean appear = sAppear;
+        String key = style + "#" + ms + "#" + appear;
+        Animation in = SWITCHER_IN.get(ts);
+        Animation out = SWITCHER_OUT.get(ts);
+        // 也对比一下实际动画对象：ROM 有时会自己重设，得能盖回去
+        if (key.equals(SWITCHER_KEY.get(ts))
+                && ts.getInAnimation() == in && ts.getOutAnimation() == out) {
+            return;
         }
-        SWITCHER_APPLIED.put(ts, key);
+
+        if ("off".equals(style)) {
+            in = null;
+            out = null;
+        } else {
+            in = buildAnim(true, style, ms, appear);
+            out = buildAnim(false, style, ms, appear);
+        }
+        ts.setInAnimation(in);
+        ts.setOutAnimation(out);
+        SWITCHER_KEY.put(ts, key);
+        SWITCHER_IN.put(ts, in);
+        SWITCHER_OUT.put(ts, out);
     }
 
-    private static Animation buildAnim(boolean in) {
+    private static Animation buildAnim(boolean in, String style, int ms, boolean appear) {
         AnimationSet set = new AnimationSet(true);
-        set.setDuration(sAnimMs);
+        set.setDuration(ms);
         set.setFillAfter(false);
-        if (in && "bounce".equals(sLineAnim)) {
-            set.setInterpolator(new OvershootInterpolator(1.4f));
-        } else {
-            set.setInterpolator(new DecelerateInterpolator());
-        }
+        boolean bounce = "bounce".equals(style);
+        set.setInterpolator(in && bounce ? new OvershootInterpolator(1.4f) : new DecelerateInterpolator());
         set.addAnimation(new AlphaAnimation(in ? 0f : 1f, in ? 1f : 0f));
 
-        if ("slide".equals(sLineAnim)) {
-            float d = 0.55f;
-            set.addAnimation(in
-                    ? new TranslateAnimation(Animation.RELATIVE_TO_SELF, 0f,
-                    Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, d,
-                    Animation.RELATIVE_TO_SELF, 0f)
-                    : new TranslateAnimation(Animation.RELATIVE_TO_SELF, 0f,
-                    Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, 0f,
-                    Animation.RELATIVE_TO_SELF, -d));
-        }
-        if (in && (sAppear || "bounce".equals(sLineAnim))) {
-            set.addAnimation(new ScaleAnimation(0.86f, 1f, 0.86f, 1f,
+        float d = 0.6f;
+        if ("fade".equals(style)) {
+            // 纯淡入淡出
+        } else if ("down".equals(style)) {
+            set.addAnimation(in ? translate(0f, -d, 0f, 0f) : translate(0f, 0f, 0f, d));
+        } else if ("left".equals(style)) {
+            set.addAnimation(in ? translate(d, 0f, 0f, 0f) : translate(0f, 0f, -d, 0f));
+        } else if ("right".equals(style)) {
+            set.addAnimation(in ? translate(-d, 0f, 0f, 0f) : translate(0f, 0f, d, 0f));
+        } else if ("zoom".equals(style)) {
+            set.addAnimation(new ScaleAnimation(in ? 1.16f : 1f, in ? 1f : 0.84f,
+                    in ? 1.16f : 1f, in ? 1f : 0.84f,
                     Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
-        } else if (!in) {
+        } else {
+            // up / slide / bounce：从下面滑上来
+            set.addAnimation(in ? translate(0f, d, 0f, 0f) : translate(0f, 0f, 0f, -d));
+            if (bounce || (in && appear)) {
+                set.addAnimation(new ScaleAnimation(0.86f, 1f, 0.86f, 1f,
+                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+            }
+        }
+        if (!in) {
             set.addAnimation(new ScaleAnimation(1f, 0.94f, 1f, 0.94f,
                     Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
         }
         return set;
     }
 
-    // ---------------- 逐字高亮 ----------------
+    private static TranslateAnimation translate(float fromX, float fromY, float toX, float toY) {
+        return new TranslateAnimation(
+                Animation.RELATIVE_TO_SELF, fromX,
+                Animation.RELATIVE_TO_SELF, toX,
+                Animation.RELATIVE_TO_SELF, fromY,
+                Animation.RELATIVE_TO_SELF, toY);
+    }
+
+    // ---------------- 逐字 / 整句高亮 ----------------
 
     /**
-     * 原始 onDraw 之后调用：把已唱部分染成渐变（SRC_ATOP 只作用在已经画出来的字上），
-     * pulse 模式下每唱到一个新词先亮一下再回落，形成逐字弹动。
+     * 原始 onDraw 之后调用：把已唱部分染成渐变。
+     * 没有真逐字时不给进度，直接把整句染成渐变，保证非逐字歌词也有颜色。
+     * pulse 模式下每唱到一个新词先亮一下再回落。
      */
     public static void drawHighlight(Canvas canvas, View view) {
         try {
-            refreshConf();
-            if ("off".equals(sHighlight) || !(view instanceof TextView)) return;
-            if (!resolve(view.getClass())) return;
-
-            Object words = read(sWords, view);
-            if (!(words instanceof List) || ((List<?>) words).isEmpty()) return;
-            long pos = readLong(sWordPos, view);
-            if (pos <= 0) return;
-
+            ensureFresh();
+            String mode = sHighlight;
+            if ("off".equals(mode) || !(view instanceof TextView)) return;
             TextView tv = (TextView) view;
             int width = tv.getWidth();
             int height = tv.getHeight();
             if (width <= 0 || height <= 0) return;
 
-            Paint paint = tv.getPaint();
+            boolean rtl = readBool(sRtl, view);
+            boolean hasWords = resolve(view.getClass())
+                    && read(sWords, view) instanceof List
+                    && !((List<?>) read(sWords, view)).isEmpty();
+
             float used = 0f;
             int count = 0;
-            for (Object word : (List<?>) words) {
-                String text = wordText(word);
-                if (text == null || text.isEmpty()) return;
-                long begin = wordBegin(word);
-                if (begin > pos) break;
-                used += paint.measureText(text);
-                count++;
+            if (hasWords) {
+                long pos = readLong(sWordPos, view);
+                if (pos > 0) {
+                    Paint paint = tv.getPaint();
+                    for (Object word : (List<?>) read(sWords, view)) {
+                        String text = wordText(word);
+                        if (text == null || text.isEmpty()) return;
+                        if (wordBegin(word) > pos) break;
+                        used += paint.measureText(text);
+                        count++;
+                    }
+                }
             }
-            if (used <= 0f || count == 0) return;
 
-            boolean rtl = readBool(sRtl, view);
+            if (count == 0) {
+                // 非逐字：整句渐变
+                tint(canvas, 0f, width, height, 255);
+                return;
+            }
+
             long now = SystemClock.uptimeMillis();
             long[] state = WORD_STATE.get(view);
             if (state == null) {
@@ -254,36 +347,37 @@ public final class LyricStyle {
                 state[0] = count;
                 state[1] = now;
             }
-
-            float pulse = 0f;
-            if ("pulse".equals(sHighlight)) {
+            int alpha = 255;
+            if ("pulse".equals(mode)) {
                 long dt = now - state[1];
                 if (dt >= 0 && dt < 240L) {
-                    pulse = 1f - dt / 240f;
-                    view.postInvalidateDelayed(16L);
+                    alpha = (int) (255f * (0.78f + 0.22f * (1f - dt / 240f)));
+                    view.postInvalidateDelayed(24L);
                 }
             }
-
-            OVERLAY.reset();
-            OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-            OVERLAY.setShader(new LinearGradient(0f, 0f, Math.max(1f, used), 0f,
-                    GRADIENT, null, Shader.TileMode.CLAMP));
-            OVERLAY.setAlpha(pulse > 0f ? (int) (255f * (0.78f + 0.22f * pulse)) : 255);
-
-            canvas.save();
-            try {
-                if (rtl) {
-                    canvas.clipRect(width - used, 0f, (float) width, height);
-                    canvas.drawRect(width - used, 0f, (float) width, height, OVERLAY);
-                } else {
-                    canvas.clipRect(0f, 0f, used, height);
-                    canvas.drawRect(0f, 0f, used, height, OVERLAY);
-                }
-            } finally {
-                canvas.restore();
+            if (rtl) {
+                tint(canvas, width - used, width, height, alpha);
+            } else {
+                tint(canvas, 0f, used, height, alpha);
             }
         } catch (Throwable ignored) {
             // 染色失败就保持 ROM 原样
+        }
+    }
+
+    /** SRC_ATOP 只改已经画出来的字，水平渐变；调用方负责 clip 之前的坐标系 */
+    private static void tint(Canvas canvas, float left, float right, int height, int alpha) {
+        if (right - left < 1f) return;
+        OVERLAY.reset();
+        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, GRADIENT, null, Shader.TileMode.CLAMP));
+        OVERLAY.setAlpha(alpha);
+        canvas.save();
+        try {
+            canvas.clipRect(left, 0f, right, height);
+            canvas.drawRect(left, 0f, right, height, OVERLAY);
+        } finally {
+            canvas.restore();
         }
     }
 
@@ -293,13 +387,12 @@ public final class LyricStyle {
         sWords = find(type, "mWordTiming");
         sWordPos = find(type, "mWordPositionMs");
         sRtl = find(type, "mTextRtl");
-        return sWords != null && sWordPos != null;
+        return sWords != null;
     }
 
     private static void resolveWord(Object word) {
         if (sWordText != null || word == null) return;
         Class<?> cls = word.getClass();
-        sWordClass = cls;
         for (Field f : cls.getDeclaredFields()) {
             try {
                 f.setAccessible(true);

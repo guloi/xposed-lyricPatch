@@ -114,7 +114,7 @@ fun SliderRow(
                 modifier = Modifier.bouncyClick { editing = true },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurfaceVariant),
             ) {
                 Text(
                     display,
@@ -341,11 +341,12 @@ private fun Dial(
     ) {
         val track = MaterialTheme.colorScheme.surfaceVariant
         val active = MaterialTheme.colorScheme.primary
-        val outline = MaterialTheme.colorScheme.outline
+        // 描边用 onSurfaceVariant：比 outline 更亮，暗色卡片上一眼能看到
+        val outline = MaterialTheme.colorScheme.onSurfaceVariant
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 9.dp.toPx()
-            // 描边要看得出来：1.5dp、不透明
-            val edge = 1.5.dp.toPx()
+            // 描边要看得出来：2dp、不透明
+            val edge = 2.dp.toPx()
             val topLeft = Offset(stroke / 2f, stroke / 2f)
             val arcSize = Size(size.width - stroke, size.height - stroke)
             // 描边：先画一条比轨道宽 2dp 的弧，露出来的就是轨道内外各 1dp 的细边；
@@ -399,7 +400,7 @@ private fun Dial(
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.5.dp, outline),
+            border = BorderStroke(2.dp, outline),
         ) {
             Text(
                 display,
