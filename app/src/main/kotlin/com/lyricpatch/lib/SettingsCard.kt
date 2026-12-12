@@ -1,11 +1,12 @@
 package com.lyricpatch.lib
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -17,15 +18,17 @@ fun SettingsCard(
     horizontalPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
-        shape = MaterialTheme.shapes.extraLarge,
-        // 淡一点的卡片底：完全透明时开关/行没有参照，只剩一条条线
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    // 不用 Surface 裁切：调试描边画在行自己的范围内，裁切会把贴近卡片边缘的线切掉；
+    // 卡片只铺一层圆角底色，行本身没有底色，不裁也不会溢出圆角
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding)
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.extraLarge,
+            ),
     ) {
-        Column(
-        modifier = Modifier.padding(vertical = 18.dp),
-        content = content
-        )
+        Column(Modifier.fillMaxWidth(), content = content)
     }
 }
