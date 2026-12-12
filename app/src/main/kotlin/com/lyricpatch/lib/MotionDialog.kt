@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 
 /**
  * 带键盘缓动的弹窗容器。
@@ -47,10 +46,11 @@ fun MotionDialog(
         val view = LocalView.current
         LaunchedEffect(view) {
             // 窗口别自己躲键盘，位置动画由下面的 imeBounce 负责
-            (view.parent as? DialogWindowProvider)?.window?.setSoftInputMode(
+            dialogWindowOf(view)?.setSoftInputMode(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
             )
         }
+        DialogWindowSync(motion)
         Box(Modifier.fillMaxSize()) {
             // 遮罩：只负责“点空白关闭”，视觉上的变暗还是窗口的 dim
             Box(

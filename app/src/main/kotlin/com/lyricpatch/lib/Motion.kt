@@ -1,5 +1,7 @@
 package com.lyricpatch.lib
 
+import android.view.View
+import android.view.Window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -23,11 +25,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -222,6 +228,21 @@ class DialogMotion internal constructor(
     val modifier: Modifier,
 ) {
     private var closing = false
+    private var window: Window? = null
+    private var baseDim = 0f
+
+    /** 弹窗内容里调用：拿到窗口后，背景变暗跟着弹窗的缩放 / 淡出一起走 */
+    fun attachWindow(w: Window?) {
+        if (w == null || w === window) return
+        window = w
+        baseDim = w.attributes.dimAmount
+        w.setDimAmount(0f)
+        scope.launch {
+            snapshotFlow { anim.value }.collect { v ->
+                runCatching { w.setDimAmount(baseDim * v.coerceIn(0f, 1f)) }
+            }
+        }
+    }
 
     fun close(after: () -> Unit = {}) {
         if (closing) return
@@ -229,11 +250,33 @@ class DialogMotion internal constructor(
         // 先生效再收窗：点选项 / 确认后不用等动画结束才看到结果
         after()
         scope.launch {
-            runCatching { anim.animateTo(0f, bouncy(stiffness = 900f)) }
+            // 收窗干脆一点，背景跟着一起退，不让背景干等
+            runCatching { anim.animateTo(0f, bouncy(stiffness = 1600f)) }
             finish()
         }
     }
 }
+
+/** 弹窗内容里放一下：把窗口交给 [DialogMotion]，背景变暗就会跟弹窗动画同步 */
+@Composable
+fun DialogWindowSync(motion: DialogMotion) {
+    val view = LocalView.current
+    LaunchedEffect(view) {
+        var w = dialogWindowOf(view)
+        var tries = 0
+        while (w == null && tries < 5) {
+            withFrameNanos { }
+            w = dialogWindowOf(view)
+            tries++
+        }
+        motion.attachWindow(w)
+    }
+}
+
+/** 从弹窗里的 view 找到它所在的窗口 */
+internal fun dialogWindowOf(view: View): Window? =
+    (view as? DialogWindowProvider)?.window
+        ?: (view.parent as? DialogWindowProvider)?.window
 
 @Composable
 fun rememberDialogMotion(onDismiss: () -> Unit): DialogMotion {

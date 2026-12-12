@@ -37,8 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.UiPrefs
 
 /**
- * 整行可点的开关：拇指里带勾 / 叉，切换时图标旋转 + 弹一下。
- * 按住整行或按住开关 box 里的任何位置，整个开关先缩再弹回来。
+ * 整行可点的开关：拇指里带勾 / 叉。
+ * 按下时整行（文字 + 开关）一起缩、松手弹回来；切换时开关自己再弹一下，
+ * 这个切换弹动不受「开关弹动」设置影响，关掉它那一下也有反馈。
  */
 @Composable
 fun SwitchRow(
@@ -64,6 +65,12 @@ fun SwitchRow(
     Row(
         modifier = Modifier.fillMaxWidth()
             .touchDebug()
+            // 按下时整行（文字 + 开关）一起缩，松手弹回来
+            .graphicsLayer {
+                val scale = if (bounceSwitch) pressScale else 1f
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(
                 interactionSource = rowInteraction,
                 indication = LocalIndication.current,
@@ -82,7 +89,8 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(14.dp))
-        // 缩放挂在整个开关 box 上（含触摸热区），不只是拇指
+        // 缩放在整行的 box 上做（见上面的 Row），这里给开关自己再叠一层切换弹动；
+        // 切换弹动不跟「开关弹动」设置走，关掉它那一下也还有反馈
         Box(
             modifier = Modifier
                 .pointerInput(Unit) {
@@ -97,9 +105,8 @@ fun SwitchRow(
                     }
                 }
                 .graphicsLayer {
-                    val scale = if (bounceSwitch) pressScale * pop else 1f
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = pop
+                    scaleY = pop
                 },
             contentAlignment = Alignment.Center,
         ) {

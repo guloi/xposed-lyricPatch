@@ -207,7 +207,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             onDismissRequest = { resetMotion.close() },
             modifier = resetMotion.modifier,
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
-            title = { Text("恢复默认设置？") },
+            title = {
+                DialogWindowSync(resetMotion)
+                Text("恢复默认设置？")
+            },
             text = {
                 Text(
                     "歌词配置会写回默认 JSON，取色、底栏和动画也恢复默认。不能撤销。",
@@ -240,6 +243,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             modifier = updateMotion.modifier,
             icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
             title = {
+                DialogWindowSync(updateMotion)
                 Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
             },
             text = { Text("当前是 v$version。要去 GitHub 查看并下载吗？") },
@@ -282,7 +286,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                     },
                 ) { Text("复制") }
             },
-            title = { Text("上次运行崩溃") },
+            title = {
+                DialogWindowSync(crashMotion)
+                Text("上次运行崩溃")
+            },
             text = {
                 Text(
                     crashText.orEmpty(),

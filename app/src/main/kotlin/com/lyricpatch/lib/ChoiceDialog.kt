@@ -31,6 +31,8 @@ fun ChoiceDialog(
 ) {
     val motion = rememberDialogMotion(onDismiss)
     Dialog(onDismissRequest = { motion.close() }) {
+        // 背景变暗跟着弹窗动画一起进退，关闭时不至于还暗着
+        DialogWindowSync(motion)
         Surface(
             modifier = Modifier.fillMaxWidth().then(motion.modifier),
             shape = MaterialTheme.shapes.extraLarge,

@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
+import com.lyricpatch.lib.DialogWindowSync
 import com.lyricpatch.lib.rememberDialogMotion
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -194,6 +195,7 @@ fun MainPage(reloadKey: Int) {
             modifier = motion.modifier,
             icon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
             title = {
+                DialogWindowSync(motion)
                 Text(if (release.isCi) "发现新的 CI 构建" else "发现新版本 ${release.tag}")
             },
             text = { Text("启动检查到新版本，要去 GitHub 查看并下载吗？") },
