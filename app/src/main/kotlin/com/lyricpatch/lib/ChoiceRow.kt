@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ fun ChoiceRow(
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (value, label) ->
+                val pop = rememberBouncePop(value == selected)
                 FilterChip(
                     selected = value == selected,
                     onClick = { onSelect(value) },
@@ -47,7 +49,10 @@ fun ChoiceRow(
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    modifier = Modifier.weight(1f).touchDebug(),
+                    modifier = Modifier.weight(1f).touchDebug().graphicsLayer {
+                        scaleX = pop
+                        scaleY = pop
+                    },
                 )
             }
         }

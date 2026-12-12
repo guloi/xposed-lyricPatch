@@ -25,11 +25,13 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
+import com.lyricpatch.lib.rememberBouncePop
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.ui.ConfigSession
@@ -243,6 +245,7 @@ private fun HomeHero(
         )
 
         Spacer(Modifier.height(16.dp))
+        val statusPop = rememberBouncePop(active)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill("v$version")
             Pill(
@@ -252,6 +255,10 @@ private fun HomeHero(
                     null -> "检测中…"
                 },
                 strong = active == true,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = statusPop
+                    scaleY = statusPop
+                },
             )
             Pill(
                 text = when {

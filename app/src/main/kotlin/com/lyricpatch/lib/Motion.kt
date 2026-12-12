@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
@@ -18,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +55,33 @@ fun <T> bouncyExpand(): SpringSpec<T> {
 /** 0..1 的回弹幅度，所有回弹动画统一从这里取 */
 private fun bounceAmount(): Float =
     runCatching { UiPrefs.bounceScale }.getOrDefault(0f).coerceIn(0f, 1f)
+
+/**
+ * 选中 / 开关切换时的一次回弹缩放。用官方 Animatable + keyframes，幅度取自「回弹幅度」。
+ * 第一次组合不播（避免打开页面时所有开关一起弹）。
+ */
+@Composable
+fun rememberBouncePop(key: Any): Float {
+    val amp = UiPrefs.bounceScale.coerceIn(0f, 1f)
+    val scale = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(key) {
+        if (first) {
+            first = false
+            return@LaunchedEffect
+        }
+        if (amp <= 0f) return@LaunchedEffect
+        scale.snapTo(1f)
+        scale.animateTo(
+            targetValue = 1f,
+            animationSpec = keyframes {
+                durationMillis = 240
+                (1f + 0.16f * amp) at 80
+            },
+        )
+    }
+    return scale.value
+}
 
 /**
  * 可点元素的点击反馈：短按也会先缩一下（0.95），再用弹簧弹回。
