@@ -1,12 +1,15 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-import com.lyricpatch.lib.ConfKeys;
-import com.lyricpatch.lib.HttpLyricApi;
-
 import org.json.JSONObject;
 
 import java.util.Locale;
+
+import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Net;
+import com.lyricpatch.core.Texts;
+import com.lyricpatch.lib.ConfKeys;
+import com.lyricpatch.lib.HttpLyricApi;
 
 /**
  * 自定义 HTTP 歌词源。
@@ -28,30 +31,30 @@ public final class HttpSource {
             while (base.endsWith("/")) {
                 base = base.substring(0, base.length() - 1);
             }
-            if (Util.isEmpty(base)) return null;
+            if (Texts.isEmpty(base)) return null;
 
             String url = base + String.format(Locale.ROOT, HttpLyricApi.QUERY,
-                    Util.enc(title),
-                    Util.enc(artist == null ? "" : artist),
-                    Util.enc(album == null ? "" : album),
+                    Texts.enc(title),
+                    Texts.enc(artist == null ? "" : artist),
+                    Texts.enc(album == null ? "" : album),
                     Math.max(0, durationMs),
-                    Util.enc(pkg == null ? "" : pkg),
-                    Util.enc(mediaId == null ? "" : mediaId));
+                    Texts.enc(pkg == null ? "" : pkg),
+                    Texts.enc(mediaId == null ? "" : mediaId));
 
             // 带上 fmt=ttml：支持的服务（音理/ler）直接回 TTML，能拿到真逐字；
             // 不支持的会忽略这个参数，照旧回 JSON，所以不会多一次请求。
-            String res = Util.get(url + "&fmt=ttml", null);
-            if (Util.isEmpty(res)) return null;
+            String res = Net.get(url + "&fmt=ttml", null);
+            if (Texts.isEmpty(res)) return null;
 
             String head = res.trim();
             if (head.startsWith("<?xml") || head.startsWith("<tt")) {
                 LyricFetcher.Bundle ttml = Ttml.parse(res, withTranslation,
-                        Util.confInt(ConfKeys.WORD_TIMING_OFFSET, 0));
+                        Conf.getInt(ConfKeys.WORD_TIMING_OFFSET, 0));
                 if (ttml != null && !ttml.empty()) {
-                    Util.i("http ttml hit: " + base + " yrc=" + len(ttml.yrc));
+                    Logs.i("http ttml hit: " + base + " yrc=" + len(ttml.yrc));
                     return ttml;
                 }
-                Util.d("http ttml empty, fallback to json: " + base);
+                Logs.d("http ttml empty, fallback to json: " + base);
             }
 
             JSONObject o = new JSONObject(res);
@@ -63,13 +66,13 @@ public final class HttpSource {
                     HttpLyricApi.KEY_TRANSLATION, HttpLyricApi.KEY_TRANSLATED);
 
             if (b.empty()) {
-                Util.d("http source miss: " + base);
+                Logs.d("http source miss: " + base);
                 return null;
             }
-            Util.i("http source hit: " + base + " lrc=" + len(b.lrc) + " yrc=" + len(b.yrc));
+            Logs.i("http source hit: " + base + " lrc=" + len(b.lrc) + " yrc=" + len(b.yrc));
             return b;
         } catch (Throwable t) {
-            Util.logw("http source failed: " + baseUrl, t);
+            Logs.logw("http source failed: " + baseUrl, t);
             return null;
         }
     }
@@ -80,10 +83,10 @@ public final class HttpSource {
             Object v = o.opt(k);
             if (v instanceof JSONObject) {
                 String s = ((JSONObject) v).optString("lyric", "");
-                if (!Util.isEmpty(s)) return s;
+                if (!Texts.isEmpty(s)) return s;
             } else if (v instanceof String) {
                 String s = (String) v;
-                if (!Util.isEmpty(s)) return s;
+                if (!Texts.isEmpty(s)) return s;
             }
         }
         return null;
