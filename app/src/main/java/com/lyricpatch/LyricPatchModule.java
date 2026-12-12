@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.TextSwitcher;
 import android.widget.TextView;
 
+import java.io.File;
 import java.lang.reflect.Executable;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -245,7 +246,7 @@ public final class LyricPatchModule extends XposedModule {
      *  - 在 SystemUI 私有缓存写一个 90 秒内有效的标记，下一进程启动后模块直接变惰性，防崩溃循环；
      *  - 给模块 App 发广播，由它落日志、关总开关、发通知。
      */
-    private static void installCrashGuard() {
+    private void installCrashGuard() {
         if (sCrashGuardInstalled) return;
         sCrashGuardInstalled = true;
         try {
