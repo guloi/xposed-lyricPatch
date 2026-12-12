@@ -1,12 +1,12 @@
 package com.lyricpatch.source;
 
-import com.lyricpatch.lib.Util;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import com.lyricpatch.core.Texts;
 
 /**
  * 把其他“真逐字”格式转成 ROM 认的网易云 yrc。
@@ -37,7 +37,7 @@ public final class WordFormats {
 
     /** @return 识别不出来返回 null */
     public static Result convert(String raw) {
-        if (Util.isEmpty(raw)) return null;
+        if (Texts.isEmpty(raw)) return null;
         if (isLyricify(raw)) return convertLyricify(raw);
         if (isEnhancedLrc(raw)) return convertEnhancedLrc(raw);
         return null;
@@ -195,7 +195,7 @@ public final class WordFormats {
     }
 
     private static void append(StringBuilder lrc, StringBuilder yrc, long lineStart,
-                              List<long[]> syl, List<String> texts) {
+                               List<long[]> syl, List<String> texts) {
         long begin = Math.max(0L, syl.get(0)[0]);
         long end = begin;
         StringBuilder text = new StringBuilder();
