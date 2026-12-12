@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
