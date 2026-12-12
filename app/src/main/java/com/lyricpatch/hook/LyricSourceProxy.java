@@ -1,7 +1,10 @@
 package com.lyricpatch.hook;
 
+import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Texts;
+
 import com.lyricpatch.lib.ConfKeys;
-import com.lyricpatch.lib.Util;
 import com.lyricpatch.source.LyricFetcher;
 import com.lyricpatch.source.TranslationSource;
 
@@ -59,7 +62,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                 sourceClass = Class.forName(CLS_SOURCE, false, cl);
                 parserClass = Class.forName(CLS_PARSER, false, cl);
             } catch (Throwable t) {
-                Util.e("proxy fail @load classes", t);
+                Logs.e("proxy fail @load classes", t);
                 return null;
             }
 
@@ -67,7 +70,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                 sParseLyricText = parserClass.getMethod("parseLyricText", String.class);
                 sParseLyrics = parserClass.getMethod("parseLyrics", JSONObject.class);
             } catch (Throwable t) {
-                Util.e("proxy fail @parser methods", t);
+                Logs.e("proxy fail @parser methods", t);
                 return null;
             }
 
@@ -84,7 +87,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             } catch (Throwable t) {
                 sCueCtor = null;
                 sLyricsCtor = null;
-                Util.w("Cue/Lyrics 构造器拿不到，翻译重贴关掉", t);
+                Logs.w("Cue/Lyrics 构造器拿不到，翻译重贴关掉", t);
             }
 
             ClassLoader target = sourceClass.getClassLoader();
@@ -94,12 +97,12 @@ public final class LyricSourceProxy implements InvocationHandler {
                 sSource = Proxy.newProxyInstance(target, new Class<?>[]{sourceClass},
                         new LyricSourceProxy());
             } catch (Throwable t) {
-                Util.e("proxy fail @newProxyInstance", t);
+                Logs.e("proxy fail @newProxyInstance", t);
                 return null;
             }
-            Util.i("LyricSource proxy 就绪 (rewrite=" + (sCueCtor != null) + ")");
+            Logs.i("LyricSource proxy 就绪 (rewrite=" + (sCueCtor != null) + ")");
         } catch (Throwable t) {
-            Util.e("create LyricSource proxy failed", t);
+            Logs.e("create LyricSource proxy failed", t);
         }
         return sSource;
     }
@@ -121,7 +124,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             return Proxy.newProxyInstance(target, new Class<?>[]{sourceClass},
                     new Wrapper(original));
         } catch (Throwable t) {
-            Util.logw("wrap source failed", t);
+            Logs.logw("wrap source failed", t);
             return original;
         }
     }
@@ -137,7 +140,7 @@ public final class LyricSourceProxy implements InvocationHandler {
      * 这样即使我们没匹配到同一份歌词，也能借到别人的逐字。
      */
     public static Object mergeWords(Object lyrics, String yrc) {
-        if (lyrics == null || Util.isEmpty(yrc)) return null;
+        if (lyrics == null || Texts.isEmpty(yrc)) return null;
         if (sCueCtor == null || sLyricsCtor == null || sWordCtor == null) return null;
 
         try {
@@ -179,10 +182,10 @@ public final class LyricSourceProxy implements InvocationHandler {
             }
 
             if (matched == 0) return null;
-            Util.d("mergeWords: " + matched + "/" + out.size() + " 行贴上了逐字");
+            Logs.d("mergeWords: " + matched + "/" + out.size() + " 行贴上了逐字");
             return sLyricsCtor.newInstance(out, field(lyrics, "mUnsyncedLyrics"));
         } catch (Throwable t) {
-            Util.logw("mergeWords failed", t);
+            Logs.logw("mergeWords failed", t);
             return null;
         }
     }
@@ -213,7 +216,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                 String tr = readString(cue, "translatedText");
                 List<?> words = readList(cue, "words");
 
-                if ((words == null || words.isEmpty()) && !Util.isEmpty(text) && hasSungText(text)) {
+                if ((words == null || words.isEmpty()) && !Texts.isEmpty(text) && hasSungText(text)) {
                     long next = i + 1 < cues.size()
                             ? readLong(cues.get(i + 1), "timestampMs") : ts + 4000L;
                     long gap = Math.max(600L, next - ts);
@@ -228,7 +231,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                     //  ROM 的逐字自绘本身不带跑马灯，长句会显示不全 ——
                     //  这一点已经由 LyricScroll 在 onDraw 外面补上了，所以这个闸门
                     //  现在只是兼容老配置 / 想让短句才有动画时用，建议留 0。
-                    int maxChars = Util.confInt(ConfKeys.WORD_TIMING_MAX_CHARS, 0);
+                    int maxChars = Conf.getInt(ConfKeys.WORD_TIMING_MAX_CHARS, 0);
                     if (maxChars > 0 && chars > maxChars) {
                         out.put(ts, sCueCtor.newInstance(ts, text, tr, words));
                         continue;
@@ -242,10 +245,10 @@ public final class LyricSourceProxy implements InvocationHandler {
             }
 
             if (made == 0) return lyrics;
-            Util.d("estimateWords: " + made + "/" + out.size() + " 行估算了逐字");
+            Logs.d("estimateWords: " + made + "/" + out.size() + " 行估算了逐字");
             return sLyricsCtor.newInstance(out, field(lyrics, "mUnsyncedLyrics"));
         } catch (Throwable t) {
-            Util.logw("estimateWords failed", t);
+            Logs.logw("estimateWords failed", t);
             return null;
         }
     }
@@ -301,7 +304,7 @@ public final class LyricSourceProxy implements InvocationHandler {
      */
     private static List<Object> spreadWords(String text, long start, long end) {
         List<Object> out = new ArrayList<>();
-        if (Util.isEmpty(text) || sWordCtor == null) return out;
+        if (Texts.isEmpty(text) || sWordCtor == null) return out;
 
         int total = 0;
         for (int off = 0; off < text.length(); ) {
@@ -366,7 +369,7 @@ public final class LyricSourceProxy implements InvocationHandler {
     public static Object fetchValues(String title, String artist, String album, long durationMs,
                                     String pkg, String mediaId, boolean enhanced) {
         try {
-            if (Util.isEmpty(title)) return null;
+            if (Texts.isEmpty(title)) return null;
             LyricFetcher.Bundle bundle = LyricFetcher.resolve(title, artist, album,
                     durationMs, pkg, mediaId);
             if (bundle == null) return null;
@@ -377,7 +380,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             lyrics = attachTranslations(lyrics, bundle.tlyric);
             return lyrics;
         } catch (Throwable t) {
-            Util.logw("fetchValues failed", t);
+            Logs.logw("fetchValues failed", t);
             return null;
         }
     }
@@ -436,7 +439,7 @@ public final class LyricSourceProxy implements InvocationHandler {
 
     /** 开关 + 判定一起：hide_instrumental 开着且确实是纯音乐才藏 */
     public static boolean shouldHideInstrumental(Object lyrics) {
-        return Util.confBool(ConfKeys.HIDE_INSTRUMENTAL, true) && looksInstrumental(lyrics);
+        return Conf.bool(ConfKeys.HIDE_INSTRUMENTAL, true) && looksInstrumental(lyrics);
     }
 
     /** 给 ROM 的“空歌词”：非 null 会短路源链，但一个字都不显示 */
@@ -471,8 +474,8 @@ public final class LyricSourceProxy implements InvocationHandler {
             String name = method.getName();
             Object track = firstArg(args);
             // 每次源调用都会进来，只在 verbose 下打，而且同一个方法名 3 秒最多一条
-            if (Util.isVerbose() && Util.allow("wrap.invoke:" + name, 3000L)) {
-                Util.v("wrap.invoke: " + name);
+            if (Logs.isVerbose() && Logs.allow("wrap.invoke:" + name, 3000L)) {
+                Logs.v("wrap.invoke: " + name);
             }
 
             if ("fetch".equals(name) || "fetchEnhanced".equals(name)) {
@@ -481,18 +484,18 @@ public final class LyricSourceProxy implements InvocationHandler {
                 try {
                     original = method.invoke(inner, args);
                 } catch (Throwable t) {
-                    Util.logw("wrapped source failed", t);
+                    Logs.logw("wrapped source failed", t);
                 }
 
                 if (shouldHideInstrumental(original)) {
-                    Util.d("wrap(" + name + "): 原源返回的是纯音乐，不出词");
+                    Logs.d("wrap(" + name + "): 原源返回的是纯音乐，不出词");
                     return emptyLyrics();
                 }
                 if (hasWords(original)) return original;
 
                 Object ours = fetch(track, enhanced);
                 if (ours != null) {
-                    Util.d("wrap(" + name + "): 用我们的逐字结果替换"
+                    Logs.d("wrap(" + name + "): 用我们的逐字结果替换"
                             + (original == null ? "（原源 null）" : "（原源无逐字）"));
                     return ours;
                 }
@@ -511,11 +514,11 @@ public final class LyricSourceProxy implements InvocationHandler {
     public Object invoke(Object proxy, Method method, Object[] args) {
         String name = method.getName();
         if ("fetch".equals(name)) {
-            Util.v("proxy.fetch");
+            Logs.v("proxy.fetch");
             return fetch(firstArg(args), false);
         }
         if ("fetchEnhanced".equals(name)) {
-            Util.v("proxy.fetchEnhanced");
+            Logs.v("proxy.fetchEnhanced");
             return fetch(firstArg(args), true);
         }
         if ("toString".equals(name)) return "LyricPatchSource";
@@ -523,8 +526,8 @@ public final class LyricSourceProxy implements InvocationHandler {
         if ("equals".equals(name)) return proxy == firstArg(args);
 
         // 未知方法：不静默，打出来（以前这里直接 return null，会导致“源看起来在，但从不工作”）
-        if (Util.allow("unexpected:" + name, 60000L)) {
-            Util.w("proxy: unexpected method '" + name + "' "
+        if (Logs.allow("unexpected:" + name, 60000L)) {
+            Logs.w("proxy: unexpected method '" + name + "' "
                     + (method.getReturnType() == null ? "" : method.getReturnType().getSimpleName())
                     + " -> null");
         }
@@ -547,25 +550,25 @@ public final class LyricSourceProxy implements InvocationHandler {
             String mediaId = str(track, "mediaId");
             long duration = lng(track, "durationMs");
 
-            if (Util.isEmpty(title)) {
-                Util.i("skip(no title): pkg=" + pkg + " mediaId=" + mediaId);
+            if (Texts.isEmpty(title)) {
+                Logs.i("skip(no title): pkg=" + pkg + " mediaId=" + mediaId);
                 return null;
             }
 
             // 白名单/黑名单：拦掉 B 站、视频 App 之类把视频标题当歌名的情况
-            if (!Util.pkgAllowed(pkg)) {
+            if (!Texts.pkgAllowed(pkg)) {
                 // 这里必须返回“空歌词”而不是 null：
                 // null 会让 ROM 继续试内置 Apple/LrcLib 源，那两个源不认识白名单，
                 // 照样会把视频标题当成歌名配上词（白名单就形同虚设）。
                 Object empty = emptyLyrics();
-                if (Util.allow("skip-pkg:" + pkg, 60000L)) {
-                    Util.i("skip(not whitelisted): pkg=" + pkg + " title=" + title
+                if (Logs.allow("skip-pkg:" + pkg, 60000L)) {
+                    Logs.i("skip(not whitelisted): pkg=" + pkg + " title=" + title
                             + " block=" + (empty != null));
                 }
                 return empty;
             }
-            if (Util.allow("track:" + mediaId + title, 3000L)) {
-                Util.i((enhanced ? "track(E): " : "track: ")
+            if (Logs.allow("track:" + mediaId + title, 3000L)) {
+                Logs.i((enhanced ? "track(E): " : "track: ")
                         + "title=" + title + " | artist=" + artist + " | album=" + album
                         + " | dur=" + duration + " | pkg=" + pkg + " | mediaId=" + mediaId);
             }
@@ -573,20 +576,20 @@ public final class LyricSourceProxy implements InvocationHandler {
             LyricFetcher.Bundle bundle =
                     LyricFetcher.resolve(title, artist, album, duration, pkg, mediaId);
             if (bundle == null) {
-                Util.i((enhanced ? "miss(E): " : "miss: ")
+                Logs.i((enhanced ? "miss(E): " : "miss: ")
                         + title + " / " + artist + " dur=" + duration + " pkg=" + pkg);
                 return null;
             }
 
             Object lyrics = build(bundle, enhanced);
             if (lyrics == null) {
-                Util.w("parse failed: " + title);
+                Logs.w("parse failed: " + title);
                 return null;
             }
 
             // 纯音乐：直接给 ROM 一份空歌词，源链短路、状态栏不出字
             if (shouldHideInstrumental(lyrics)) {
-                Util.i("instrumental, 不出词: " + title);
+                Logs.i("instrumental, 不出词: " + title);
                 return emptyLyrics();
             }
 
@@ -596,29 +599,29 @@ public final class LyricSourceProxy implements InvocationHandler {
             // 诊断：拿到 tlyric 但解析后一行翻译都没贴上，就是时间轴对不上
             int cues = cueCount(lyrics);
             int translated = translatedCount(lyrics);
-            if (Util.isDebug()) {
-                Util.d((enhanced ? "parsed(E): " : "parsed: ") + title
+            if (Logs.isDebug()) {
+                Logs.d((enhanced ? "parsed(E): " : "parsed: ") + title
                         + " cues=" + cues + " translated=" + translated
                         + " (bundle tl=" + len(bundle.tlyric) + ")");
             }
             if (translated == 0 && len(bundle.tlyric) > 0) {
-                Util.w("tlyric 拿到了但一行都没贴上（±1s 内对不上）: " + title);
+                Logs.w("tlyric 拿到了但一行都没贴上（±1s 内对不上）: " + title);
             }
             if (!enhanced) {
-                Util.i("hit: " + title + " / " + artist
+                Logs.i("hit: " + title + " / " + artist
                         + " lrc=" + len(bundle.lrc)
                         + " yrc=" + len(bundle.yrc)
                         + " tl=" + len(bundle.tlyric));
             }
             // 逐字轮没有 word timing 就返回 null，让 ROM 走行级那一轮
             if (enhanced && !hasWordTiming(lyrics)) {
-                Util.d("enhanced: 无逐字，回退行级 (bundle yrc="
+                Logs.d("enhanced: 无逐字，回退行级 (bundle yrc="
                         + (bundle.yrc == null ? 0 : bundle.yrc.length()) + ")");
                 return null;
             }
             return lyrics;
         } catch (Throwable t) {
-            Util.logw("fetch failed", t);
+            Logs.logw("fetch failed", t);
             return null;
         }
     }
@@ -634,13 +637,13 @@ public final class LyricSourceProxy implements InvocationHandler {
             if (sLyricsCtor == null) return null;
             sEmptyLyrics = sLyricsCtor.newInstance(new TreeMap<Long, Object>(), null);
         } catch (Throwable t) {
-            Util.logw("create empty lyrics failed", t);
+            Logs.logw("create empty lyrics failed", t);
         }
         return sEmptyLyrics;
     }
 
     private static Object build(LyricFetcher.Bundle bundle, boolean enhanced) throws Exception {
-        if (Util.isEmpty(bundle.lrc) && Util.isEmpty(bundle.yrc)) return null;
+        if (Texts.isEmpty(bundle.lrc) && Texts.isEmpty(bundle.yrc)) return null;
 
         JSONObject json = new JSONObject();
         json.put("lrc", new JSONObject().put("lyric", nz(bundle.lrc)));
@@ -678,7 +681,7 @@ public final class LyricSourceProxy implements InvocationHandler {
      * 实在对不上但行数一致时按行号硬对。已有翻译的行不动。
      */
     private static Object attachTranslations(Object lyrics, String tlyric) {
-        if (lyrics == null || Util.isEmpty(tlyric)) return lyrics;
+        if (lyrics == null || Texts.isEmpty(tlyric)) return lyrics;
         if (sCueCtor == null || sLyricsCtor == null) return lyrics;
 
         try {
@@ -704,7 +707,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                 String tr = readString(cue, "translatedText");
                 List<?> words = readList(cue, "words");
 
-                if (!Util.isEmpty(tr)) {
+                if (!Texts.isEmpty(tr)) {
                     existing++;
                 } else {
                     int best = nearestIndex(tlTimes, used, ts);
@@ -726,15 +729,15 @@ public final class LyricSourceProxy implements InvocationHandler {
                             readString(cue, "text"), tlTexts.get(i), readList(cue, "words")));
                 }
                 matched = cues.size();
-                Util.d("attach: index fallback " + matched + " lines");
+                Logs.d("attach: index fallback " + matched + " lines");
             }
 
             if (matched == 0 && existing == 0) {
-                Util.w("attach: 0/" + cues.size() + " 未能在 ±" + MATCH_WINDOW_MS + "ms 内对上");
+                Logs.w("attach: 0/" + cues.size() + " 未能在 ±" + MATCH_WINDOW_MS + "ms 内对上");
                 return lyrics;
             }
 
-            Util.d("attach: matched=" + matched + " existing=" + existing
+            Logs.d("attach: matched=" + matched + " existing=" + existing
                     + " total=" + cues.size());
 
             TreeMap<Long, Object> out = new TreeMap<>();
@@ -743,7 +746,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             }
             return sLyricsCtor.newInstance(out, field(lyrics, "mUnsyncedLyrics"));
         } catch (Throwable t) {
-            Util.logw("attach translations failed", t);
+            Logs.logw("attach translations failed", t);
             return lyrics;
         }
     }

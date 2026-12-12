@@ -1,8 +1,10 @@
 package com.lyricpatch.hook;
 
+import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Logs;
+
 import android.os.SystemClock;
 import com.lyricpatch.lib.ConfKeys;
-import com.lyricpatch.lib.Util;
 import android.view.View;
 import android.widget.TextView;
 
@@ -147,8 +149,8 @@ public final class LyricScroll {
                 if (pos > 0 && first > 0) already = Math.max(0L, pos - first);
                 st.startAt = now - already;
                 STATES.put(view, st);
-                if (Util.isDebug() && Util.allow("scroll-line:" + text, 1000L)) {
-                    Util.d("word scroll: 新行 text=" + (int) textWidth + "px > view="
+                if (Logs.isDebug() && Logs.allow("scroll-line:" + text, 1000L)) {
+                    Logs.d("word scroll: 新行 text=" + (int) textWidth + "px > view="
                             + width + "px, 需滚 " + (int) (textWidth - width) + "px: "
                             + brief(text));
                 }
@@ -215,11 +217,11 @@ public final class LyricScroll {
         long now = SystemClock.uptimeMillis();
         if (sConfAt != 0 && now - sConfAt < 3000L) return;
         sConfAt = now;
-        sConfOn = Util.confBool(ConfKeys.WORD_SCROLL, true);
-        sConfFollow = Util.confBool(ConfKeys.WORD_SCROLL_FOLLOW, true);
-        sConfStartPct = Math.min(95, Math.max(0, Util.confInt(ConfKeys.WORD_SCROLL_START_PCT, 0)));
-        sConfSpeed = Math.max(0, Util.confInt(ConfKeys.WORD_SCROLL_SPEED, 0));
-        sConfDelay = Math.max(0, Util.confInt(ConfKeys.WORD_SCROLL_DELAY, 500));
+        sConfOn = Conf.bool(ConfKeys.WORD_SCROLL, true);
+        sConfFollow = Conf.bool(ConfKeys.WORD_SCROLL_FOLLOW, true);
+        sConfStartPct = Math.min(95, Math.max(0, Conf.getInt(ConfKeys.WORD_SCROLL_START_PCT, 0)));
+        sConfSpeed = Math.max(0, Conf.getInt(ConfKeys.WORD_SCROLL_SPEED, 0));
+        sConfDelay = Math.max(0, Conf.getInt(ConfKeys.WORD_SCROLL_DELAY, 500));
     }
 
     private static synchronized boolean resolve(Class<?> type) {
@@ -233,7 +235,7 @@ public final class LyricScroll {
         sWordPos = find(type, "mWordPositionMs");   // 可选的：拿不到就当 0
 
         boolean ok = sText != null && sWords != null && sTextWidth != null && sRtl != null;
-        if (!ok) Util.w("LyricTextView 字段缺失，逐字长句滚动不可用");
+        if (!ok) Logs.w("LyricTextView 字段缺失，逐字长句滚动不可用");
         return ok;
     }
 

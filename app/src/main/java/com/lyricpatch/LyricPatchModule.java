@@ -1,5 +1,9 @@
 package com.lyricpatch;
 
+import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Texts;
+
 import android.content.Context;
 import android.content.Intent;
 import com.lyricpatch.hook.LyricScroll;
@@ -7,7 +11,6 @@ import com.lyricpatch.hook.LyricStyle;
 import com.lyricpatch.hook.LyricSourceProxy;
 import com.lyricpatch.lib.ConfKeys;
 import com.lyricpatch.lib.Version;
-import com.lyricpatch.lib.Util;
 import com.lyricpatch.source.LyricFetcher;
 import android.graphics.Canvas;
 import android.os.Handler;
@@ -96,7 +99,7 @@ public final class LyricPatchModule extends XposedModule {
 
             sClassLoader = cl;
             installCrashGuard();
-            Util.refreshEnabledSoon();
+            Conf.refreshEnabledSoon();
             install(cl, null);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "hook failed", t);
@@ -111,7 +114,7 @@ public final class LyricPatchModule extends XposedModule {
             final Object source = LyricSourceProxy.get(cl);
             if (source == null) {
                 // 这一条必须看得见：代理没造出来 = 本次只会剩 ROM 自带的源
-                Util.w("我们的 LyricSource 没造出来，本次只剩 ROM 自带源");
+                Logs.w("我们的 LyricSource 没造出来，本次只剩 ROM 自带源");
             }
 
             mount(create, chain -> {
@@ -123,7 +126,7 @@ public final class LyricPatchModule extends XposedModule {
                 boolean emptySetting = setting == null || setting.trim().isEmpty();
 
                 // 入口先打一条：只要钩子被调到就能看到，不看后面成不成
-                if (Util.isDebug()) {
+                if (Logs.isDebug()) {
                     log(Log.DEBUG, TAG, "create: enter setting='" + brief(setting) + "'", null);
                 }
 
@@ -152,7 +155,7 @@ public final class LyricPatchModule extends XposedModule {
                     log(Log.WARN, TAG, "create: 插入我们的源失败", t);
                 }
 
-                if (Util.isDebug()) {
+                if (Logs.isDebug()) {
                     log(Log.DEBUG, TAG, "create: total=" + out.size()
                             + " ours=" + (src != null), null);
                 }
@@ -168,9 +171,9 @@ public final class LyricPatchModule extends XposedModule {
             // 签名一变这里一眼就能看出来
             try {
                 Class<?> factory = Class.forName(CLS_FACTORY, false, cl);
-                Util.w("LyricSourceFactory 实际方法: " + methodSignatures(factory));
+                Logs.w("LyricSourceFactory 实际方法: " + methodSignatures(factory));
             } catch (Throwable ignored) {
-                Util.w("连 " + CLS_FACTORY + " 都找不到");
+                Logs.w("连 " + CLS_FACTORY + " 都找不到");
             }
         }
     }
@@ -222,19 +225,19 @@ public final class LyricPatchModule extends XposedModule {
 
         // 一行把当前配置和钩子数说完，排查时先看这条
         try {
-            log(Log.INFO, TAG, "ready: hooks=" + sHooks.size() + ", " + Util.summary(), null);
+            log(Log.INFO, TAG, "ready: hooks=" + sHooks.size() + ", " + Logs.summary(), null);
         } catch (Throwable ignored) {
             // 配置读不到不影响出词
         }
 
         // hook 都装上了，告诉 App 侧“我活着”：设置页那个「已启用」就是看这个
-        Util.startReporting(VERSION);
+        Conf.startReporting(VERSION);
 
         // 配置保存后立刻重取当前这首歌，翻译 / 源 / 逐字设置不用等下一首
-        Util.setConfChangedListener(() -> {
-            Util.refreshEnabled();
+        Conf.setChangedListener(() -> {
+            Conf.refreshEnabled();
             // 用户手动打开总开关：清掉崩溃保护标记，立刻恢复
-            if (Util.confBool(ConfKeys.ENABLED, true)) Util.clearCrashMarker();
+            if (Conf.bool(ConfKeys.ENABLED, true)) Conf.clearCrashMarker();
             requestConfRefresh();
         });
     }
@@ -273,8 +276,8 @@ public final class LyricPatchModule extends XposedModule {
     }
 
     private static void reportCrash(Thread thread, Throwable error) {
-        if (!Util.confBool(ConfKeys.CRASH_GUARD, true)) return;
-        Context ctx = Util.context();
+        if (!Conf.bool(ConfKeys.CRASH_GUARD, true)) return;
+        Context ctx = Conf.context();
         if (ctx == null) return;
         try {
             File marker = new File(ctx.getCacheDir(), "lyricpatch_systemui_crash");
@@ -308,7 +311,7 @@ public final class LyricPatchModule extends XposedModule {
         // 总开关关掉（或刚崩过处于保护期）时所有钩子都直接放行：模块等于没装
         final XposedInterface.Hooker original = hooker;
         XposedInterface.Hooker guarded = chain -> {
-            if (!Util.enabled()) return chain.proceed();
+            if (!Conf.enabled()) return chain.proceed();
             return original.intercept(chain);
         };
         hooker = guarded;
@@ -318,7 +321,7 @@ public final class LyricPatchModule extends XposedModule {
         if (prev != null) {
             try {
                 handle = prev.replaceHook(hooker);
-                if (Util.isDebug()) {
+                if (Logs.isDebug()) {
                     log(Log.DEBUG, TAG, "replaced " + shortName(origin), null);
                 }
             } catch (Throwable t) {
@@ -359,7 +362,7 @@ public final class LyricPatchModule extends XposedModule {
                 Class<?> type = Class.forName(name, false, cl);
                 for (Method m : type.getDeclaredMethods()) {
                     if (m.getParameterCount() != 0) continue;
-                    if (deoptimize(m)) Util.i("deoptimize " + type.getSimpleName() + "#" + m.getName());
+                    if (deoptimize(m)) Logs.i("deoptimize " + type.getSimpleName() + "#" + m.getName());
                 }
             } catch (Throwable ignored) {
                 // 类名对不上就算了
@@ -433,7 +436,7 @@ public final class LyricPatchModule extends XposedModule {
     public boolean onHotReloading(XposedModuleInterface.HotReloadingParam param) {
         try {
             log(Log.INFO, TAG, "hot reloading: v" + VERSION, null);
-            Util.stopReporting();
+            Conf.stopReporting();
         } catch (Throwable ignored) {
             // 幂等；摘接收器失败也得让框架继续
         }
@@ -518,7 +521,7 @@ public final class LyricPatchModule extends XposedModule {
                         Object track = args != null && !args.isEmpty() ? args.get(0) : null;
                         Object ours = LyricSourceProxy.fetchFor(track, enhanced);
                         if (ours != null) {
-                            if (Util.isDebug()) {
+                            if (Logs.isDebug()) {
                                 log(Log.DEBUG, TAG, "source(" + type.getSimpleName() + ")"
                                         + (enhanced ? "#fetchEnhanced" : "#fetch")
                                         + ": 无逐字，用我们的结果替换", null);
@@ -641,7 +644,7 @@ public final class LyricPatchModule extends XposedModule {
             long now = android.os.SystemClock.uptimeMillis();
             if (now - sLastDrawErrorAt > 5000L) {
                 sLastDrawErrorAt = now;
-                Util.logw("ROM onDraw 抛异常，跳过这一帧", t);
+                Logs.logw("ROM onDraw 抛异常，跳过这一帧", t);
             }
             return null;
         }
@@ -665,15 +668,15 @@ public final class LyricPatchModule extends XposedModule {
         Method update = findMethod(controller, "updateCurrentSession");
         if (update == null) update = findMethod(controller, "selectActiveSession");
         if (update == null) {
-            Util.w("config changed, no refresh method on LyricViewController");
+            Logs.w("config changed, no refresh method on LyricViewController");
             return;
         }
         try {
             update.setAccessible(true);
             update.invoke(controller);
-            Util.d("config changed, refreshed current lyrics");
+            Logs.d("config changed, refreshed current lyrics");
         } catch (Throwable t) {
-            Util.logw("refresh current lyrics failed", t);
+            Logs.logw("refresh current lyrics failed", t);
         }
     }
 
@@ -729,14 +732,14 @@ public final class LyricPatchModule extends XposedModule {
 
             // 清之前先看看里面到底有没有东西（getText 和自绘字段 mText 都算）
             String before = subtitleText(ts.getCurrentView());
-            if (Util.isEmpty(before)) before = subtitleText(ts.getNextView());
+            if (Texts.isEmpty(before)) before = subtitleText(ts.getNextView());
 
             silence(ts.getCurrentView());
             silence(ts.getNextView());
             ts.setVisibility(View.GONE);
 
             // 只在意「真的擦掉了东西」的时候打日志，平时不吵
-            if (!Util.isEmpty(before) && Util.isDebug()) {
+            if (!Texts.isEmpty(before) && Logs.isDebug()) {
                 log(Log.DEBUG, TAG, "cleared subtitle: '" + brief(before) + "'", null);
             }
         } catch (Throwable t) {
@@ -838,12 +841,12 @@ public final class LyricPatchModule extends XposedModule {
 
                 // 顺手把 SystemUI 的 Context 递过去：配置就是靠它走 provider 读的
                 Object ctx = readField(self, "mContext");
-                if (ctx instanceof Context) Util.setContext((Context) ctx);
+                if (ctx instanceof Context) Conf.setContext((Context) ctx);
 
                 boolean noTranslation = translated == null
                         || translated.toString().trim().isEmpty();
 
-                if (Util.isDebug()) {
+                if (Logs.isDebug()) {
                     log(Log.DEBUG, TAG, "holder: lyric=" + brief(text)
                             + " | tl=" + brief(translated), null);
                 }
@@ -855,7 +858,7 @@ public final class LyricPatchModule extends XposedModule {
 
                 Object result = chain.proceed();
 
-                if (Util.isDebug()) {
+                if (Logs.isDebug()) {
                     maybeDumpContainer(self);
                 }
 
@@ -863,7 +866,7 @@ public final class LyricPatchModule extends XposedModule {
                 maybeInjectWordTiming(self);
 
                 // ② 这一行没翻译 & 机翻也没给出来 → 干脆不显示（hide_empty_translation）
-                if (noTranslation && Util.confBool(ConfKeys.HIDE_EMPTY_TRANSLATION, true)) {
+                if (noTranslation && Conf.bool(ConfKeys.HIDE_EMPTY_TRANSLATION, true)) {
                     clearSubtitle(readField(self, "mOverlayLyricViewHolder"));
                     clearSubtitle(readField(self, "mInlineLyricViewHolder"));
                 }
@@ -883,7 +886,7 @@ public final class LyricPatchModule extends XposedModule {
             }
             if (subtitle != null) {
                 mount(subtitle, chain -> {
-                    if (!Util.confBool(ConfKeys.HIDE_TRANSLATION_ALWAYS, false)) return chain.proceed();
+                    if (!Conf.bool(ConfKeys.HIDE_TRANSLATION_ALWAYS, false)) return chain.proceed();
                     List<?> args = chain.getArgs();
                     if (args == null || args.size() < 2) return chain.proceed();
                     return chain.proceed(new Object[]{args.get(0), null});
@@ -954,7 +957,7 @@ public final class LyricPatchModule extends XposedModule {
      */
     private void maybeInjectWordTiming(Object self) {
         if (self == null) return;
-        if (!Util.confBool(ConfKeys.AUTO_WORD_TIMING, true)) return;
+        if (!Conf.bool(ConfKeys.AUTO_WORD_TIMING, true)) return;
 
         Object lyrics = readField(self, "mCurrentLyrics");
         if (lyrics == null || LyricSourceProxy.resultHasWords(lyrics)) return;
@@ -964,8 +967,8 @@ public final class LyricPatchModule extends XposedModule {
 
         // 白名单：只给指定 App 注入（避免把 B 站视频标题当歌名）
         String pkg = callString(mc, "getPackageName");
-        if (!Util.pkgAllowed(pkg)) {
-            if (Util.isDebug()) {
+        if (!Texts.pkgAllowed(pkg)) {
+            if (Logs.isDebug()) {
                 log(Log.DEBUG, TAG, "inject 跳过（不在白名单）: pkg=" + pkg, null);
             }
             return;
@@ -974,7 +977,7 @@ public final class LyricPatchModule extends XposedModule {
         String title = metaString(mc, "android.media.metadata.TITLE");
         String artist = metaString(mc, "android.media.metadata.ARTIST");
         long dur = metaLong(mc, "android.media.metadata.DURATION");
-        if (Util.isEmpty(title)) return;
+        if (Texts.isEmpty(title)) return;
 
         final String key = title + "|" + artist + "|" + dur;
         if (key.equals(sInjectedKey) || sInjecting) return;
@@ -997,7 +1000,7 @@ public final class LyricPatchModule extends XposedModule {
                 Object target = null;
 
                 // ① 先做“估算逐字”：纯本地、毫秒级，不会把歌词拖慢
-                if (Util.confBool("estimate_word_timing", true)) {
+                if (Conf.bool("estimate_word_timing", true)) {
                     target = LyricSourceProxy.estimateWords(base);
                     if (target != null) {
                         log(Log.DEBUG, TAG, "inject: 估算逐字（本地即时） (" + fTitle + ")", null);
@@ -1005,9 +1008,9 @@ public final class LyricPatchModule extends XposedModule {
                 }
 
                 // ② 想要真逐字再联网（默关闭，避免显示慢）
-                if (Util.confBool("prefer_network_word_timing", false)) {
+                if (Conf.bool("prefer_network_word_timing", false)) {
                     String yrc = LyricFetcher.wordTimingOnly(fTitle, fArtist, fDur, null);
-                    if (!Util.isEmpty(yrc)) {
+                    if (!Texts.isEmpty(yrc)) {
                         Object merged = LyricSourceProxy.mergeWords(base, yrc);
                         if (merged != null) target = merged;
                     }
@@ -1193,10 +1196,10 @@ public final class LyricPatchModule extends XposedModule {
 
     private static String machineMode() {
         // 兼容 2.1 那两个布尔开关
-        if (Util.confBool("prefer_source_translation", false)) return MODE_SOURCE;
-        if (Util.confBool("disable_machine_translation", false)) return MODE_OFF;
+        if (Conf.bool("prefer_source_translation", false)) return MODE_SOURCE;
+        if (Conf.bool("disable_machine_translation", false)) return MODE_OFF;
 
-        String mode = Util.conf(ConfKeys.MACHINE_TRANSLATION, MODE_SOURCE).toLowerCase(Locale.ROOT);
+        String mode = Conf.get(ConfKeys.MACHINE_TRANSLATION, MODE_SOURCE).toLowerCase(Locale.ROOT);
         if (MODE_SOURCE.equals(mode)) return MODE_SOURCE;
         if (MODE_OFF.equals(mode)) return MODE_OFF;
         return MODE_AUTO;

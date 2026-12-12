@@ -1,5 +1,8 @@
 package com.lyricpatch.hook;
 
+import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.Logs;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -33,7 +36,6 @@ import android.widget.TextSwitcher;
 import android.widget.TextView;
 
 import com.lyricpatch.lib.ConfKeys;
-import com.lyricpatch.lib.Util;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -132,26 +134,26 @@ public final class LyricStyle {
     }
 
     private static void loadSnapshot() {
-        boolean custom = Util.confBool(ConfKeys.CUSTOM_FONT, false);
-        int weight = Math.max(100, Math.min(900, Util.confInt(ConfKeys.FONT_WEIGHT, 400)));
-        String stamp = Util.conf(ConfKeys.FONT_STAMP, "");
-        String lineAnim = Util.conf(ConfKeys.LYRIC_LINE_ANIM, "fade");
-        int animMs = Math.max(80, Math.min(1200, Util.confInt(ConfKeys.LYRIC_ANIM_MS, 260)));
-        boolean appear = Util.confBool(ConfKeys.LYRIC_APPEAR, true);
-        String highlight = Util.conf(ConfKeys.WORD_HIGHLIGHT, "off");
-        String customAnims = Util.conf(ConfKeys.CUSTOM_ANIMS, "");
-        int color1 = parseColor(Util.conf(ConfKeys.HIGHLIGHT_COLOR_1, "#8A6CFF"), 0xFF8A6CFF);
-        int color2 = parseColor(Util.conf(ConfKeys.HIGHLIGHT_COLOR_2, "#E9A8FF"), 0xFFE9A8FF);
-        int pulse = Math.max(0, Math.min(60, Util.confInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
+        boolean custom = Conf.bool(ConfKeys.CUSTOM_FONT, false);
+        int weight = Math.max(100, Math.min(900, Conf.getInt(ConfKeys.FONT_WEIGHT, 400)));
+        String stamp = Conf.get(ConfKeys.FONT_STAMP, "");
+        String lineAnim = Conf.get(ConfKeys.LYRIC_LINE_ANIM, "fade");
+        int animMs = Math.max(80, Math.min(1200, Conf.getInt(ConfKeys.LYRIC_ANIM_MS, 260)));
+        boolean appear = Conf.bool(ConfKeys.LYRIC_APPEAR, true);
+        String highlight = Conf.get(ConfKeys.WORD_HIGHLIGHT, "off");
+        String customAnims = Conf.get(ConfKeys.CUSTOM_ANIMS, "");
+        int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#8A6CFF"), 0xFF8A6CFF);
+        int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#E9A8FF"), 0xFFE9A8FF);
+        int pulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
         sGradient = new int[]{color1, color2};
         sPulsePercent = pulse;
-        sBgMode = Util.conf(ConfKeys.LYRIC_BG, "off");
+        sBgMode = Conf.get(ConfKeys.LYRIC_BG, "off");
         sBgColors = new int[]{
-                parseColor(Util.conf(ConfKeys.LYRIC_BG_COLOR_1, "#000000"), 0xFF000000),
-                parseColor(Util.conf(ConfKeys.LYRIC_BG_COLOR_2, "#000000"), 0xFF000000),
+                parseColor(Conf.get(ConfKeys.LYRIC_BG_COLOR_1, "#000000"), 0xFF000000),
+                parseColor(Conf.get(ConfKeys.LYRIC_BG_COLOR_2, "#000000"), 0xFF000000),
         };
-        sBgAlpha = Math.max(0, Math.min(100, Util.confInt(ConfKeys.LYRIC_BG_ALPHA, 30)));
-        sBgRadius = Math.max(0, Math.min(24, Util.confInt(ConfKeys.LYRIC_BG_RADIUS, 12)));
+        sBgAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.LYRIC_BG_ALPHA, 30)));
+        sBgRadius = Math.max(0, Math.min(24, Conf.getInt(ConfKeys.LYRIC_BG_RADIUS, 12)));
 
         Typeface font = sFont;
         String fontKey = sFontKey;
@@ -179,7 +181,7 @@ public final class LyricStyle {
     }
 
     private static Typeface loadFont(String stamp) {
-        Context ctx = Util.context();
+        Context ctx = Conf.context();
         if (ctx == null) return null;
         try {
             File dir = new File(ctx.getCacheDir(), "lyricpatch_font");
@@ -207,10 +209,10 @@ public final class LyricStyle {
                 }
             }
             Typeface tf = Typeface.createFromFile(f);
-            Util.i("lyric font loaded: " + stamp.hashCode());
+            Logs.i("lyric font loaded: " + stamp.hashCode());
             return tf;
         } catch (Throwable t) {
-            Util.logw("load lyric font failed", t);
+            Logs.logw("load lyric font failed", t);
             return null;
         }
     }

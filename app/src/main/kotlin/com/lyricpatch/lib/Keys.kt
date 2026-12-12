@@ -3,7 +3,7 @@ package com.lyricpatch.lib
 /**
  * lyricpatch.json 里所有键的声明处。
  *
- * 模块侧（Java）读的是同一批字符串，改键名时要同步 Util / LyricScroll 里的字面量。
+ * 模块侧（Java）读的是同一批字符串，改键名时要同步 core/Conf 与 LyricScroll 里的字面量。
  */
 object ConfKeys {
     const val PROVIDERS = "providers"
