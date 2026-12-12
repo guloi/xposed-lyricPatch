@@ -34,8 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
@@ -114,7 +116,7 @@ fun SliderRow(
                 modifier = Modifier.bouncyClick { editing = true },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+                border = BorderStroke(2.dp, edgeColor(MaterialTheme.colorScheme.primary)),
             ) {
                 Text(
                     display,
@@ -341,8 +343,8 @@ private fun Dial(
     ) {
         val track = MaterialTheme.colorScheme.surfaceVariant
         val active = MaterialTheme.colorScheme.primary
-        // 描边用 onSurfaceVariant：比 outline 更亮，暗色卡片上一眼能看到
-        val outline = MaterialTheme.colorScheme.onSurfaceVariant
+        // 边色从莫奈主色取：亮度提一档、色相偏一点，填充轨道和暗底上都看得出边界
+        val outline = edgeColor(active)
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 9.dp.toPx()
             // 描边要看得出来：2dp、不透明
@@ -409,4 +411,17 @@ private fun Dial(
             )
         }
     }
+}
+
+/**
+ * 从主色取一个更亮、色相稍偏的描边色。
+ * 这样在暗色卡片上（轨道是暗的）和已填充的轨道上（底色就是主色）都能看清边界。
+ */
+private fun edgeColor(base: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(base.toArgb(), hsv)
+    hsv[0] = (hsv[0] + 10f) % 360f
+    hsv[1] = (hsv[1] * 1.15f).coerceIn(0f, 1f)
+    hsv[2] = (hsv[2] + 0.3f).coerceIn(0f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }

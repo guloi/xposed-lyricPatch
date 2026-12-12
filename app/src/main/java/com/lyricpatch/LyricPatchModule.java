@@ -293,7 +293,7 @@ public final class LyricPatchModule extends XposedModule {
             intent.setPackage("com.lyricpatch");
             intent.putExtra("stack", stack.length() > 180_000 ? stack.substring(0, 180_000) : stack);
             intent.putExtra("thread", thread == null ? "" : thread.getName());
-            intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND | Intent.FLAG_RECEIVER_FOREGROUND);
+            intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
             ctx.sendBroadcast(intent);
         } catch (Throwable ignored) {
             // 广播发不出去也不能影响退出
