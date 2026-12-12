@@ -40,12 +40,20 @@ UI 层（`com.lyricpatch.ui` / `pages` / `lib`）保持 Kotlin + Compose 不变�
 ## 阶段
 
 - [x] 0. 建 rewrite 分支；CI 在 rewrite 分支只出构建产物、不覆盖发布；加 JVM 单测
-- [ ] 1. core 层重写（Conf / Logs / Net / Texts）+ 单测，迁移调用点
-- [ ] 2. source 层重写：取词调度、缓存键、翻译兜底
-- [ ] 3. 逐字层重写：LRC / yrc / TTML / 增强 LRC / Lyricify 解析与估算 + 单测
-- [ ] 4. hook 层逐行对照搬运 + 修已知问题
+- [x] 1. core 层重写（Conf / Logs / Net / Texts）+ 单测，迁移调用点
+- [x] 2. source 层重写：取词调度、缓存键、翻译兜底
+- [x] 3. 逐字层重写：LRC / yrc / TTML / 增强 LRC / Lyricify 解析与估算 + 单测
+- [x] 4. hook 层逐行对照搬运 + 修已知问题（`Util` 已删除，全部走 core）
 - [ ] 5. UI 层整理（不改变外观与动画）
 - [ ] 6. 真机验证 → 合并 master → 出正式版
+
+## 已完成（2026-12-13）
+
+- 新增 `core`：`Conf` / `Logs` / `Net` / `Texts`。
+- 重写 `Ttml` / `TranslationSource` / `WordTiming` / `WordFormats` / `LyricFetcher` / `HttpSource` / `Netease`(LRCLIB) / `QQMusic` / `Kugou`。
+- hook 层与模块入口迁到 `core`，删除旧 `lib/Util.java`（-900 行）。
+- 单测：`TextsTest` / `TtmlTest` / `TranslationSourceTest` / `WordTimingTest` / `WordFormatsTest`。
+- CI（rewrite 分支）：assembleRelease + testDebugUnitTest 全绿；产物在 Actions artifact。
 
 ## 验收
 
