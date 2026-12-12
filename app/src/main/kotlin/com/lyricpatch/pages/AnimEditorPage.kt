@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,19 +58,21 @@ import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
+import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 自定义动画的可视化编辑器：
- *  - 预览：一条示例歌词按当前参数循环播放，可以暂停、拖进度
- *  - 拖拽：在预览框里拖文字直接改 dx/dy；拖小圆点改轴心
- *  - 曲线：缓动函数画成曲线，选「自定义曲线」后拖两个控制点
- *  - 预览文字可以自己改，改完就按新文字播
+ * 自定义动画编辑器。
  *
- * 最后保存回 [CustomAnim]，JSON 里多一个 bezier 字段（easing = bezier 时生效）。
+ * 交互原则：预览固定在顶部、参数分页、保存按钮固定 —— 不用在一个很长的页面里来回滚。
+ *
+ *  - 预览：示例歌词循环播放，拖文字改位移、拖圆点改轴心
+ *  - 参数：位移 / 外观 / 时间 / 缓动 四页
+ *  - 缓动：曲线画全（按实际 y 范围缩放），拖控制点自动切到自定义曲线
  */
 @Composable
 fun AnimEditorPage(
@@ -92,8 +97,8 @@ fun AnimEditorPage(
     var playing by remember { mutableStateOf(true) }
     var loop by remember { mutableStateOf(true) }
     var progress by remember { mutableFloatStateOf(1f) }
+    var tab by remember { mutableStateOf(0) }
 
-    // 预览循环：按当前时长 / 延迟 / 缓动跑一遍，停 350ms 再从头
     LaunchedEffect(playing, ms, delayMs, easing, bezier, loop) {
         if (!playing) return@LaunchedEffect
         while (true) {
@@ -111,206 +116,220 @@ fun AnimEditorPage(
                 playing = false
                 break
             }
-            kotlinx.coroutines.delay(350)
+            kotlinx.coroutines.delay(320)
         }
     }
 
-    val scroll = rememberScrollState()
     Column(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 500.dp)
-                .verticalScroll(scroll),
-        ) {
-            Text("编辑动画", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("名字") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-            )
-            Spacer(Modifier.height(10.dp))
+        AnimationPreview(
+            text = previewText,
+            dx = dx, dy = dy, scale = scale, alpha = alpha, rotation = rotation,
+            pivotX = pivotX, pivotY = pivotY, easing = easing, bezier = bezier,
+            progress = progress,
+            onOffsetStart = {
+                playing = false
+                progress = 0f
+            },
+            onOffset = { ndx, ndy ->
+                dx = ndx.coerceIn(-100f, 100f)
+                dy = ndy.coerceIn(-100f, 100f)
+            },
+            onOffsetEnd = {
+                progress = 1f
+                playing = true
+            },
+            onPivotStart = {
+                playing = false
+                progress = 0f
+            },
+            onPivot = { px, py ->
+                pivotX = px.coerceIn(0f, 100f)
+                pivotY = py.coerceIn(0f, 100f)
+            },
+            onPivotEnd = {
+                progress = 1f
+                playing = true
+            },
+        )
 
-            AnimationPreview(
-                text = previewText,
-                dx = dx, dy = dy, scale = scale, alpha = alpha, rotation = rotation,
-                pivotX = pivotX, pivotY = pivotY,
-                easing = easing, bezier = bezier, progress = progress,
-                onOffsetStart = {
-                    playing = false
-                    progress = 0f
-                },
-                onOffset = { ndx, ndy ->
-                    dx = ndx.coerceIn(-100f, 100f)
-                    dy = ndy.coerceIn(-100f, 100f)
-                },
-                onOffsetEnd = {
-                    progress = 1f
-                    playing = true
-                },
-                onPivotStart = {
-                    playing = false
-                    progress = 0f
-                },
-                onPivot = { px, py ->
-                    pivotX = px.coerceIn(0f, 100f)
-                    pivotY = py.coerceIn(0f, 100f)
-                },
-                onPivotEnd = {
-                    progress = 1f
-                    playing = true
-                },
-            )
-
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BouncyTextButton(onClick = { playing = !playing }) {
-                    Text(if (playing) "暂停" else "播放")
-                }
-                BouncyTextButton(onClick = {
-                    progress = 0f
-                    playing = true
-                }) { Text("重播") }
-                BouncyTextButton(onClick = { loop = !loop }) {
-                    Text(if (loop) "循环：开" else "循环：关")
-                }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BouncyTextButton(onClick = { playing = !playing }) {
+                Text(if (playing) "暂停" else "播放")
             }
-            Slider(
-                value = progress,
-                onValueChange = {
-                    playing = false
-                    progress = it
-                },
-                valueRange = 0f..1f,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            BouncyTextButton(onClick = {
+                progress = 0f
+                playing = true
+            }) { Text("重播") }
+            BouncyTextButton(onClick = { loop = !loop }) {
+                Text(if (loop) "循环：开" else "循环：关")
+            }
+        }
+        Slider(
+            value = progress,
+            onValueChange = {
+                playing = false
+                progress = it
+            },
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = previewText,
                 onValueChange = { previewText = it },
                 label = { Text("预览文字") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
-            Text(
-                "在预览框里拖文字改位移，拖小圆点改轴心；下面滑杆也能精调。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("名字") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+        )
+        Spacer(Modifier.height(6.dp))
 
-            Spacer(Modifier.height(8.dp))
-            SliderRow(
-                "左右位移", "相对自身宽度，负数往左",
-                dx.roundToInt(), -100f..100f, 39, "${dx.roundToInt()}%",
-            ) { dx = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "上下位移", "相对自身高度，负数往上",
-                dy.roundToInt(), -100f..100f, 39, "${dy.roundToInt()}%",
-            ) { dy = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "起始缩放", "进场时的大小，100% 为原尺寸",
-                scale.roundToInt(), 40f..160f, 119, "${scale.roundToInt()}%",
-            ) { scale = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "起始透明度", "0% 从全透明淡入",
-                alpha.roundToInt(), 0f..100f, 99, "${alpha.roundToInt()}%",
-            ) { alpha = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "旋转", "起始角度，负数逆时针",
-                rotation.roundToInt(), -30f..30f, 59, "${rotation.roundToInt()}°",
-            ) { rotation = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "时长", "这条动画自己的时长",
-                ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
-            ) { ms = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "延迟", "换行后等多久再开始",
-                delayMs.roundToInt(), 0f..600f, 29, "${delayMs.roundToInt()}ms",
-            ) { delayMs = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "轴心 X", "缩放 / 旋转围绕的水平位置",
-                pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
-            ) { pivotX = it.toFloat() }
-            RowDivider()
-            SliderRow(
-                "轴心 Y", "缩放 / 旋转围绕的垂直位置",
-                pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
-            ) { pivotY = it.toFloat() }
-
-            Spacer(Modifier.height(10.dp))
-            Text("缓动曲线", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (easing == "bezier") "拖两个控制点改曲线，x 必须在 0~1，y 可以过冲。"
-                else "选一个预设；点「自定义曲线」后可以拖控制点。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 2.dp),
-            ) {
-                EASING_OPTIONS.forEach { (value, label) ->
-                    val selected = easing == value
-                    BouncyTextButton(
-                        onClick = {
-                            easing = value
-                            if (value == "bezier" && bezier.size != 4) {
-                                bezier = listOf(0.4f, 0f, 0.2f, 1f)
-                            }
-                        },
-                    ) {
-                        Text(
-                            label,
-                            color = if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+        val tabs = listOf("位移", "外观", "时间", "缓动")
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+        ) {
+            tabs.forEachIndexed { index, label ->
+                BouncyTextButton(onClick = { tab = index }) {
+                    Text(
+                        label,
+                        color = if (tab == index) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-            Spacer(Modifier.height(6.dp))
-            EasingCurve(
-                easing = easing,
-                bezier = bezier,
-                progress = progress,
-                enabled = easing == "bezier",
-                onBezier = { b -> bezier = b },
-            )
-
-            Spacer(Modifier.height(12.dp))
         }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 150.dp, max = 320.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            when (tab) {
+                0 -> {
+                    SliderRow(
+                        "左右位移", "相对自身宽度，负数往左",
+                        dx.roundToInt(), -100f..100f, 39, "${dx.roundToInt()}%",
+                    ) { dx = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "上下位移", "相对自身高度，负数往上",
+                        dy.roundToInt(), -100f..100f, 39, "${dy.roundToInt()}%",
+                    ) { dy = it.toFloat() }
+                    Text(
+                        "预览框里直接拖文字也能改这两项。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+                1 -> {
+                    SliderRow(
+                        "起始缩放", "进场时的大小，100% 为原尺寸",
+                        scale.roundToInt(), 40f..160f, 119, "${scale.roundToInt()}%",
+                    ) { scale = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "起始透明度", "0% 从全透明淡入",
+                        alpha.roundToInt(), 0f..100f, 99, "${alpha.roundToInt()}%",
+                    ) { alpha = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "旋转", "起始角度，负数逆时针",
+                        rotation.roundToInt(), -30f..30f, 59, "${rotation.roundToInt()}°",
+                    ) { rotation = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "轴心 X", "缩放 / 旋转围绕的水平位置",
+                        pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
+                    ) { pivotX = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "轴心 Y", "缩放 / 旋转围绕的垂直位置",
+                        pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
+                    ) { pivotY = it.toFloat() }
+                }
+                2 -> {
+                    SliderRow(
+                        "时长", "这条动画自己的时长",
+                        ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
+                    ) { ms = it.toFloat() }
+                    RowDivider()
+                    SliderRow(
+                        "延迟", "换行后等多久再开始",
+                        delayMs.roundToInt(), 0f..600f, 29, "${delayMs.roundToInt()}ms",
+                    ) { delayMs = it.toFloat() }
+                }
+                else -> {
+                    Text(
+                        if (easing == "bezier") "拖两个控制点改曲线；x 必须在 0~1，y 可以过冲。"
+                        else "点一条预设，或在曲线上拖控制点自定义。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        EASING_OPTIONS.forEach { (value, label) ->
+                            val selected = easing == value
+                            BouncyTextButton(
+                                onClick = {
+                                    easing = value
+                                    if (value == "bezier" && bezier.size != 4) {
+                                        bezier = listOf(0.4f, 0f, 0.2f, 1f)
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    label,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    EasingCurve(
+                        easing = easing,
+                        bezier = bezier,
+                        progress = progress,
+                        onBezier = {
+                            bezier = it
+                            easing = "bezier"
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
         Spacer(Modifier.height(8.dp))
         Row {
             BouncyTextButton(onClick = onCancel) { Text("取消") }
-            Spacer(Modifier.size(8.dp))
+            Spacer(Modifier.width(8.dp))
             BouncyTextButton(
                 onClick = {
                     onSave(
                         anim.copy(
                             name = name.ifBlank { "自定义 ${anim.id}" },
-                            dx = dx,
-                            dy = dy,
-                            scale = scale,
-                            alpha = alpha,
-                            rotation = rotation,
-                            ms = ms.roundToInt(),
-                            delay = delayMs.roundToInt(),
-                            pivotX = pivotX,
-                            pivotY = pivotY,
+                            dx = dx, dy = dy, scale = scale, alpha = alpha,
+                            rotation = rotation, ms = ms.roundToInt(),
+                            delay = delayMs.roundToInt(), pivotX = pivotX, pivotY = pivotY,
                             easing = easing,
                             bezier = if (easing == "bezier") bezier else emptyList(),
                         ),
@@ -322,8 +341,123 @@ fun AnimEditorPage(
 }
 
 /**
- * 预览框：一条歌词按参数做进场动画；整框可拖（改位移），右下小圆点可拖（改轴心）。
+ * 叠加编辑 + 总体预览：勾选多条，看它们一起播放的效果；每条都能就地编辑。
  */
+@Composable
+fun StackEditorPage(
+    anims: List<CustomAnim>,
+    selected: List<Int>,
+    onToggle: (Int, Boolean) -> Unit,
+    onEdit: (CustomAnim) -> Unit,
+    onBack: () -> Unit,
+    onApply: () -> Unit,
+) {
+    val layers = selected.mapNotNull { id -> anims.firstOrNull { it.id == id } }
+    var playing by remember { mutableStateOf(true) }
+    var loop by remember { mutableStateOf(true) }
+    var progress by remember { mutableFloatStateOf(1f) }
+    var previewText by remember { mutableStateOf("这是一句预览歌词") }
+
+    val total = max(100, layers.maxOfOrNull { it.ms + it.delay } ?: 300)
+
+    LaunchedEffect(playing, total, loop, selected) {
+        if (!playing) return@LaunchedEffect
+        while (true) {
+            progress = 0f
+            val startAt = withFrameNanos { it }
+            while (true) {
+                val now = withFrameNanos { it }
+                val t = ((now - startAt) / 1_000_000f) / total
+                progress = t.coerceIn(0f, 1f)
+                if (t >= 1f) break
+            }
+            if (!loop) {
+                playing = false
+                break
+            }
+            kotlinx.coroutines.delay(320)
+        }
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        Text("叠加动画", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "勾选多条一起播：位移 / 旋转相加，缩放 / 透明度相乘，总时长取最长的一条。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+
+        CompoundPreview(
+            text = previewText,
+            layers = layers,
+            progress = progress,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BouncyTextButton(onClick = { playing = !playing }) {
+                Text(if (playing) "暂停" else "播放")
+            }
+            BouncyTextButton(onClick = {
+                progress = 0f
+                playing = true
+            }) { Text("重播") }
+            BouncyTextButton(onClick = { loop = !loop }) {
+                Text(if (loop) "循环：开" else "循环：关")
+            }
+        }
+        Slider(
+            value = progress,
+            onValueChange = {
+                playing = false
+                progress = it
+            },
+            valueRange = 0f..1f,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = previewText,
+            onValueChange = { previewText = it },
+            label = { Text("预览文字") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+        )
+
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+            items(anims, key = { it.id }) { anim ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SwitchRow(
+                            title = anim.name,
+                            subtitle = anim.summary(),
+                            checked = anim.id in selected,
+                            onCheckedChange = { on -> onToggle(anim.id, on) },
+                        )
+                    }
+                    BouncyTextButton(onClick = { onEdit(anim) }) { Text("编辑") }
+                }
+            }
+        }
+        if (layers.isEmpty()) {
+            Text(
+                "至少勾一条才有预览",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Row {
+            BouncyTextButton(onClick = onBack) { Text("返回") }
+            Spacer(Modifier.width(8.dp))
+            BouncyTextButton(onClick = onApply, enabled = layers.isNotEmpty()) {
+                Text("用这组叠加")
+            }
+        }
+    }
+}
+
+/** 单条预览框（可拖位移 / 轴心） */
 @Composable
 private fun AnimationPreview(
     text: String,
@@ -349,13 +483,12 @@ private fun AnimationPreview(
     val rest = 1f - e
     val startAlpha = (alpha / 100f).coerceIn(0f, 1f)
     val shownAlpha = (startAlpha + (1f - startAlpha) * e).coerceIn(0f, 1f)
-    // 停在起点时字可能是全透明的：编辑时给一点底，不然拖动看不到东西
     val alphaForEdit = if (progress < 0.02f) maxOf(shownAlpha, 0.35f) else shownAlpha
 
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(130.dp)
+            .height(120.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
     ) {
@@ -387,7 +520,6 @@ private fun AnimationPreview(
                 },
         )
 
-        // 整框拖动 = 改 dx / dy
         Box(
             Modifier
                 .fillMaxSize()
@@ -410,15 +542,11 @@ private fun AnimationPreview(
                         change.consume()
                         accX += drag.x
                         accY += drag.y
-                        onOffset(
-                            startX + accX / widthPx * 100f,
-                            startY + accY / heightPx * 100f,
-                        )
+                        onOffset(startX + accX / widthPx * 100f, startY + accY / heightPx * 100f)
                     }
                 },
         )
 
-        // 轴心手柄
         Box(
             Modifier
                 .offset {
@@ -449,31 +577,88 @@ private fun AnimationPreview(
                         change.consume()
                         accX += drag.x
                         accY += drag.y
-                        onPivot(
-                            startX + accX / widthPx * 100f,
-                            startY + accY / heightPx * 100f,
-                        )
+                        onPivot(startX + accX / widthPx * 100f, startY + accY / heightPx * 100f)
                     }
                 },
         )
     }
 }
 
+/** 叠加后的整体预览：每层按自己的时长 / 延迟 / 缓动算，再按引擎的规则合成 */
+@Composable
+private fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: Float) {
+    val total = max(100, layers.maxOfOrNull { it.ms + it.delay } ?: 300)
+    val time = progress * total
+
+    var dxSum = 0f
+    var dySum = 0f
+    var rotSum = 0f
+    var scaleMul = 1f
+    var alphaMul = 1f
+    for (layer in layers) {
+        val p = ((time - layer.delay) / layer.ms.toFloat()).coerceIn(0f, 1f)
+        val e = Easing.of(layer.easing, layer.bezier)(p)
+        val rest = 1f - e
+        dxSum += layer.dx / 100f * rest
+        dySum += layer.dy / 100f * rest
+        rotSum += layer.rotation * rest
+        scaleMul *= 1f + (layer.scale / 100f - 1f) * rest
+        val a = (layer.alpha / 100f + (1f - layer.alpha / 100f) * e).coerceIn(0f, 1f)
+        alphaMul *= a
+    }
+    val pivot = layers.firstOrNull()
+    val pivotX = (pivot?.pivotX ?: 50f) / 100f
+    val pivotY = (pivot?.pivotY ?: 50f) / 100f
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .height(120.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+    ) {
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+        val heightPx = with(LocalDensity.current) { maxHeight.toPx() }
+        Text(
+            text,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    translationX = dxSum * widthPx
+                    translationY = dySum * heightPx
+                    scaleX = scaleMul
+                    scaleY = scaleMul
+                    alpha = if (progress < 0.02f) maxOf(alphaMul, 0.35f) else alphaMul
+                    rotationZ = rotSum
+                    transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY.coerceIn(0f, 1f))
+                },
+        )
+        if (layers.isEmpty()) {
+            Text(
+                "没有勾选动画",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}
+
 /**
- * 缓动曲线：横轴时间、纵轴进度；自定义模式下两个控制点可以拖。
+ * 缓动曲线：按当前曲线的实际 y 范围缩放，过冲也能完整画出来；拖控制点即自定义。
  */
 @Composable
 private fun EasingCurve(
     easing: String,
     bezier: List<Float>,
     progress: Float,
-    enabled: Boolean,
     onBezier: (List<Float>) -> Unit,
 ) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     val latestSize = rememberUpdatedState(size)
     val latestBezier = rememberUpdatedState(bezier)
-    val latestEnabled = rememberUpdatedState(enabled)
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
     val handleColor = MaterialTheme.colorScheme.tertiary
@@ -481,7 +666,7 @@ private fun EasingCurve(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(170.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
             .onSizeChanged { size = it }
@@ -489,10 +674,6 @@ private fun EasingCurve(
                 var point = 0
                 detectDragGestures(
                     onDragStart = { pos ->
-                        if (!latestEnabled.value) {
-                            point = 0
-                            return@detectDragGestures
-                        }
                         val s = latestSize.value
                         if (s.width == 0 || s.height == 0) {
                             point = 0
@@ -504,7 +685,7 @@ private fun EasingCurve(
                         point = if (d1 <= d2) 1 else 2
                     },
                     onDrag = { change, _ ->
-                        if (!latestEnabled.value || point == 0) return@detectDragGestures
+                        if (point == 0) return@detectDragGestures
                         val s = latestSize.value
                         if (s.width == 0 || s.height == 0) return@detectDragGestures
                         change.consume()
@@ -522,39 +703,45 @@ private fun EasingCurve(
         Canvas(Modifier.fillMaxSize()) {
             val w = this.size.width
             val h = this.size.height
-            // 网格：0 / 0.5 / 1
-            for (i in 0..2) {
-                val gx = w * i / 2f
-                drawLine(grid.copy(alpha = 0.35f), Offset(gx, 0f), Offset(gx, h), 1f)
-                val gy = h * i / 2f
-                drawLine(grid.copy(alpha = 0.35f), Offset(0f, gy), Offset(w, gy), 1f)
-            }
+            val pad = 10.dp.toPx()
 
             val fn = Easing.of(easing, bezier)
+            val samples = (0..64).map { fn(it / 64f) }
+            val minY = minOf(0f, samples.minOrNull() ?: 0f)
+            val maxY = maxOf(1f, samples.maxOrNull() ?: 1f)
+            val span = (maxY - minY).coerceAtLeast(0.001f)
+
+            fun mapY(y: Float): Float = pad + (1f - (y - minY) / span) * (h - pad * 2)
+            fun mapX(x: Float): Float = pad + x * (w - pad * 2)
+
+            // 0 和 1 两条参考线
+            for (ref in floatArrayOf(0f, 1f)) {
+                val y = mapY(ref)
+                drawLine(grid.copy(alpha = 0.45f), Offset(0f, y), Offset(w, y), 1f)
+            }
+
             val path = Path()
-            val steps = 64
-            for (i in 0..steps) {
-                val x = i.toFloat() / steps
-                val y = fn(x).coerceIn(-0.4f, 1.4f)
-                val px = x * w
-                val py = (1f - y) * h
+            for (i in samples.indices) {
+                val px = mapX(i / 64f)
+                val py = mapY(samples[i])
                 if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
             }
             drawPath(path, line, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
 
-            // 当前进度点
-            val py = (1f - fn(progress).coerceIn(-0.4f, 1.4f)) * h
-            drawCircle(line.copy(alpha = 0.85f), radius = 4.dp.toPx(), center = Offset(progress * w, py))
+            val dotY = mapY(fn(progress).coerceIn(minY, maxY))
+            drawCircle(
+                line.copy(alpha = 0.85f),
+                radius = 4.dp.toPx(),
+                center = Offset(mapX(progress), dotY),
+            )
 
-            if (enabled) {
-                val b = bezierOr(bezier)
-                val p1 = Offset(b[0] * w, (1f - b[1]) * h)
-                val p2 = Offset(b[2] * w, (1f - b[3]) * h)
-                drawLine(line.copy(alpha = 0.3f), Offset(0f, h), p1, 1.5f)
-                drawLine(line.copy(alpha = 0.3f), Offset(w, 0f), p2, 1.5f)
-                drawCircle(handleColor, radius = 7.dp.toPx(), center = p1)
-                drawCircle(handleColor, radius = 7.dp.toPx(), center = p2)
-            }
+            val b = bezierOr(bezier)
+            val p1 = Offset(mapX(b[0]), mapY(b[1].coerceIn(minY, maxY)))
+            val p2 = Offset(mapX(b[2]), mapY(b[3].coerceIn(minY, maxY)))
+            drawLine(line.copy(alpha = 0.3f), Offset(mapX(0f), mapY(0f)), p1, 1.5f)
+            drawLine(line.copy(alpha = 0.3f), Offset(mapX(1f), mapY(1f)), p2, 1.5f)
+            drawCircle(handleColor, radius = 7.dp.toPx(), center = p1)
+            drawCircle(handleColor, radius = 7.dp.toPx(), center = p2)
         }
     }
 }

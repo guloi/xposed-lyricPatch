@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -30,6 +31,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.MotionDialog
 import com.lyricpatch.lib.RowDivider
@@ -69,6 +72,16 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
     var draft by remember { mutableStateOf<CustomAnim?>(null) }
     var jsonText by remember { mutableStateOf("") }
     var jsonError by remember { mutableStateOf<String?>(null) }
+    // 从列表进编辑器返回列表，从叠加页进编辑器返回叠加页
+    var afterEdit by remember { mutableStateOf(0) }
+    val stackSelected = remember {
+        mutableStateListOf<Int>().apply {
+            val raw = ConfigSession.raw(ConfKeys.LYRIC_LINE_ANIM)
+            if (raw.startsWith("custom:")) {
+                addAll(raw.removePrefix("custom:").split(",").mapNotNull { it.trim().toIntOrNull() })
+            }
+        }
+    }
 
     fun persist() {
         ConfigSession.set(CustomAnim.KEY, CustomAnim.encode(list.toList()))
@@ -132,15 +145,43 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                 draft?.let { anim ->
                     AnimEditorPage(
                         anim = anim,
-                        onCancel = { page = 0 },
+                        onCancel = { page = afterEdit },
                         onSave = { updated ->
                             val index = list.indexOfFirst { it.id == updated.id }
                             if (index >= 0) list[index] = updated else list.add(updated)
                             persist()
-                            page = 0
+                            page = afterEdit
                         },
                     )
                 }
+            }
+
+            3 -> {
+                StackEditorPage(
+                    anims = list.toList(),
+                    selected = stackSelected,
+                    onToggle = { id, on ->
+                        if (on) {
+                            if (id !in stackSelected) stackSelected.add(id)
+                        } else {
+                            stackSelected.remove(id)
+                        }
+                    },
+                    onEdit = { a ->
+                        draft = a
+                        afterEdit = 3
+                        page = 1
+                    },
+                    onBack = { page = 0 },
+                    onApply = {
+                        val ids = stackSelected.toList()
+                        ConfigSession.set(
+                            ConfKeys.LYRIC_LINE_ANIM,
+                            if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
+                        )
+                        page = 0
+                    },
+                )
             }
 
             2 -> {
@@ -212,6 +253,7 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                                 BouncyTextButton(
                                     onClick = {
                                         draft = anim
+                                        afterEdit = 0
                                         page = 1
                                     },
                                 ) { Text("编辑") }
@@ -227,11 +269,17 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     BouncyTextButton(
                         onClick = {
                             // 先只建草稿，保存时才进列表：点取消不该留下任何一条
                             draft = CustomAnim.default(CustomAnim.newId(list))
+                            afterEdit = 0
                             page = 1
                         },
                     ) { Text("新增") }
@@ -242,6 +290,9 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
                             page = 2
                         },
                     ) { Text("JSON") }
+                    BouncyTextButton(
+                        onClick = { page = 3 },
+                    ) { Text("叠加") }
                     BouncyTextButton(
                         onClick = { runCatching { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) } },
                     ) { Text("导入") }
