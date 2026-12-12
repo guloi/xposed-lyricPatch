@@ -4,7 +4,6 @@ import com.lyricpatch.lib.ConfKeys;
 import com.lyricpatch.lib.Util;
 import com.lyricpatch.source.LyricFetcher;
 import com.lyricpatch.source.TranslationSource;
-import com.lyricpatch.source.WordTiming;
 
 import org.json.JSONObject;
 
@@ -190,8 +189,8 @@ public final class LyricSourceProxy implements InvocationHandler {
 
     /**
      * 没有真逐字时，按行时长估算一份 words。
-     * 按字重（汉字/假名 2，其余 1）把估算出的演唱时长分完。
-     * 行间隙很长时只按字数估一个合理时长，不会把高亮拖到下一句。
+     * 新版算法：不再给每字固定步长，而是按字重（汉字/假名 2，其余 1）把整行时长恰好分完，
+     * 这样高亮会在下一行开始的瞬间正好扫完，不会提前跑完或拖到下一行。
      */
     public static Object estimateWords(Object lyrics) {
         if (lyrics == null || sCueCtor == null || sLyricsCtor == null || sWordCtor == null) {
@@ -217,11 +216,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                 if ((words == null || words.isEmpty()) && !Util.isEmpty(text)) {
                     long next = i + 1 < cues.size()
                             ? readLong(cues.get(i + 1), "timestampMs") : ts + 4000L;
-                    long gap = Math.max(600L, next - ts);
-                    // 两行之间可能有很长的间奏。如果整段都算作这一行的时长，
-                    // 估出来的逐字会一直拖到下一句；按字数估一个演唱时长并取较短者。
-                    long estimated = WordTiming.estimateLineMs(text);
-                    long lineDur = estimated > 0L ? Math.min(gap, estimated) : gap;
+                    long lineDur = Math.max(600L, next - ts);
                     int chars = text.codePointCount(0, text.length());
 
                     // 只有超过该字数的行才不估（0 = 不限）。
