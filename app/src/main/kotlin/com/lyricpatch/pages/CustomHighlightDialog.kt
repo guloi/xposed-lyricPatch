@@ -1,5 +1,7 @@
 package com.lyricpatch.pages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +61,7 @@ import com.lyricpatch.lib.rememberDialogMotion
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.ConfKeys
 import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /**
@@ -68,6 +72,7 @@ import kotlin.math.roundToInt
 @Composable
 fun CustomHighlightDialog(onDismiss: () -> Unit) {
     val motion = rememberDialogMotion(onDismiss)
+    val context = LocalContext.current
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
     var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#8A6CFF")) }
     var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#E9A8FF")) }
@@ -84,6 +89,7 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
     var pulsing by remember { mutableStateOf(false) }
     var pick1 by remember { mutableStateOf(false) }
     var pick2 by remember { mutableStateOf(false) }
+    var importError by remember { mutableStateOf<String?>(null) }
     var script by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT, "false") == "true") }
     var scriptCode by remember {
         mutableStateOf(
@@ -127,6 +133,75 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
             pulseT = 0f
             kotlinx.coroutines.delay(200)
             if (!pulsing) break
+        }
+    }
+
+    fun highlightJson(): String = JSONObject().apply {
+        put("gradient", gradient)
+        put("color1", color1)
+        put("color2", color2)
+        put("alpha", alpha)
+        put("pulse", pulse)
+        put("easing", easing)
+        put("bezier", JSONArray().apply { bezier.forEach { put(it.toDouble()) } })
+        put("exprs", JSONArray().apply { exprs.forEach { put(it) } })
+        put("exprMode", exprMode)
+        put("script", script)
+        put("scriptCode", scriptCode)
+    }.toString(2)
+
+    fun applyHighlight(text: String): Boolean {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return false
+        // 纯文本直接当脚本导入；JSON 则整套应用
+        if (!trimmed.startsWith("{")) {
+            scriptCode = trimmed
+            script = true
+            return true
+        }
+        return runCatching {
+            val o = JSONObject(trimmed)
+            gradient = o.optBoolean("gradient", gradient)
+            color1 = o.optString("color1", color1)
+            color2 = o.optString("color2", color2)
+            alpha = o.optInt("alpha", alpha).coerceIn(0, 100)
+            pulse = o.optInt("pulse", pulse).coerceIn(0, 60)
+            easing = o.optString("easing", easing)
+            o.optJSONArray("bezier")?.let { arr ->
+                bezier = (0 until arr.length()).map { arr.optDouble(it).toFloat() }
+            }
+            o.optJSONArray("exprs")?.let { arr ->
+                exprs = (0 until arr.length()).mapNotNull {
+                    arr.optString(it, "").takeIf { s -> s.isNotBlank() }
+                }.ifEmpty { listOf("t*t") }
+            }
+            exprMode = o.optString("exprMode", exprMode)
+            script = o.optBoolean("script", script)
+            scriptCode = o.optString("scriptCode", scriptCode)
+            true
+        }.getOrElse { false }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(highlightJson().toByteArray()) }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val text = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull()
+        if (text.isNullOrBlank() || !applyHighlight(text)) {
+            importError = "导入失败：需要高亮配置 JSON，或直接是脚本文本"
+        } else {
+            importError = null
+            persist()
         }
     }
 
@@ -322,8 +397,22 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                 )
             }
 
+            if (importError != null) {
+                Text(
+                    importError!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
             Spacer(Modifier.height(8.dp))
             Row {
+                BouncyTextButton(
+                    onClick = { runCatching { exportLauncher.launch("lyricpatch-highlight.json") } },
+                ) { Text("导出") }
+                BouncyTextButton(
+                    onClick = { runCatching { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) } },
+                ) { Text("导入") }
                 BouncyTextButton(onClick = { motion.close() }) { Text("完成") }
             }
         }
