@@ -702,7 +702,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                "LyricPatch v$version",
+                                "LyricPatch v$version($currentCode)",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.outline,
                                 textAlign = TextAlign.Center,
