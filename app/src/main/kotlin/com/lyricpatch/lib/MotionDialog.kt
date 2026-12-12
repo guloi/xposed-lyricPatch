@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,20 +51,36 @@ fun MotionDialog(
     ) {
         val view = LocalView.current
         LaunchedEffect(view) {
-            // 窗口别自己躲键盘，位置动画由下面的 imeBounce 负责
-            dialogWindowOf(view)?.run {
-                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-                // dim 固定 0：变暗由内容里的 scrim 负责，叠两层弹窗时关掉上层不会闪
-                setDimAmount(0f)
-                // 弹窗窗口默认被系统栏挤在“内容区”里，遮罩只能盖住状态栏下面那一块。
-                // 这里让窗口按整块屏幕布局，遮罩才能连状态栏、导航栏一起压暗；
-                // 里面的卡片再用 safeDrawing 内边距躲开系统栏，别被状态栏压住。
-                addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-                setLayout(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                )
+            // 弹窗的 window 不是一开始就有：Dialog 要等第一次组合之后才把窗口挂到 view 上，
+            // 这时候 dialogWindowOf(view) 还是 null。以前只取一次，经常取空，
+            // 结果就是窗口没被撑开、状态栏那一条永远不跟着变暗。
+            var window = dialogWindowOf(view)
+            var tries = 0
+            while (window == null && tries < 10) {
+                withFrameNanos { }
+                window = dialogWindowOf(view)
+                tries++
             }
+            if (window == null) return@LaunchedEffect
+
+            // 窗口别自己躲键盘，位置动画由下面的 imeBounce 负责
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+            // dim 固定 0：变暗由内容里的 scrim 负责，叠两层弹窗时关掉上层不会闪
+            window.setDimAmount(0f)
+            // 弹窗窗口默认被系统栏挤在“内容区”里，遮罩只能盖住状态栏下面那一块。
+            // 让窗口按整块屏幕布局，遮罩才能连状态栏、导航栏一起压暗；
+            // 里面的卡片再用 safeDrawing 内边距躲开系统栏，别被状态栏压住。
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            window.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+            )
+            // Compose 后面还可能再 setLayout 一次，等它画完再钉一遍
+            withFrameNanos { }
+            window.setLayout(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+            )
         }
         Box(Modifier.fillMaxSize()) {
             // 遮罩自己画：窗口 dim 固定 0，弹窗叠弹窗时关掉上层不会闪
