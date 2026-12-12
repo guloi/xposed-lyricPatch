@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
@@ -192,7 +192,7 @@ private fun CategoryCard(
 
 private fun iconOf(category: String): ImageVector = when (category) {
     "全部" -> TuneIcon
-    "歌词" -> Icons.Filled.List
+    "歌词" -> Icons.AutoMirrored.Filled.List
     "显示" -> Icons.Filled.Star
     "应用" -> Icons.Filled.Lock
     "动画" -> Icons.Filled.PlayArrow
