@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -491,7 +492,7 @@ public final class LyricSourceProxy implements InvocationHandler {
                     Logs.d("wrap(" + name + "): 原源返回的是纯音乐，不出词");
                     return emptyLyrics();
                 }
-                if (hasWords(original)) return original;
+                if (hasWords(original)) return fillTranslation(original, track);
 
                 Object ours = fetch(track, enhanced);
                 if (ours != null) {
@@ -499,7 +500,9 @@ public final class LyricSourceProxy implements InvocationHandler {
                             + (original == null ? "（原源 null）" : "（原源无逐字）"));
                     return ours;
                 }
-                return original;
+                // 我们没匹配到（比如播放器自带的歌词源命中了），但 ROM 那份没有翻译：
+                // 按当前歌曲信息再要一份翻译贴上去，不然状态栏第二行永远是空的。
+                return fillTranslation(original, track);
             }
 
             try {
@@ -539,6 +542,53 @@ public final class LyricSourceProxy implements InvocationHandler {
     }
 
     /** enhanced = true 表示 ROM 的逐字轮（fetchEnhanced） */
+    /** 翻译结果缓存：同一首歌 10 分钟内不重复请求（换歌才重新查） */
+    private static final Map<String, Object[]> TL_CACHE = new ConcurrentHashMap<>();
+    private static final long TL_TTL_MS = 10L * 60 * 1000;
+
+    /**
+     * ROM 自己（或播放器的源）给的歌词没有翻译时，按歌曲信息再要一份贴上去。
+     * 只在「一行翻译都没有」时动手，已有的翻译不动。
+     */
+    private static Object fillTranslation(Object lyrics, Object track) {
+        if (lyrics == null || track == null) return lyrics;
+        if (!Conf.bool(ConfKeys.TRANSLATION, true)) return lyrics;
+        if (translatedCount(lyrics) > 0) return lyrics;
+        try {
+            String title = str(track, "title");
+            if (Texts.isEmpty(title)) return lyrics;
+
+            // 中文歌不请求翻译，跟取词那边保持一致
+            if (Conf.bool(ConfKeys.SKIP_TRANSLATION_FOR_CHINESE, true)
+                    && Texts.looksChinese(cueText(lyrics))) {
+                return lyrics;
+            }
+
+            String artist = str(track, "artist");
+            String key = title + '\0' + artist + '\0' + lng(track, "durationMs");
+            long now = System.currentTimeMillis();
+            Object[] cached = TL_CACHE.get(key);
+            String tl;
+            if (cached != null && now - ((Long) cached[1]) < TL_TTL_MS) {
+                tl = (String) cached[0];
+            } else {
+                tl = TranslationSource.resolve(title, artist, str(track, "album"),
+                        lng(track, "durationMs"), str(track, "packageName"),
+                        str(track, "mediaId"), null);
+                if (TL_CACHE.size() > 64) TL_CACHE.clear();
+                TL_CACHE.put(key, new Object[]{tl, now});
+            }
+            if (Texts.isEmpty(tl)) return lyrics;
+
+            Object out = attachTranslations(lyrics, tl);
+            Logs.d("fill translation: " + title + " tl=" + tl.length());
+            return out;
+        } catch (Throwable t) {
+            Logs.logw("fill translation failed", t);
+            return lyrics;
+        }
+    }
+
     private static Object fetch(Object track, boolean enhanced) {
         try {
             if (track == null || Thread.currentThread().isInterrupted()) return null;

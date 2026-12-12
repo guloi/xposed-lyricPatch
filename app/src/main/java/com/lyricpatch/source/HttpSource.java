@@ -63,7 +63,7 @@ public final class HttpSource {
                     HttpLyricApi.KEY_ORIGINAL);
             b.yrc = pick(o, HttpLyricApi.KEY_YRC);
             if (withTranslation) b.tlyric = pick(o, HttpLyricApi.KEY_TLYRIC,
-                    HttpLyricApi.KEY_TRANSLATION, HttpLyricApi.KEY_TRANSLATED);
+                    HttpLyricApi.KEY_TRANSLATION, HttpLyricApi.KEY_TRANSLATED, "trans");
 
             if (b.empty()) {
                 Logs.d("http source miss: " + base);

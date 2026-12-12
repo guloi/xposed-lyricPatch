@@ -54,9 +54,18 @@ public final class TranslationSource {
         String order = Conf.get(ConfKeys.TRANSLATION_PROVIDERS, "netease");
         if (Texts.isEmpty(order)) return null;
 
+        List<String> providers = new ArrayList<>();
         for (String raw : order.split(",")) {
             String provider = raw.trim();
-            if (provider.isEmpty()) continue;
+            if (!provider.isEmpty() && !providers.contains(provider)) providers.add(provider);
+        }
+        // 配置里没写、但手里还有的内置源：配的源全都取不到时再试，避免一整类歌没翻译。
+        // 顺序放在最后，命中就用；用户显式配置的源永远优先。
+        for (String builtin : new String[]{"netease", "qq"}) {
+            if (!providers.contains(builtin)) providers.add(builtin);
+        }
+
+        for (String provider : providers) {
             if (Thread.currentThread().isInterrupted()) return null;
             try {
                 String rawTl = fetchOne(provider, title, artist, album, durationMs, pkg, mediaId);
@@ -130,7 +139,7 @@ public final class TranslationSource {
         if (!body.startsWith("{")) return body;    // 直接吐 LRC 也认
 
         String tl = HttpSource.pick(new JSONObject(body), HttpLyricApi.KEY_TLYRIC,
-                HttpLyricApi.KEY_TRANSLATION, HttpLyricApi.KEY_TRANSLATED);
+                HttpLyricApi.KEY_TRANSLATION, HttpLyricApi.KEY_TRANSLATED, "trans");
         return Texts.isEmpty(tl) ? null : tl;
     }
 
