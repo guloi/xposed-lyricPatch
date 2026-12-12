@@ -18,3 +18,7 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,MethodParameters
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# ---- 5. 体积 ----
+# 允许 R8 放宽访问权限，少生成一批 synthetic 访问器
+-allowaccessmodification

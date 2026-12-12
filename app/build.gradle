@@ -56,6 +56,11 @@ android {
         compose true
     }
 
+    // 只保留中文和默认资源，丢掉库里的其它语言翻译（resources.arsc 会小一截）
+    androidResources {
+        localeFilters += ['zh']
+    }
+
     signingConfigs {
         release {
             // CI 里由 workflow 把 secrets 解码到 app/lyricpatch.jks；
@@ -95,7 +100,18 @@ android {
     packaging {
         resources {
             excludes += ['/META-INF/{AL2.0,LGPL2.1}', 'META-INF/LICENSE*', 'META-INF/NOTICE*',
-                         'META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST']
+                         'META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST',
+                         // Kotlin 内建元数据只有反射才会用到，这里没人用
+                         'kotlin/**', 'DebugProbesKt.bin', 'META-INF/*.kotlin_module']
+        }
+        // 打包体积优先：dex 压缩进 APK（安装时会解出来，启动不受影响）。
+        // 默认是 stor 不压缩，classes.dex 体积就是 2MB 左右。
+        dex {
+            useLegacyPackaging = true
+        }
+        // 只留手机用的 arm 架构，去掉模拟器用的 x86 库
+        jniLibs {
+            excludes += ['lib/x86/**', 'lib/x86_64/**']
         }
     }
 
