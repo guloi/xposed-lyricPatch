@@ -582,12 +582,12 @@ public final class LyricPatchModule extends XposedModule {
                 Object result;
                 float dx = (scroll == null) ? 0f : scroll.dx;
                 if (dx == 0f) {
-                    result = chain.proceed();   // 短句/无逐字：ROM 原生逻辑
+                    result = safeProceed(chain);   // 短句/无逐字：ROM 原生逻辑
                 } else {
                     canvas.save();
                     canvas.translate(dx, 0f);
                     try {
-                        result = chain.proceed();
+                        result = safeProceed(chain);
                     } finally {
                         canvas.restore();
                     }
@@ -617,6 +617,26 @@ public final class LyricPatchModule extends XposedModule {
             log(Log.INFO, TAG, "hooked " + CLS_LYRIC_TEXT_VIEW + "#onDraw (长句滚动)", null);
         } catch (Throwable t) {
             log(Log.WARN, TAG, "hook LyricTextView failed", t);
+        }
+    }
+
+    private static volatile long sLastDrawErrorAt;
+
+    /**
+     * ROM 的 onDraw 自己也可能抛异常（例如逐字列表被清成 null 时 draw 还在跑）。
+     * 这时把这一帧吞掉、打一条限频日志，比让 SystemUI 整个崩掉强；
+     * 下一次换歌词 ROM 会重新塞好数据，画面自然恢复。
+     */
+    private static Object safeProceed(XposedInterface.Chain chain) {
+        try {
+            return chain.proceed();
+        } catch (Throwable t) {
+            long now = android.os.SystemClock.uptimeMillis();
+            if (now - sLastDrawErrorAt > 5000L) {
+                sLastDrawErrorAt = now;
+                Util.logw("ROM onDraw 抛异常，跳过这一帧", t);
+            }
+            return null;
         }
     }
 

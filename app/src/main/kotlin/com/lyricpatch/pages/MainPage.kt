@@ -1,8 +1,12 @@
 package com.lyricpatch.pages
 
 import android.app.ActivityOptions
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -42,6 +46,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.BottomBarActivity
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.ui.CrashGuardReceiver
 import com.lyricpatch.ui.SettingsActivity
 import com.lyricpatch.ui.SystemUiCrashStore
 import com.lyricpatch.ui.UiPrefs
@@ -224,10 +229,26 @@ fun MainPage(reloadKey: Int) {
         )
     }
 
-    // SystemUI 崩溃记录：打开 App 或从后台切回来时取一次并弹出来
+    // SystemUI 崩溃记录：打开 App、从后台切回来、或 App 开着时崩溃，都弹出来
     var crashLog by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(reloadKey) {
         crashLog = SystemUiCrashStore.take(context)
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context, intent: Intent) {
+                // 先回读配置：崩溃保护已经把总开关写关了
+                session.load()
+                crashLog = SystemUiCrashStore.take(context)
+            }
+        }
+        val filter = IntentFilter(CrashGuardReceiver.ACTION_LOGGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     crashLog?.let { text ->
         AlertDialog(

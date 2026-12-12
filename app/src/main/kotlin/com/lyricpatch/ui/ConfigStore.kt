@@ -82,7 +82,7 @@ object ConfigStore {
 
     /** 写回文件时的顺序（键名声明在 ConfKeys） */
     val ORDER = listOf(
-        ConfKeys.ENABLED, ConfKeys.CRASH_GUARD,
+        ConfKeys.ENABLED, ConfKeys.CRASH_GUARD, ConfKeys.CUSTOM_ANIMS,
         ConfKeys.PROVIDERS,
         ConfKeys.HIDE_INSTRUMENTAL,
         ConfKeys.TRANSLATION, ConfKeys.TRANSLATION_PROVIDERS, ConfKeys.MACHINE_TRANSLATION,
@@ -105,6 +105,7 @@ object ConfigStore {
     val DEFAULTS: Map<String, String> = linkedMapOf(
         ConfKeys.ENABLED to "true",
         ConfKeys.CRASH_GUARD to "true",
+        ConfKeys.CUSTOM_ANIMS to "[]",
         ConfKeys.PROVIDERS to "netease,lrclib",
         ConfKeys.HIDE_INSTRUMENTAL to "true",
         ConfKeys.TRANSLATION to "true",

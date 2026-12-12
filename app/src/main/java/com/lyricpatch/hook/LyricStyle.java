@@ -15,7 +15,14 @@ import android.view.ViewParent;
 import android.view.animation.AlphaAnimation;
 import android.view.animation.Animation;
 import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
+import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
+import android.view.animation.RotateAnimation;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.view.animation.ScaleAnimation;
 import android.view.animation.TranslateAnimation;
 import android.widget.TextSwitcher;
@@ -65,6 +72,8 @@ public final class LyricStyle {
     private static volatile int sAnimMs = 260;
     private static volatile boolean sAppear = true;
     private static volatile String sHighlight = "off";
+    /** 自定义行动画（JSON 数组），和行动画选择 custom:<id> 配合用 */
+    private static volatile String sCustomAnims = "";
     private static volatile Typeface sFont;
     private static volatile String sFontKey = "";
 
@@ -116,6 +125,7 @@ public final class LyricStyle {
         int animMs = Math.max(80, Math.min(1200, Util.confInt(ConfKeys.LYRIC_ANIM_MS, 260)));
         boolean appear = Util.confBool(ConfKeys.LYRIC_APPEAR, true);
         String highlight = Util.conf(ConfKeys.WORD_HIGHLIGHT, "off");
+        String customAnims = Util.conf(ConfKeys.CUSTOM_ANIMS, "");
 
         Typeface font = sFont;
         String fontKey = sFontKey;
@@ -138,6 +148,7 @@ public final class LyricStyle {
         sAnimMs = animMs;
         sAppear = appear;
         sHighlight = highlight;
+        sCustomAnims = customAnims;
         sLoaded = true;
     }
 
@@ -227,6 +238,10 @@ public final class LyricStyle {
         int ms = sAnimMs;
         boolean appear = sAppear;
         String key = style + "#" + ms + "#" + appear;
+        if (style.startsWith("custom:")) {
+            // 自定义动画的参数会改：把整份 JSON 的指纹放进 key，改完能立刻重建
+            key += "#" + sCustomAnims.hashCode();
+        }
         Animation in = SWITCHER_IN.get(ts);
         Animation out = SWITCHER_OUT.get(ts);
         // 也对比一下实际动画对象：ROM 有时会自己重设，得能盖回去
@@ -254,6 +269,11 @@ public final class LyricStyle {
      * 纯淡入也会叠一个很小的缩放，否则 alpha 看不出「弹」。
      */
     private static Animation buildAnim(boolean in, String style, int ms, boolean appear) {
+        if (style != null && style.startsWith("custom:")) {
+            Animation custom = buildCustomAnim(in, style);
+            if (custom != null) return custom;
+            style = "fade";
+        }
         AnimationSet set = new AnimationSet(true);
         set.setDuration(ms);
         set.setFillAfter(false);
@@ -285,6 +305,73 @@ public final class LyricStyle {
                     Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
         }
         return set;
+    }
+
+    /** 自定义动画：从 custom_anims 里按 id 找参数，找不到就退回淡入 */
+    private static Animation buildCustomAnim(boolean in, String style) {
+        try {
+            int id = Integer.parseInt(style.substring("custom:".length()).trim());
+            String raw = sCustomAnims;
+            if (raw == null || raw.isEmpty()) return null;
+            JSONArray array = new JSONArray(raw);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject entry = array.optJSONObject(i);
+                if (entry == null || entry.optInt("id", -1) != id) continue;
+                return buildCustom(in, entry);
+            }
+        } catch (Throwable ignored) {
+            // 解析不了就当没有
+        }
+        return null;
+    }
+
+    private static Animation buildCustom(boolean in, JSONObject entry) {
+        int duration = Math.max(80, Math.min(1200, entry.optInt("ms", 260)));
+        float dx = (float) entry.optDouble("dx", 0.0) / 100f;
+        float dy = (float) entry.optDouble("dy", 0.0) / 100f;
+        float scale = (float) entry.optDouble("scale", 94.0) / 100f;
+        float alpha = (float) entry.optDouble("alpha", 0.0) / 100f;
+        float rotation = (float) entry.optDouble("rotation", 0.0);
+        String easing = entry.optString("easing", "bounce");
+
+        AnimationSet set = new AnimationSet(true);
+        set.setDuration(duration);
+        set.setFillAfter(false);
+        set.setInterpolator(easingInterpolator(easing, in));
+        alpha = Math.max(0f, Math.min(1f, alpha));
+        scale = Math.max(0.3f, Math.min(1.6f, scale));
+
+        if (in) {
+            set.addAnimation(new AlphaAnimation(alpha, 1f));
+            set.addAnimation(translate(dx, dy, 0f, 0f));
+            set.addAnimation(new ScaleAnimation(
+                    scale, 1f, scale, 1f,
+                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+            if (rotation != 0f) {
+                set.addAnimation(new RotateAnimation(
+                        rotation, 0f,
+                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+            }
+        } else {
+            set.addAnimation(new AlphaAnimation(1f, Math.max(0f, alpha * 0.4f)));
+            set.addAnimation(translate(0f, 0f, -dx * 0.5f, -dy * 0.5f));
+            set.addAnimation(new ScaleAnimation(
+                    1f, 1.02f, 1f, 1.02f,
+                    Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+            if (rotation != 0f) {
+                set.addAnimation(new RotateAnimation(
+                        0f, -rotation * 0.5f,
+                        Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f));
+            }
+        }
+        return set;
+    }
+
+    private static Interpolator easingInterpolator(String easing, boolean in) {
+        if ("linear".equals(easing)) return new LinearInterpolator();
+        if ("decel".equals(easing)) return new DecelerateInterpolator();
+        if ("overshoot".equals(easing)) return new OvershootInterpolator(1.2f);
+        return new OvershootInterpolator(in ? 1.8f : 1.4f);
     }
 
     private static TranslateAnimation translate(float fromX, float fromY, float toX, float toY) {
@@ -354,7 +441,8 @@ public final class LyricStyle {
                 if (dt >= 0 && dt < 240L) {
                     float t = 1f - dt / 240f;
                     alpha = (int) (255f * (0.78f + 0.22f * t * t));
-                    view.postInvalidateDelayed(24L);
+                    // 只给还挂在窗口上的 View 排重绘：回收后的 View 再画会踩到 ROM 的空数据
+                    if (view.isAttachedToWindow()) view.postInvalidateDelayed(24L);
                 }
             }
             if (rtl) {

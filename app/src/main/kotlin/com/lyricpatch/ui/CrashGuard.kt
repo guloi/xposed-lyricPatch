@@ -64,6 +64,10 @@ class CrashGuardReceiver : BroadcastReceiver() {
                 SystemUiCrashStore.save(context, "时间：$at\n线程：$thread\n\n$stack")
                 disableModule(context)
                 notifyCrash(context, stack)
+                // 已经在 App 里的话立刻弹出来，不用等切后台再回来
+                runCatching {
+                    context.sendBroadcast(Intent(ACTION_LOGGED).setPackage(context.packageName))
+                }
             } finally {
                 pending.finish()
             }
@@ -117,6 +121,7 @@ class CrashGuardReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_CRASH = "com.lyricpatch.SYSTEMUI_CRASH"
+        const val ACTION_LOGGED = "com.lyricpatch.CRASH_LOGGED"
         const val EXTRA_STACK = "stack"
         const val EXTRA_THREAD = "thread"
         private const val CHANNEL = "crash_guard"

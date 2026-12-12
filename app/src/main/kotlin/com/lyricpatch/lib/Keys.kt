@@ -50,6 +50,9 @@ object ConfKeys {
     const val ENABLED = "enabled"
     const val CRASH_GUARD = "crash_guard"
 
+    /** 自定义行动画（JSON 数组） */
+    const val CUSTOM_ANIMS = "custom_anims"
+
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
 

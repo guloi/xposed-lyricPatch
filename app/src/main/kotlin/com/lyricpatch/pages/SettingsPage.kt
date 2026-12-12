@@ -34,6 +34,7 @@ import com.lyricpatch.lib.*
 import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.list.LOG_LEVELS
 import com.lyricpatch.lib.list.LYRIC_LINE_ANIM_OPTIONS
 import com.lyricpatch.lib.list.MACHINE_MODES
@@ -866,12 +867,23 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
 private fun LyricAnimSection(grid: Boolean) {
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
+    var customOpen by remember { mutableStateOf(false) }
+    val customAnims = CustomAnim.parse(ConfigSession.raw(CustomAnim.KEY))
+    val lineOptions = LYRIC_LINE_ANIM_OPTIONS +
+        customAnims.map { "custom:${it.id}" to "自定义·${it.name}" }
     val lineAnim = ConfigSession.raw(ConfKeys.LYRIC_LINE_ANIM).ifBlank { "fade" }
     ValueRow(
         title = "行切换动画",
         subtitle = "换行时的进出场效果",
-        value = LYRIC_LINE_ANIM_OPTIONS.firstOrNull { it.first == lineAnim }?.second ?: "淡入",
+        value = lineOptions.firstOrNull { it.first == lineAnim }?.second ?: "淡入",
         onClick = { pickLine = true },
+    )
+    RowDivider()
+    ValueRow(
+        title = "自定义动画",
+        subtitle = if (customAnims.isEmpty()) "可以自己调位移、缩放、透明度、旋转" else "${customAnims.size} 条自定义动画",
+        value = "编辑",
+        onClick = { customOpen = true },
     )
     RowDivider()
     val animMs = ConfigSession.number(ConfKeys.LYRIC_ANIM_MS, 260).coerceIn(120, 600)
@@ -903,11 +915,14 @@ private fun LyricAnimSection(grid: Boolean) {
     if (pickLine) {
         ChoiceDialog(
             title = "行切换动画",
-            options = LYRIC_LINE_ANIM_OPTIONS,
+            options = lineOptions,
             selected = lineAnim,
             onDismiss = { pickLine = false },
             onSelect = { ConfigSession.set(ConfKeys.LYRIC_LINE_ANIM, it) },
         )
+    }
+    if (customOpen) {
+        CustomAnimsDialog(onDismiss = { customOpen = false })
     }
     if (pickHighlight) {
         ChoiceDialog(
