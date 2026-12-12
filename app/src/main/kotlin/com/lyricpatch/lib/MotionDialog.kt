@@ -65,14 +65,15 @@ fun MotionDialog(
                 Surface(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        .fillMaxWidth()
+                        // 和之前 AlertDialog 的宽度接近：屏幕两边留白，别铺满
+                        .fillMaxWidth(0.72f)
                         .imeBounce()
                         .then(motion.modifier)
                         // 卡片范围里的空白点按不要漏到遮罩上，否则点卡片空处会误关闭
                         .pointerInput(Unit) { detectTapGestures { } },
                     shape = MaterialTheme.shapes.extraLarge,
+                    // 用基础 surface，不加 tonal elevation：弹窗底色和之前一样偏深
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 6.dp,
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),

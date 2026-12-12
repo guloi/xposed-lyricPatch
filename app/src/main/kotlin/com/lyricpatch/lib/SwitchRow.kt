@@ -3,6 +3,8 @@ package com.lyricpatch.lib
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -24,16 +26,19 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.UiPrefs
 
 /**
- * 整行可点的开关：拇指里带勾 / 叉，切换时图标旋转 + 弹一下，
- * 按住整行或按住开关本身，开关都会先缩一点再弹回来。
+ * 整行可点的开关：拇指里带勾 / 叉，切换时图标旋转 + 弹一下。
+ * 按住整行或按住开关 box 里的任何位置，整个开关先缩再弹回来。
  */
 @Composable
 fun SwitchRow(
@@ -46,8 +51,11 @@ fun SwitchRow(
     val switchInteraction = remember { MutableInteractionSource() }
     val rowPressed by rowInteraction.collectIsPressedAsState()
     val switchPressed by switchInteraction.collectIsPressedAsState()
-    // 点整行和直接点开关都算，弹动只画在开关上，行里的文字不跟着晃
-    val pressScale = rememberPressScale(rowPressed || switchPressed)
+    // 直接按开关时也算上：不依赖 Switch 内部是否发 press 事件，
+    // 自己给整个开关 box 旁路听一下按下 / 抬起
+    var areaPressed by remember { mutableStateOf(false) }
+    // 点整行、点开关 box 都算；弹动只画在开关上，行里的文字不跟着晃
+    val pressScale = rememberPressScale(rowPressed || switchPressed || areaPressed)
     // 切换时整个开关再弹一下
     val pop = rememberBouncePop(checked)
     // 「开关弹动」关掉时，普通开关就不做缩放，只保留颜色和拇指动画
@@ -74,54 +82,71 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(14.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            interactionSource = switchInteraction,
-            modifier = Modifier.graphicsLayer {
-                val scale = if (bounceSwitch) pressScale * pop else 1f
-                scaleX = scale
-                scaleY = scale
-            },
-            // 浅色底上未选中的轨道几乎看不见，补一圈描边
-            colors = SwitchDefaults.colors(
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-            ),
-            thumbContent = {
-                val progress by animateFloatAsState(
-                    targetValue = if (checked) 1f else 0f,
-                    animationSpec = bouncy(),
-                    label = "thumb-progress",
-                )
-                Box(Modifier.size(SwitchDefaults.IconSize)) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = null,
-                        // 拇指底色是 onPrimary（浅色主题下就是白），不显式上色会跟背景同为白
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            alpha = 1f - progress
-                            rotationZ = -90f * progress
-                            val scale = 0.6f + 0.4f * (1f - progress)
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            alpha = progress
-                            rotationZ = 90f * (1f - progress)
-                            val scale = 0.6f + 0.4f * progress
-                            scaleX = scale
-                            scaleY = scale
-                        },
-                    )
+        // 缩放挂在整个开关 box 上（含触摸热区），不只是拇指
+        Box(
+            modifier = Modifier
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        areaPressed = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.none { it.pressed }) break
+                        }
+                        areaPressed = false
+                    }
                 }
-            },
-        )
+                .graphicsLayer {
+                    val scale = if (bounceSwitch) pressScale * pop else 1f
+                    scaleX = scale
+                    scaleY = scale
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                interactionSource = switchInteraction,
+                // 浅色底上未选中的轨道几乎看不见，补一圈描边
+                colors = SwitchDefaults.colors(
+                    checkedBorderColor = MaterialTheme.colorScheme.primary,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
+                ),
+                thumbContent = {
+                    val progress by animateFloatAsState(
+                        targetValue = if (checked) 1f else 0f,
+                        animationSpec = bouncy(),
+                        label = "thumb-progress",
+                    )
+                    Box(Modifier.size(SwitchDefaults.IconSize)) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null,
+                            // 拇指底色是 onPrimary（浅色主题下就是白），不显式上色会跟背景同为白
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                alpha = 1f - progress
+                                rotationZ = -90f * progress
+                                val scale = 0.6f + 0.4f * (1f - progress)
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                alpha = progress
+                                rotationZ = 90f * (1f - progress)
+                                val scale = 0.6f + 0.4f * progress
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        )
+                    }
+                },
+            )
+        }
     }
 }
