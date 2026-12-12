@@ -32,12 +32,13 @@ import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.rememberBouncePop
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.UiPrefs
 
 /**
- * 首页只做信息展示：模块状态、SystemUI 侧版本、配置文件、当前配置摘要。
- * 不提供跳转、开关或重置入口；设置入口统一放在底部导航的「设置」页。
+ * 首页：总开关 + 模块状态 + 当前配置摘要。
+ * 总开关是唯一的快捷开关，其余设置项都在「设置」页里。
  */
 @Composable
 fun HomePage(modifier: Modifier = Modifier) {
@@ -88,6 +89,18 @@ fun HomePage(modifier: Modifier = Modifier) {
                     hookVersion = session.hookVersion,
                     saving = session.saving,
                     error = session.error,
+                )
+            }
+        }
+
+        item { SectionLabel("总开关") }
+        item {
+            SettingsCard {
+                SwitchRow(
+                    title = "模块总开关",
+                    subtitle = "关闭后不补源、不补逐字、不改歌词外观",
+                    checked = session.flag(ConfKeys.ENABLED),
+                    onCheckedChange = { session.setFlag(ConfKeys.ENABLED, it) },
                 )
             }
         }

@@ -553,6 +553,83 @@ public final class Util {
         }
     }
 
+    private static volatile long sCrashCheckAt;
+    private static volatile boolean sCrashActive;
+
+    /** 总开关快照：由 [refreshEnabled] 在后台/广播里刷新，enabled() 本身不读配置 */
+    private static volatile boolean sEnabled = true;
+
+    /**
+     * 模块总开关：只用快照，onDraw 之类的热路径上调用也不会去读 provider。
+     * 崩溃保护会写一个 90 秒内有效的标记，防止 SystemUI 重启后又崩一次；
+     * 文件 stat 有 2 秒缓存。
+     */
+    public static boolean enabled() {
+        return sEnabled && !crashDisabled();
+    }
+
+    /** 在后台线程 / 配置广播里调用：把 enabled 重新读一遍 */
+    public static void refreshEnabled() {
+        sEnabled = confBool(ConfKeys.ENABLED, true);
+    }
+
+    /** 用户手动重新打开总开关时清掉崩溃标记，不用干等 90 秒 */
+    public static void clearCrashMarker() {
+        Context ctx = appContext();
+        if (ctx == null) return;
+        try {
+            File marker = new File(ctx.getCacheDir(), "lyricpatch_systemui_crash");
+            if (marker.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                marker.delete();
+            }
+            sCrashActive = false;
+            sCrashCheckAt = 0L;
+        } catch (Throwable ignored) {
+            // 删不掉就等它自然过期
+        }
+    }
+
+    /** 进程刚起来时 context 可能还没好：后台重试几次，读到了就停 */
+    public static void refreshEnabledSoon() {
+        Thread worker = new Thread(() -> {
+            for (int i = 0; i < 6; i++) {
+                try {
+                    if (appContext() != null) {
+                        refreshEnabled();
+                        return;
+                    }
+                    Thread.sleep(250L);
+                } catch (Throwable ignored) {
+                    return;
+                }
+            }
+        }, "lyricpatch-conf");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private static boolean crashDisabled() {
+        long now = System.currentTimeMillis();
+        if (now - sCrashCheckAt < 2000L) return sCrashActive;
+        sCrashCheckAt = now;
+        boolean active = false;
+        try {
+            Context ctx = appContext();
+            if (ctx != null) {
+                File marker = new File(ctx.getCacheDir(), "lyricpatch_systemui_crash");
+                if (marker.exists()) {
+                    long age = now - marker.lastModified();
+                    active = age >= 0 && age < 90_000L;
+                }
+            }
+        } catch (Throwable ignored) {
+            // 拿不到就当没崩过
+        }
+        sCrashActive = active;
+        return active;
+    }
+
     public static boolean confBool(String key, boolean def) {
         String v = conf().getProperty(key);
         if (v == null) return def;

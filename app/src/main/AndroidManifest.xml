@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- 应用描述：系统设置和模块列表都会显示 -->
     <application
@@ -16,6 +17,15 @@
             android:name=".ui.ConfigProvider"
             android:authorities="com.lyricpatch.config"
             android:exported="true" />
+
+        <!-- SystemUI 崩溃：模块侧发广播过来，写日志、关总开关、发通知 -->
+        <receiver
+            android:name=".ui.CrashGuardReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.lyricpatch.SYSTEMUI_CRASH" />
+            </intent-filter>
+        </receiver>
 
         <!-- 首页：模块状态、快捷开关、设置 / 外观入口、完整重置 -->
         <activity

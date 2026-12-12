@@ -737,6 +737,13 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         onCheckedChange = { UiPrefs.updateTouchDebug(it) },
                     )
                     RowDivider()
+                    SwitchRow(
+                        title = "崩溃保护",
+                        subtitle = "SystemUI 崩溃时记录日志、关掉总开关并发通知",
+                        checked = session.flag(ConfKeys.CRASH_GUARD),
+                        onCheckedChange = { session.setFlag(ConfKeys.CRASH_GUARD, it) },
+                    )
+                    RowDivider()
                     SliderRow(
                         title = "缓动幅度",
                         subtitle = "调试用：所有动画的回弹强度，0 为关闭",

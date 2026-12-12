@@ -14,6 +14,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,11 +36,14 @@ import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.DialogWindowSync
 import com.lyricpatch.lib.rememberDialogMotion
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.BottomBarActivity
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.SettingsActivity
+import com.lyricpatch.ui.SystemUiCrashStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
 import kotlinx.coroutines.delay
@@ -53,6 +58,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainPage(reloadKey: Int) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -214,6 +220,37 @@ fun MainPage(reloadKey: Int) {
             },
             dismissButton = {
                 BouncyTextButton(onClick = { motion.close() }) { Text("稍后") }
+            },
+        )
+    }
+
+    // SystemUI 崩溃记录：打开 App 或从后台切回来时取一次并弹出来
+    var crashLog by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(reloadKey) {
+        crashLog = SystemUiCrashStore.take(context)
+    }
+    crashLog?.let { text ->
+        AlertDialog(
+            onDismissRequest = { crashLog = null },
+            title = { Text("SystemUI 崩溃记录") },
+            text = {
+                Text(
+                    text.take(6000),
+                    style = MaterialTheme.typography.bodySmall
+                        .copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                BouncyTextButton(onClick = { crashLog = null }) { Text("知道了") }
+            },
+            dismissButton = {
+                BouncyTextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(text))
+                        crashLog = null
+                    },
+                ) { Text("复制") }
             },
         )
     }

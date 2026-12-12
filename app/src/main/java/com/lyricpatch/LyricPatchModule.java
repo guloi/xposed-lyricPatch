@@ -93,6 +93,8 @@ public final class LyricPatchModule extends XposedModule {
             }
 
             sClassLoader = cl;
+            installCrashGuard();
+            Util.refreshEnabledSoon();
             install(cl, null);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "hook failed", t);
@@ -227,7 +229,73 @@ public final class LyricPatchModule extends XposedModule {
         Util.startReporting(VERSION);
 
         // 配置保存后立刻重取当前这首歌，翻译 / 源 / 逐字设置不用等下一首
-        Util.setConfChangedListener(LyricPatchModule::requestConfRefresh);
+        Util.setConfChangedListener(() -> {
+            Util.refreshEnabled();
+            // 用户手动打开总开关：清掉崩溃保护标记，立刻恢复
+            if (Util.confBool(ConfKeys.ENABLED, true)) Util.clearCrashMarker();
+            requestConfRefresh();
+        });
+    }
+
+    private static volatile boolean sCrashGuardInstalled;
+
+    /**
+     * 崩溃保护：SystemUI 里任何未捕获异常都会先记一份，再交给系统原来的处理器。
+     * 记录方式：
+     *  - 在 SystemUI 私有缓存写一个 90 秒内有效的标记，下一进程启动后模块直接变惰性，防崩溃循环；
+     *  - 给模块 App 发广播，由它落日志、关总开关、发通知。
+     */
+    private static void installCrashGuard() {
+        if (sCrashGuardInstalled) return;
+        sCrashGuardInstalled = true;
+        try {
+            Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+                try {
+                    reportCrash(thread, error);
+                } catch (Throwable ignored) {
+                    // 崩溃处理本身不能再抛
+                }
+                if (prev != null) {
+                    try {
+                        prev.uncaughtException(thread, error);
+                    } catch (Throwable ignored) {
+                        // 交回系统失败也不影响退出
+                    }
+                }
+            });
+            log(Log.INFO, TAG, "crash guard installed", null);
+        } catch (Throwable t) {
+            log(Log.WARN, TAG, "install crash guard failed", t);
+        }
+    }
+
+    private static void reportCrash(Thread thread, Throwable error) {
+        if (!Util.confBool(ConfKeys.CRASH_GUARD, true)) return;
+        Context ctx = Util.context();
+        if (ctx == null) return;
+        try {
+            File marker = new File(ctx.getCacheDir(), "lyricpatch_systemui_crash");
+            if (!marker.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                marker.createNewFile();
+            }
+            //noinspection ResultOfMethodCallIgnored
+            marker.setLastModified(System.currentTimeMillis());
+        } catch (Throwable ignored) {
+            // 标记写不上就只靠广播
+        }
+        try {
+            String stack = Log.getStackTraceString(error);
+            Intent intent = new Intent("com.lyricpatch.SYSTEMUI_CRASH");
+            intent.setPackage("com.lyricpatch");
+            intent.putExtra("stack", stack.length() > 180_000 ? stack.substring(0, 180_000) : stack);
+            intent.putExtra("thread", thread == null ? "" : thread.getName());
+            intent.addFlags(Intent.FLAG_RECEIVER_INCLUDE_BACKGROUND | Intent.FLAG_RECEIVER_FOREGROUND);
+            ctx.sendBroadcast(intent);
+        } catch (Throwable ignored) {
+            // 广播发不出去也不能影响退出
+        }
     }
 
     /**
@@ -235,6 +303,13 @@ public final class LyricPatchModule extends XposedModule {
      * 保留原来的优先级和 id，调用链里不会出现“旧的没了新的还没上”的空窗。
      */
     private void mount(Executable origin, XposedInterface.Hooker hooker) {
+        // 总开关关掉（或刚崩过处于保护期）时所有钩子都直接放行：模块等于没装
+        final XposedInterface.Hooker original = hooker;
+        XposedInterface.Hooker guarded = chain -> {
+            if (!Util.enabled()) return chain.proceed();
+            return original.intercept(chain);
+        };
+        hooker = guarded;
         XposedInterface.HookHandle prev = sOldHooks == null ? null : sOldHooks.remove(origin);
         XposedInterface.HookHandle handle = null;
 

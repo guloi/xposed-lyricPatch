@@ -46,6 +46,10 @@ object ConfKeys {
     const val LYRIC_APPEAR = "lyric_appear"
     const val WORD_HIGHLIGHT = "word_highlight"
 
+    /** 模块总开关 + 崩溃保护 */
+    const val ENABLED = "enabled"
+    const val CRASH_GUARD = "crash_guard"
+
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
 
