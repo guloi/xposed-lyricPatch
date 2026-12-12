@@ -53,6 +53,7 @@ import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Expr
+import com.lyricpatch.lib.custom.Script
 import com.lyricpatch.lib.rememberDialogMotion
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.ConfKeys
@@ -84,8 +85,18 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
     var pick1 by remember { mutableStateOf(false) }
     var pick2 by remember { mutableStateOf(false) }
     var script by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT, "false") == "true") }
-    var scriptAlpha by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT_ALPHA, "1")) }
-    var scriptMix by remember { mutableStateOf(raw(ConfKeys.CH_SCRIPT_MIX, "0")) }
+    var scriptCode by remember {
+        mutableStateOf(
+            raw(ConfKeys.CH_SCRIPT_CODE, "").ifBlank {
+                val a = raw(ConfKeys.CH_SCRIPT_ALPHA, "")
+                val m = raw(ConfKeys.CH_SCRIPT_MIX, "")
+                buildString {
+                    if (a.isNotBlank()) append("alpha = ").append(a).append('\n')
+                    if (m.isNotBlank()) append("mix = ").append(m).append('\n')
+                }
+            },
+        )
+    }
 
     fun persist() {
         ConfigSession.set(ConfKeys.CH_GRADIENT, gradient.toString())
@@ -98,8 +109,7 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
         ConfigSession.set(ConfKeys.CH_EXPRS, JSONArray().apply { exprs.forEach { put(it) } }.toString())
         ConfigSession.set(ConfKeys.CH_EXPR_MODE, exprMode)
         ConfigSession.set(ConfKeys.CH_SCRIPT, script.toString())
-        ConfigSession.set(ConfKeys.CH_SCRIPT_ALPHA, scriptAlpha)
-        ConfigSession.set(ConfKeys.CH_SCRIPT_MIX, scriptMix)
+        ConfigSession.set(ConfKeys.CH_SCRIPT_CODE, scriptCode)
     }
 
     LaunchedEffect(pulsing, pulse, easing, bezier, exprs, exprMode) {
@@ -148,14 +158,7 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                 if (script) {
                     val total = previewText.length
                     val sung = (total * progress).roundToInt().coerceIn(0, total)
-                    val fns = remember(scriptAlpha, scriptMix, sung) {
-                        (0 until sung).map { i ->
-                            val n = sung.coerceAtLeast(1)
-                            val a = Expr.compile(scriptSub(scriptAlpha, i, n))
-                            val m = Expr.compile(scriptSub(scriptMix, i, n))
-                            a to m
-                        }
-                    }
+                    val plan = remember(scriptCode) { Script.compile(scriptCode) }
                     Row(
                         Modifier
                             .align(Alignment.CenterStart)
@@ -165,14 +168,13 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                         for (i in 0 until total) {
                             val ch = previewText[i].toString()
                             if (i < sung) {
-                                val pair = fns.getOrNull(i)
-                                val a = (pair?.first?.invoke(pulseT) ?: 1f).coerceIn(0f, 1.5f)
-                                val m = (pair?.second?.invoke(pulseT) ?: 0f).coerceIn(0f, 1f)
+                                val o = plan?.run(pulseT, i, sung.coerceAtLeast(1), progress)
+                                    ?: Script.Output(1f, 0f, 0f, 1f)
                                 Text(
                                     ch,
                                     style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                                    color = lerpColor(c1, c2, m),
-                                    modifier = Modifier.alpha((alpha / 100f) * a),
+                                    color = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light),
+                                    modifier = Modifier.alpha((alpha / 100f) * o.alpha),
                                 )
                             } else {
                                 Text(
@@ -274,40 +276,33 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                 )
                 if (script) {
                     Text(
-                        "变量：t 当前词进度（0~1）、i 词序号、n 总词数；常量 pi、e；支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln、min/max/clamp 等。",
+                        "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     )
                     OutlinedTextField(
-                        value = scriptAlpha,
-                        onValueChange = { scriptAlpha = it; persist() },
-                        label = { Text("透明度脚本（0~1）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                        value = scriptCode,
+                        onValueChange = { scriptCode = it; persist() },
+                        label = { Text("脚本") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 130.dp)
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        textStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                        maxLines = 10,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     )
-                    OutlinedTextField(
-                        value = scriptMix,
-                        onValueChange = { scriptMix = it; persist() },
-                        label = { Text("颜色混合脚本（0~1）") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    )
-                    val bad = listOf(scriptAlpha, scriptMix).mapNotNull {
-                        Expr.compile(scriptSub(it, 0, 1))
-                    }.size < 2
-                    if (bad) {
+                    if (scriptCode.isNotBlank() && Script.compile(scriptCode) == null) {
                         Text(
-                            "脚本解析失败的行会退回默认值",
+                            "脚本解析失败，会退回普通高亮",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(horizontal = 20.dp),
                         )
                     }
                     Text(
-                        "安全说明：脚本只支持数学表达式，不联网、不读写文件、不反射、不执行任意代码；解析失败会自动退回普通高亮。",
+                        "安全说明：脚本由内置解释器执行，只支持数学表达式和变量赋值，不联网、不读写文件、不反射、不执行任意代码；解析失败自动退回普通高亮。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
@@ -453,9 +448,16 @@ private fun EasingSection(
     Spacer(Modifier.height(8.dp))
 }
 
-private fun scriptSub(src: String, i: Int, n: Int): String = src
-    .replace(Regex("(?<![A-Za-z0-9_])i(?![A-Za-z0-9_])"), i.toString())
-    .replace(Regex("(?<![A-Za-z0-9_])n(?![A-Za-z0-9_])"), n.toString())
+private fun shadeColor(color: Color, hue: Float, light: Float): Color {
+    if (kotlin.math.abs(hue) < 0.01f && kotlin.math.abs(light - 1f) < 0.01f) return color
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(android.graphics.Color.rgb(
+        (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(),
+    ), hsv)
+    hsv[0] = (hsv[0] + hue + 360f) % 360f
+    hsv[2] = (hsv[2] * light).coerceIn(0f, 1f)
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
     red = (a.red + (b.red - a.red) * t).coerceIn(0f, 1f),

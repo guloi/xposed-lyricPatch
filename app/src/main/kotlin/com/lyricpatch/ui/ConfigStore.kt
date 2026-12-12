@@ -124,6 +124,7 @@ object ConfigStore {
         ConfKeys.CH_SCRIPT to "false",
         ConfKeys.CH_SCRIPT_ALPHA to "1",
         ConfKeys.CH_SCRIPT_MIX to "0",
+        ConfKeys.CH_SCRIPT_CODE to "",
         ConfKeys.LYRIC_BG to "off",
         ConfKeys.LYRIC_BG_COLOR_1 to "#000000",
         ConfKeys.LYRIC_BG_COLOR_2 to "#000000",

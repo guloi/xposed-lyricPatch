@@ -3,6 +3,7 @@ package com.lyricpatch.hook;
 import com.lyricpatch.core.Conf;
 import com.lyricpatch.core.Expr;
 import com.lyricpatch.core.Logs;
+import com.lyricpatch.core.Script;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -108,6 +109,7 @@ public final class LyricStyle {
     private static volatile String sChScriptMix = "0";
     private static final java.util.Map<String, Expr.Fn> SCRIPT_FNS =
             new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile Script.Plan sChScriptPlan;
     /** 弹动幅度：已唱部分明暗起伏的最大比例（0–60%） */
     private static volatile int sPulsePercent = 22;
 
@@ -173,6 +175,15 @@ public final class LyricStyle {
         sChScriptAlpha = Conf.get(ConfKeys.CH_SCRIPT_ALPHA, "1");
         sChScriptMix = Conf.get(ConfKeys.CH_SCRIPT_MIX, "0");
         SCRIPT_FNS.clear();
+        String scriptCode = Conf.get(ConfKeys.CH_SCRIPT_CODE, "");
+        if (sChScript && scriptCode.trim().isEmpty()) {
+            // 兼容旧版：只有 alpha / mix 两个表达式
+            StringBuilder sb = new StringBuilder();
+            if (!sChScriptAlpha.trim().isEmpty()) sb.append("alpha = ").append(sChScriptAlpha).append('\n');
+            if (!sChScriptMix.trim().isEmpty()) sb.append("mix = ").append(sChScriptMix).append('\n');
+            scriptCode = sb.toString();
+        }
+        sChScriptPlan = Script.compile(scriptCode);
         sChPulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.CH_PULSE, 22)));
         try {
             JSONObject ch = new JSONObject();
@@ -745,20 +756,16 @@ public final class LyricStyle {
                 if (pulsing) t = 1f - dt / 240f;
 
                 // 脚本模式：按词求值，alpha / 颜色混合都可以逐词不同
-                if (sChScript && count > 0 && widths.size() == count
-                        && !sChScriptAlpha.isEmpty()) {
+                if (sChScript && sChScriptPlan != null && count > 0 && widths.size() == count) {
                     float x = 0f;
                     for (int i = 0; i < count; i++) {
                         float w = widths.get(i);
-                        float a = scriptValue(sChScriptAlpha, i, count, t);
-                        if (a < 0f) a = 0f;
-                        if (a > 1.5f) a = 1.5f;
-                        float mix = scriptValue(sChScriptMix, i, count, t);
-                        if (mix < 0f) mix = 0f;
-                        if (mix > 1f) mix = 1f;
-                        int c1 = blend(sChColors[0], sChColors[1], mix);
-                        int c2 = blend(sChColors[0], sChColors[1], Math.min(1f, mix + 0.35f));
-                        int alpha = Math.round(base * a);
+                        float p = used > 0f ? x / used : 0f;
+                        Script.Output o = sChScriptPlan.run(t, i, count, p);
+                        int c1 = shade(blend(sChColors[0], sChColors[1], o.mix), o.hue, o.light);
+                        int c2 = shade(blend(sChColors[0], sChColors[1],
+                                Math.min(1f, o.mix + 0.35f)), o.hue, o.light);
+                        int alpha = Math.round(base * o.alpha);
                         if (alpha > 0 && w > 0f) {
                             float left = rtl ? width - x - w : x;
                             tintRange(canvas, left, left + w, height, alpha, c1, c2, sChGradient);
@@ -888,6 +895,20 @@ public final class LyricStyle {
         double v = fn.eval(t);
         if (Double.isNaN(v) || Double.isInfinite(v)) return 0f;
         return (float) v;
+    }
+
+    /** 色相旋转 + 明度倍数（脚本的 hue / light 输出） */
+    private static int shade(int color, float hue, float light) {
+        if (Math.abs(hue) < 0.01f && Math.abs(light - 1f) < 0.01f) return color;
+        try {
+            float[] hsv = new float[3];
+            android.graphics.Color.colorToHSV(color, hsv);
+            hsv[0] = (hsv[0] + hue + 360f) % 360f;
+            hsv[2] = Math.max(0f, Math.min(1f, hsv[2] * light));
+            return android.graphics.Color.HSVToColor(0xFF, hsv);
+        } catch (Throwable t) {
+            return color;
+        }
     }
 
     /** 两色线性混合（脚本的颜色混合用） */

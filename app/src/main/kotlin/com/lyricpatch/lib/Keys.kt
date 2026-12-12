@@ -73,6 +73,8 @@ object ConfKeys {
     const val CH_SCRIPT = "ch_script"
     const val CH_SCRIPT_ALPHA = "ch_script_alpha"
     const val CH_SCRIPT_MIX = "ch_script_mix"
+    /** 脚本代码：多行赋值，直接控制 alpha / mix / hue / light */
+    const val CH_SCRIPT_CODE = "ch_script_code"
 
     /** 歌词背景 */
     const val LYRIC_BG = "lyric_bg"
