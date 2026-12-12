@@ -38,7 +38,7 @@ object UpdateDownloader {
                 file.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
                     var done = 0L
-                    var lastReport = 0L
+                    var lastReport = 0f
                     while (true) {
                         val n = input.read(buf)
                         if (n <= 0) break
