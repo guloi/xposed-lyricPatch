@@ -24,7 +24,7 @@ object Easing {
             "linear" -> { t -> t }
             "decel", "ease-out", "easeout" -> { t -> 1f - (1f - t) * (1f - t) }
             "ease-in", "easein" -> { t -> t * t }
-            "ease-in-out", "easeinout" -> { t -> ((1f - cos(PI * t)) / 2f) }
+            "ease-in-out", "easeinout" -> { t -> ((1.0 - cos(PI * t)) / 2.0).toFloat() }
             "sine" -> { t -> (1.0 - cos(t * PI / 2.0)).toFloat() }
             "elastic" -> { t ->
                 (2.0.pow(-10.0 * t) * sin((t - 0.075) * (2.0 * PI) / 0.3) + 1.0).toFloat()
