@@ -113,7 +113,7 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
         page = 0
     }
 
-    MotionDialog(motion, onDismissRequest = { motion.close() }) {
+    MotionDialog(motion, onDismissRequest = { motion.close() }, wide = true) {
         // 列表 / 编辑 / JSON 三页之间滑动 + 弹簧淡入，不是硬切
         AnimatedContent(
             targetState = page,
@@ -256,123 +256,6 @@ fun CustomAnimsDialog(onDismiss: () -> Unit) {
         }
             }
         }
-    }
-}
-
-@Composable
-private fun ColumnScope.AnimEditorPage(
-    anim: CustomAnim,
-    onCancel: () -> Unit,
-    onSave: (CustomAnim) -> Unit,
-) {
-    var name by remember { mutableStateOf(anim.name) }
-    var dx by remember { mutableStateOf(anim.dx) }
-    var dy by remember { mutableStateOf(anim.dy) }
-    var scale by remember { mutableStateOf(anim.scale) }
-    var alpha by remember { mutableStateOf(anim.alpha) }
-    var rotation by remember { mutableStateOf(anim.rotation) }
-    var ms by remember { mutableStateOf(anim.ms.toFloat()) }
-    var delay by remember { mutableStateOf(anim.delay.toFloat()) }
-    var pivotX by remember { mutableStateOf(anim.pivotX) }
-    var pivotY by remember { mutableStateOf(anim.pivotY) }
-    var easing by remember { mutableStateOf(anim.easing) }
-
-    Text("编辑动画", style = MaterialTheme.typography.titleLarge)
-    Spacer(Modifier.height(10.dp))
-    OutlinedTextField(
-        value = name,
-        onValueChange = { name = it },
-        label = { Text("名字") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-    )
-    Spacer(Modifier.height(8.dp))
-    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-        SliderRow(
-            "左右位移", "相对自身宽度，负数往左",
-            dx.roundToInt(), -100f..100f, 39, "${dx.roundToInt()}%",
-        ) { dx = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "上下位移", "相对自身高度，负数往上",
-            dy.roundToInt(), -100f..100f, 39, "${dy.roundToInt()}%",
-        ) { dy = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "起始缩放", "进场时的大小，100% 为原尺寸",
-            scale.roundToInt(), 40f..160f, 119, "${scale.roundToInt()}%",
-        ) { scale = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "起始透明度", "0% 从全透明淡入",
-            alpha.roundToInt(), 0f..100f, 99, "${alpha.roundToInt()}%",
-        ) { alpha = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "旋转", "起始角度，负数逆时针",
-            rotation.roundToInt(), -30f..30f, 59, "${rotation.roundToInt()}°",
-        ) { rotation = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "时长", "这条动画自己的时长",
-            ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
-        ) { ms = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "延迟", "换行后等多久再开始",
-            delay.roundToInt(), 0f..600f, 29, "${delay.roundToInt()}ms",
-        ) { delay = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "轴心 X", "缩放 / 旋转围绕的水平位置",
-            pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
-        ) { pivotX = it.toFloat() }
-        RowDivider()
-        SliderRow(
-            "轴心 Y", "缩放 / 旋转围绕的垂直位置",
-            pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
-        ) { pivotY = it.toFloat() }
-        RowDivider()
-        Text(
-            "缓动",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-        )
-        EASING_OPTIONS.forEach { (value, label) ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .bouncyClick { easing = value }
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = easing == value, onClick = { easing = value })
-                Text(label, style = MaterialTheme.typography.bodyLarge)
-            }
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        BouncyTextButton(onClick = onCancel) { Text("取消") }
-        BouncyTextButton(
-            onClick = {
-                onSave(
-                    anim.copy(
-                        name = name.ifBlank { "自定义 ${anim.id}" },
-                        dx = dx,
-                        dy = dy,
-                        scale = scale,
-                        alpha = alpha,
-                        rotation = rotation,
-                        ms = ms.roundToInt(),
-                        delay = delay.roundToInt(),
-                        pivotX = pivotX,
-                        pivotY = pivotY,
-                        easing = easing,
-                    ),
-                )
-            },
-        ) { Text("保存") }
     }
 }
 

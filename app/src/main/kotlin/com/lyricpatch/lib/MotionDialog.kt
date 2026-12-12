@@ -40,6 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 fun MotionDialog(
     motion: DialogMotion,
     onDismissRequest: () -> Unit,
+    wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -100,8 +101,9 @@ fun MotionDialog(
                 Surface(
                     modifier = Modifier
                         .widthIn(max = 560.dp)
-                        // 和之前 AlertDialog 的宽度接近：屏幕两边留白，别铺满
-                        .fillMaxWidth(0.72f)
+                        // 和之前 AlertDialog 的宽度接近：屏幕两边留白，别铺满。
+                        // 编辑器这类要拖曲线的弹窗用 wide，占满大半屏幕。
+                        .fillMaxWidth(if (wide) 0.94f else 0.72f)
                         .imeBounce()
                         .then(motion.modifier)
                         // 卡片范围里的空白点按不要漏到遮罩上，否则点卡片空处会误关闭

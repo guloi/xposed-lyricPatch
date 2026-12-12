@@ -25,6 +25,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
+import android.view.animation.PathInterpolator;
 import android.view.animation.RotateAnimation;
 import android.view.animation.Transformation;
 
@@ -384,7 +385,7 @@ public final class LyricStyle {
         set.setDuration(duration);
         set.setStartOffset(delay);
         set.setFillAfter(false);
-        set.setInterpolator(easingInterpolator(easing, in));
+        set.setInterpolator(easingInterpolator(easing, in, entry.optJSONArray("bezier")));
         alpha = Math.max(0f, Math.min(1f, alpha));
         scale = Math.max(0.3f, Math.min(1.6f, scale));
 
@@ -457,7 +458,8 @@ public final class LyricStyle {
                 rotation[i] = (float) e.optDouble("rotation", 0.0);
                 pivotX[i] = clamp((float) e.optDouble("pivotX", 50.0) / 100f, 0f, 1f);
                 pivotY[i] = clamp((float) e.optDouble("pivotY", 50.0) / 100f, 0f, 1f);
-                easing[i] = easingInterpolator(e.optString("easing", "bounce"), in);
+                easing[i] = easingInterpolator(e.optString("easing", "bounce"), in,
+                        e.optJSONArray("bezier"));
                 delay = Math.max(delay, Math.max(0, Math.min(600, e.optInt("delay", 0))));
                 total = Math.max(total, ms[i]);
             }
@@ -532,7 +534,26 @@ public final class LyricStyle {
      * 支持 linear / decel(ease-out) / ease-in / ease-in-out / sine / elastic / back / circular / overshoot。
      */
     private static Interpolator easingInterpolator(String easing, boolean in) {
+        return easingInterpolator(easing, in, null);
+    }
+
+    /**
+     * 缓动函数：默认（bounce）是带过冲的回弹，和 App 里的弹簧手感一致。
+     * easing = bezier 时用配置里的四个控制点 [x1,y1,x2,y2]（x 必须在 0..1，y 可以过冲）。
+     */
+    private static Interpolator easingInterpolator(String easing, boolean in, JSONArray bezier) {
         if (easing == null) easing = "bounce";
+        if ("bezier".equals(easing) && bezier != null && bezier.length() >= 4) {
+            try {
+                float x1 = clamp((float) bezier.optDouble(0), 0f, 1f);
+                float y1 = (float) bezier.optDouble(1);
+                float x2 = clamp((float) bezier.optDouble(2), 0f, 1f);
+                float y2 = (float) bezier.optDouble(3);
+                return new PathInterpolator(x1, y1, x2, y2);
+            } catch (Throwable ignored) {
+                // 控制点坏了就退回回弹
+            }
+        }
         switch (easing) {
             case "linear":
                 return new LinearInterpolator();
