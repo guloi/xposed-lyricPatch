@@ -66,6 +66,10 @@ public final class LyricFetcher {
     /** 第一个源命中后，再给别的源留一点收尾时间（高优先级的源可能稍慢） */
     private static final long TAIL_WAIT_MS = 250L;
 
+    /** 取词失败后重试次数（不含第一次），以及每次重试的等待上限 */
+    private static final int RETRY_TIMES = 3;
+    private static final long RETRY_WAIT_MS = 1500L;
+
     /** 伪 provider：mediaId 当网易云 id 直取（跟其他源一起并行） */
     private static final String ID_PROVIDER = "@id";
 
@@ -126,8 +130,25 @@ public final class LyricFetcher {
             if (!provider.isEmpty() && !providers.contains(provider)) providers.add(provider);
         }
 
-        Bundle bundle = fetchFirst(providers, title, artist, album, durationMs,
-                packageName, mediaId, withTranslation);
+        // 一次没取到不直接放弃：网络抖一下、某个源临时抽风都很常见，重试 3 次再算“没词”。
+        // 第一次等满 4 秒；重试只等 1.5 秒，避免把状态栏拖太久。
+        Bundle bundle = null;
+        for (int attempt = 0; attempt <= RETRY_TIMES; attempt++) {
+            if (attempt > 0) {
+                Logs.d("fetch retry " + attempt + "/" + RETRY_TIMES + ": " + title);
+                try {
+                    Thread.sleep(180L * attempt);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            bundle = fetchFirst(providers, title, artist, album, durationMs,
+                    packageName, mediaId, withTranslation,
+                    attempt == 0 ? FIRST_WAIT_MS : RETRY_WAIT_MS);
+            if (bundle != null && bundle.empty()) bundle = null;
+            if (bundle != null) break;
+        }
 
         if (bundle != null && bundle.empty()) bundle = null;
 
@@ -324,7 +345,8 @@ public final class LyricFetcher {
      */
     private static Bundle fetchFirst(List<String> providers, String title, String artist,
                                      String album, long durationMs, String packageName,
-                                     String mediaId, boolean withTranslation) {
+                                     String mediaId, boolean withTranslation,
+                                     long waitMs) {
         if (providers.isEmpty()) return null;
 
         final Map<String, Bundle> got = new ConcurrentHashMap<>();
@@ -345,7 +367,7 @@ public final class LyricFetcher {
             });
         }
 
-        long deadline = SystemClock.uptimeMillis() + FIRST_WAIT_MS;
+        long deadline = SystemClock.uptimeMillis() + waitMs;
         long firstOkAt = 0L;
         int done = 0;
         while (done < providers.size()) {
