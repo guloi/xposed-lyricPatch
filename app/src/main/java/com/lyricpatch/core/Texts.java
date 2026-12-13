@@ -87,10 +87,12 @@ public final class Texts {
         String black = Conf.get(ConfKeys.APP_BLACKLIST, "");
 
         if (isEmpty(pkg)) {
+            // 拿不到包名：只配了黑名单时没法比对，放行；配了白名单就按“不在名单”处理
             return isEmpty(white);
         }
+        // 黑名单优先：命中就跳过，和白名单有没有配无关
+        if (!isEmpty(black) && pkgMatches(black, pkg)) return false;
         if (!isEmpty(white)) return pkgMatches(white, pkg);
-        if (!isEmpty(black)) return !pkgMatches(black, pkg);
         return true;
     }
 

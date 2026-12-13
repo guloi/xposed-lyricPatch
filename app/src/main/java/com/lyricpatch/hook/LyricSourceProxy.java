@@ -481,6 +481,15 @@ public final class LyricSourceProxy implements InvocationHandler {
 
             if ("fetch".equals(name) || "fetchEnhanced".equals(name)) {
                 boolean enhanced = "fetchEnhanced".equals(name);
+                // 白名单/黑名单优先：名单外直接给空歌词短路，
+                // 不管 ROM 自己的源有没有返回词（以前会走“原源已有逐字”那条路，把名单绕过去）
+                String pkgNow = pkgOf(track);
+                if (!Texts.pkgAllowed(pkgNow)) {
+                    if (Logs.allow("skip-pkg:" + pkgNow, 60000L)) {
+                        Logs.i("skip(not allowed): pkg=" + pkgNow);
+                    }
+                    return emptyLyrics();
+                }
                 Object original = null;
                 try {
                     original = method.invoke(inner, args);
@@ -596,7 +605,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             String title = str(track, "title");
             String artist = str(track, "artist");
             String album = str(track, "album");
-            String pkg = str(track, "packageName");
+            String pkg = pkgOf(track);
             String mediaId = str(track, "mediaId");
             long duration = lng(track, "durationMs");
 
@@ -879,6 +888,16 @@ public final class LyricSourceProxy implements InvocationHandler {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** 播放器的包名：不同 ROM 的字段名不一样，挨个试一遍 */
+    private static String pkgOf(Object track) {
+        if (track == null) return null;
+        String p = str(track, "packageName");
+        if (Texts.isEmpty(p)) p = str(track, "mPackageName");
+        if (Texts.isEmpty(p)) p = str(track, "package_name");
+        if (Texts.isEmpty(p)) p = str(track, "pkg");
+        return p;
     }
 
     private static String str(Object o, String field) {

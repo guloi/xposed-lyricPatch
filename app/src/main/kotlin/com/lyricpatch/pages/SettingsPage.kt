@@ -622,17 +622,15 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                 var editing by remember { mutableStateOf<String?>(null) }
                     ValueRow(
                         title = "仅这些应用生效",
-                        subtitle = "白名单；填了就不看黑名单",
+                        subtitle = "白名单；留空表示不限制，黑名单优先",
                         value = entriesLabel(white),
-                        enabled = !(black.isNotBlank() && white.isBlank()),
                         onClick = { editing = "white" },
                     )
                     RowDivider()
                     ValueRow(
                         title = "跳过这些应用",
-                        subtitle = "黑名单；白名单非空时无效",
+                        subtitle = "黑名单；命中就跳过，优先于白名单",
                         value = entriesLabel(black),
-                        enabled = !(white.isNotBlank() && black.isBlank()),
                         onClick = { editing = "black" },
                     )
                 val editingKey = when (editing) {
