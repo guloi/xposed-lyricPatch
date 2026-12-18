@@ -36,7 +36,6 @@ fun BottomBarPage(onBack: () -> Unit) {
             )
         },
     ) { inner ->
-        val grid = UiPrefs.gridLayout
         val sections = listOf(
             SettingsSection("配色") {
                 SwitchRow(
@@ -116,7 +115,6 @@ fun BottomBarPage(onBack: () -> Unit) {
                     steps = 29,
                     display = if (UiPrefs.bouncePercent <= 0) "关闭"
                     else "${UiPrefs.bouncePercent}%",
-                    compact = grid,
                     onChange = { UiPrefs.updateBounce(it) },
                 )
                 RowDivider()
@@ -128,7 +126,6 @@ fun BottomBarPage(onBack: () -> Unit) {
                     steps = 9,
                     display = if (UiPrefs.pressPercent <= 0) "关闭"
                     else "${UiPrefs.pressPercent}%",
-                    compact = grid,
                     onChange = { UiPrefs.updatePress(it) },
                 )
                 RowDivider()
@@ -140,36 +137,15 @@ fun BottomBarPage(onBack: () -> Unit) {
                     steps = 19,
                     display = if (UiPrefs.switchBouncePercent <= 0) "关闭"
                     else "${UiPrefs.switchBouncePercent}%",
-                    compact = grid,
                     onChange = { UiPrefs.updateSwitchBounce(it) },
-                )
-            },
-            SettingsSection("布局") {
-                SwitchRow(
-                    title = "网格布局",
-                    subtitle = "设置页用两列卡片排列",
-                    checked = UiPrefs.gridLayout,
-                    onCheckedChange = { UiPrefs.updateGridLayout(it) },
-                )
-                RowDivider()
-                SwitchRow(
-                    title = "填满空位",
-                    subtitle = "短卡片下面的空位由后面的卡片补上，不留大片空白",
-                    checked = UiPrefs.gridFill,
-                    onCheckedChange = { UiPrefs.updateGridFill(it) },
                 )
             },
         )
 
         SettingsSectionsLayout(
-            grid = grid,
-            fill = UiPrefs.gridFill,
             sections = sections,
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = when {
-                grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
-                else -> PaddingValues(top = 6.dp, bottom = 28.dp)
-            },
+            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
             footer = null,
         )
         if (pickStyle) {

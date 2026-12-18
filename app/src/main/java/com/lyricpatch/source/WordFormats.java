@@ -180,17 +180,22 @@ public final class WordFormats {
 
     /** Enhanced LRC 只有开始时间：用下一个词的开始时间作为本词结束 */
     private static void fillDurations(List<long[]> syl, long lineStart) {
+        // 先统一把相对时间换算成绝对时间，再算相邻词差值；
+        // 否则第一个词的结束时间会拿“下一个词还没换算的相对值”来减，直接算成 200ms。
         for (int i = 0; i < syl.size(); i++) {
             long[] cur = syl.get(i);
             long start = cur[0];
             // 词时间比行首还早 = 相对时间
             if (start < lineStart) start = lineStart + start;
             cur[0] = start;
+        }
+        for (int i = 0; i < syl.size(); i++) {
+            long[] cur = syl.get(i);
 
             if (cur[1] > 0L) continue;
-            long end = i + 1 < syl.size() ? syl.get(i + 1)[0] : start + 600L;
-            if (end <= start) end = start + 200L;
-            cur[1] = end - start;
+            long end = i + 1 < syl.size() ? syl.get(i + 1)[0] : cur[0] + 600L;
+            if (end <= cur[0]) end = cur[0] + 200L;
+            cur[1] = end - cur[0];
         }
     }
 

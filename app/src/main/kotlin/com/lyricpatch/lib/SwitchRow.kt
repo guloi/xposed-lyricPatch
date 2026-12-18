@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.ui.UiPrefs
@@ -46,8 +47,10 @@ fun SwitchRow(
     title: String,
     subtitle: String?,
     checked: Boolean,
+    icon: ImageVector? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val leading = icon ?: settingIcon(title)
     val rowInteraction = remember { MutableInteractionSource() }
     val switchInteraction = remember { MutableInteractionSource() }
     val rowPressed by rowInteraction.collectIsPressedAsState()
@@ -78,6 +81,8 @@ fun SwitchRow(
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SettingIcon(leading)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) {

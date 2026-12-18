@@ -341,7 +341,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             return@Scaffold
         }
 
-        val grid = UiPrefs.gridLayout
         val sections = mutableListOf<SettingsSection>()
                         if ("数据源" in visibleSections) {
             sections += SettingsSection("数据源") {
@@ -506,7 +505,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             steps = 39,
                             display = session.number(ConfKeys.WORD_TIMING_MAX_CHARS)
                                 .let { if (it <= 0) "不限" else "$it 字" },
-                            compact = grid,
                             onChange = { session.setNumber(ConfKeys.WORD_TIMING_MAX_CHARS, it) },
                         )
                         RowDivider()
@@ -522,7 +520,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                 offset > 0 -> "+${offset}ms"
                                 else -> "${offset}ms"
                             },
-                            compact = grid,
                             onChange = {
                                 session.setNumber(ConfKeys.WORD_TIMING_OFFSET, it)
                             },
@@ -563,7 +560,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                                     steps = 17,
                                     display = session.number(ConfKeys.WORD_SCROLL_START_PCT)
                                         .let { if (it <= 0) "自动" else "${it}%" },
-                                    compact = grid,
                                     onChange = {
                                         session.setNumber(ConfKeys.WORD_SCROLL_START_PCT, it)
                                     },
@@ -579,7 +575,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             steps = 15,
                             display = session.number(ConfKeys.WORD_SCROLL_SPEED)
                                 .let { if (it <= 0) "自动" else "${it}px" },
-                            compact = grid,
                             onChange = { session.setNumber(ConfKeys.WORD_SCROLL_SPEED, it) },
                         )
                         RowDivider()
@@ -591,7 +586,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                             range = 0f..2000f,
                             steps = 19,
                             display = "${delayMs}ms",
-                            compact = grid,
                             onChange = {
                                 session.setNumber(ConfKeys.WORD_SCROLL_DELAY, it)
                             },
@@ -601,19 +595,19 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
 
             if ("字体" in visibleSections) {
                 sections += SettingsSection("字体") {
-                    FontSection(grid) { fontLauncher.launch(arrayOf("*/*")) }
+                    FontSection { fontLauncher.launch(arrayOf("*/*")) }
                 }
             }
 
             if ("歌词动画" in visibleSections) {
                 sections += SettingsSection("歌词动画") {
-                    LyricAnimSection(grid)
+                    LyricAnimSection()
                 }
             }
 
             if ("界面动画" in visibleSections) {
                 sections += SettingsSection("界面动画") {
-                    UiAnimSection(grid)
+                    UiAnimSection()
                 }
             }
 
@@ -732,7 +726,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                         steps = 29,
                         display = if (UiPrefs.bouncePercent <= 0) "关闭"
                         else "${UiPrefs.bouncePercent}%",
-                        compact = grid,
                         onChange = { UiPrefs.updateBounce(it) },
                     )
                     RowDivider()
@@ -757,14 +750,9 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             }
 
         SettingsSectionsLayout(
-            grid = grid,
-            fill = UiPrefs.gridFill,
             sections = sections,
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = when {
-                grid -> PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp)
-                else -> PaddingValues(top = 6.dp, bottom = 28.dp)
-            },
+            contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp),
             footer = {
                 Column {
                     if (catalog.title == "模块") {
@@ -802,7 +790,7 @@ private fun saveLabel(saving: Boolean, savedAt: Long, error: String?): String = 
 
 
 @Composable
-private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
+private fun FontSection(pickFont: () -> Unit) {
     SwitchRow(
         title = "自定义字体",
         subtitle = "用选中的字体显示状态栏歌词",
@@ -825,7 +813,6 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
         range = 100f..900f,
         steps = 7,
         display = "$weight",
-        compact = grid,
         onChange = { ConfigSession.setNumber(ConfKeys.FONT_WEIGHT, it) },
     )
     RowDivider()
@@ -842,7 +829,7 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
 }
 
 @Composable
-private fun LyricAnimSection(grid: Boolean) {
+private fun LyricAnimSection() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pickLine by remember { mutableStateOf(false) }
@@ -895,7 +882,6 @@ private fun LyricAnimSection(grid: Boolean) {
         range = 120f..600f,
         steps = 23,
         display = "${animMs}ms",
-        compact = grid,
         onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_ANIM_MS, it) },
     )
     RowDivider()
@@ -913,14 +899,16 @@ private fun LyricAnimSection(grid: Boolean) {
         value = WORD_HIGHLIGHT_OPTIONS.firstOrNull { it.first == highlight }?.second ?: "关闭",
         onClick = { pickHighlight = true },
     )
-    if (highlight == "custom") {
-        RowDivider()
-        ValueRow(
-            title = "自定义逐字高亮",
-            subtitle = "配色、弹动曲线和脚本",
-            value = "编辑",
-            onClick = { CustomHighlightActivity.start(context) },
-        )
+    BouncyVisibility(visible = highlight == "custom") {
+        Column {
+            RowDivider()
+            ValueRow(
+                title = "自定义逐字高亮",
+                subtitle = "配色、弹动曲线和脚本",
+                value = "编辑",
+                onClick = { CustomHighlightActivity.start(context) },
+            )
+        }
     }
     BouncyVisibility(visible = highlight == "gradient" || highlight == "pulse") {
         Column {
@@ -940,19 +928,20 @@ private fun LyricAnimSection(grid: Boolean) {
             value = color2,
             onClick = { pickColor2 = true },
         )
-        if (highlight == "pulse") {
-            RowDivider()
-            val pulse = ConfigSession.number(ConfKeys.HIGHLIGHT_PULSE, 22).coerceIn(0, 60)
-            SliderRow(
-                title = "弹动幅度",
-                subtitle = "已唱部分明暗起伏的幅度",
-                value = pulse,
-                range = 0f..60f,
-                steps = 11,
-                display = if (pulse == 0) "关闭" else "${pulse}%",
-                compact = grid,
-                onChange = { ConfigSession.setNumber(ConfKeys.HIGHLIGHT_PULSE, it) },
-            )
+        BouncyVisibility(visible = highlight == "pulse") {
+            Column {
+                RowDivider()
+                val pulse = ConfigSession.number(ConfKeys.HIGHLIGHT_PULSE, 22).coerceIn(0, 60)
+                SliderRow(
+                    title = "弹动幅度",
+                    subtitle = "已唱部分明暗起伏的幅度",
+                    value = pulse,
+                    range = 0f..60f,
+                    steps = 11,
+                    display = if (pulse == 0) "关闭" else "${pulse}%",
+                    onChange = { ConfigSession.setNumber(ConfKeys.HIGHLIGHT_PULSE, it) },
+                )
+            }
         }
         }
     }
@@ -976,14 +965,16 @@ private fun LyricAnimSection(grid: Boolean) {
             value = bgColor1,
             onClick = { pickBg1 = true },
         )
-        if (bgMode == "gradient") {
-            RowDivider()
-            ValueRow(
-                title = "颜色 2",
-                subtitle = "渐变终点",
-                value = bgColor2,
-                onClick = { pickBg2 = true },
-            )
+        BouncyVisibility(visible = bgMode == "gradient") {
+            Column {
+                RowDivider()
+                ValueRow(
+                    title = "颜色 2",
+                    subtitle = "渐变终点",
+                    value = bgColor2,
+                    onClick = { pickBg2 = true },
+                )
+            }
         }
         RowDivider()
         SliderRow(
@@ -993,7 +984,6 @@ private fun LyricAnimSection(grid: Boolean) {
             range = 0f..100f,
             steps = 19,
             display = "${bgAlpha}%",
-            compact = grid,
             onChange = { ConfigSession.setNumber(ConfKeys.LYRIC_BG_ALPHA, it) },
         )
         }
@@ -1083,7 +1073,7 @@ private fun LyricAnimSection(grid: Boolean) {
 }
 
 @Composable
-private fun UiAnimSection(grid: Boolean) {
+private fun UiAnimSection() {
     SliderRow(
         title = "动画时长",
         subtitle = "界面动效速度，100% 为默认",
@@ -1091,7 +1081,6 @@ private fun UiAnimSection(grid: Boolean) {
         range = 50f..200f,
         steps = 29,
         display = "${UiPrefs.animSpeedPercent}%",
-        compact = grid,
         onChange = { UiPrefs.updateAnimSpeed(it) },
     )
     RowDivider()

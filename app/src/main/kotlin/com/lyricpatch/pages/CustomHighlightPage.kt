@@ -2,7 +2,14 @@ package com.lyricpatch.pages
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,16 +45,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.BouncyTextButton
@@ -56,6 +61,8 @@ import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SwitchRow
+import com.lyricpatch.lib.bouncy
+import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
@@ -65,7 +72,6 @@ import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.ConfKeys
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.roundToInt
 
 /**
  * 自定义逐字高亮。
@@ -270,7 +276,47 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             val fn = remember(easing, bezier, exprs, exprMode) { Easing.of(easing, bezier, exprs, exprMode) }
             val eased = if (pulseT >= 1f) 1f else fn(pulseT.coerceIn(0f, 1f))
             val factor = (1f - pulse / 100f * (1f - eased)).coerceIn(0f, 1f)
-            val brush: Brush = if (gradient) Brush.horizontalGradient(listOf(c1, c2)) else SolidColor(c1)
+            val previewStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            val previewScroll = rememberScrollState()
+            val words = remember(previewText) { splitPreviewWords(previewText) }
+            val measurer = rememberTextMeasurer()
+            val widths = remember(words, previewStyle, measurer) {
+                words.map {
+                    measurer.measure(
+                        it,
+                        style = previewStyle,
+                        softWrap = false,
+                        maxLines = 1,
+                    ).size.width.toFloat()
+                }
+            }
+            val starts = ArrayList<Float>(widths.size)
+            var startX = 0f
+            for (w in widths) {
+                starts.add(startX)
+                startX += w
+            }
+            val totalWidth = startX
+            val position = progress * totalWidth
+            var sungCount = 0
+            if (progress > 0f) {
+                while (sungCount < words.size && starts[sungCount] <= position) sungCount++
+            }
+            var usedWidth = 0f
+            for (i in 0 until sungCount) usedWidth += widths[i]
+
+            val plan = remember(scriptCode) { Script.compile(scriptCode) }
+            val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
+            val bgColor1 = parseColor(
+                ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" },
+                Color.Black,
+            )
+            val bgColor2 = parseColor(
+                ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
+                Color.Black,
+            )
+            val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100) / 100f
+            val baseDefault = MaterialTheme.colorScheme.onSurface
 
             Box(
                 Modifier
@@ -279,66 +325,96 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                     .clip(RoundedCornerShape(18.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             ) {
-                if (script) {
-                    val total = previewText.length
-                    val sung = (total * progress).roundToInt().coerceIn(0, total)
-                    val plan = remember(scriptCode) { Script.compile(scriptCode) }
-                    Row(
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        for (i in 0 until total) {
-                            val ch = previewText[i].toString()
-                            if (i < sung) {
-                                val o = plan?.run(pulseT, i, sung.coerceAtLeast(1), progress)
+                Row(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .horizontalScroll(previewScroll)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    words.forEachIndexed { i, word ->
+                        val wordWidth = widths[i]
+                        val sung = i < sungCount
+                        val mid = if (totalWidth > 0f) {
+                            ((starts[i] + wordWidth / 2f) / totalWidth).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        val baseColor = when (bgMode) {
+                            "solid" -> lerpColor(baseDefault, bgColor1, bgAlpha)
+                            "gradient" -> lerpColor(
+                                baseDefault,
+                                lerpColor(bgColor1, bgColor2, mid),
+                                bgAlpha,
+                            )
+                            else -> baseDefault
+                        }
+
+                        var colorA = c1
+                        var colorB = c2
+                        var overlayAlpha = 0f
+                        if (sung) {
+                            if (script) {
+                                val p = if (usedWidth > 0f) starts[i] / usedWidth else 0f
+                                val o = plan?.run(pulseT, i, sungCount.coerceAtLeast(1), p)
                                     ?: Script.Output(1f, 0f, 0f, 1f)
-                                Text(
-                                    ch,
-                                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                                    color = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light),
-                                    modifier = Modifier.alpha((alpha / 100f) * o.alpha),
+                                colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
+                                colorB = shadeColor(
+                                    lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),
+                                    o.hue,
+                                    o.light,
                                 )
+                                overlayAlpha = (alpha / 100f) * o.alpha
                             } else {
+                                val f1 = if (usedWidth > 0f) {
+                                    (starts[i] / usedWidth).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                val f2 = if (usedWidth > 0f) {
+                                    ((starts[i] + wordWidth) / usedWidth).coerceIn(0f, 1f)
+                                } else {
+                                    1f
+                                }
+                                colorA = if (gradient) lerpColor(c1, c2, f1) else c1
+                                colorB = if (gradient) lerpColor(c1, c2, f2) else c1
+                                overlayAlpha = (alpha / 100f) * factor
+                            }
+                        }
+
+                        Box {
+                            Text(
+                                word,
+                                style = previewStyle,
+                                color = baseColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            if (sung && overlayAlpha > 0f) {
+                                val overlayBrush: Brush = if (gradient && colorA != colorB
+                                    && wordWidth > 0f) {
+                                    Brush.horizontalGradient(
+                                        listOf(colorA, colorB),
+                                        startX = 0f,
+                                        endX = wordWidth,
+                                    )
+                                } else {
+                                    SolidColor(colorA)
+                                }
                                 Text(
-                                    ch,
-                                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    word,
+                                    style = TextStyle(
+                                        brush = overlayBrush,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.alpha(overlayAlpha.coerceIn(0f, 1f)),
                                 )
                             }
                         }
                     }
-                } else {
-                    Text(
-                        previewText,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(horizontal = 16.dp),
-                    )
-                    Text(
-                        previewText,
-                        style = TextStyle(
-                            brush = brush,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(horizontal = 16.dp)
-                            .alpha((alpha / 100f) * factor)
-                            .drawWithContent {
-                                clipRect(right = size.width * progress) {
-                                    this@drawWithContent.drawContent()
-                                }
-                            },
-                    )
                 }
             }
             Slider(
@@ -378,9 +454,17 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 RowDivider()
                 ColorRow("颜色 1", color1) { pick1 = true }
                 RowDivider()
-                if (gradient) {
-                    ColorRow("颜色 2", color2) { pick2 = true }
-                    RowDivider()
+                AnimatedVisibility(
+                    visible = gradient,
+                    enter = expandVertically(animationSpec = bouncyExpand()) +
+                        fadeIn(animationSpec = bouncyExpand()),
+                    exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                        fadeOut(animationSpec = bouncyExpand()),
+                ) {
+                    Column {
+                        ColorRow("颜色 2", color2) { pick2 = true }
+                        RowDivider()
+                    }
                 }
                 SliderRow(
                     "不透明度", "已唱部分整体的不透明度",
@@ -398,39 +482,47 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                     checked = script,
                     onCheckedChange = { script = it; persist() },
                 )
-                if (script) {
-                    Text(
-                        "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                    )
-                    OutlinedTextField(
-                        value = scriptCode,
-                        onValueChange = { scriptCode = it; persist() },
-                        label = { Text("脚本") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 130.dp)
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                        textStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                        maxLines = 10,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                    )
-                    if (scriptCode.isNotBlank() && Script.compile(scriptCode) == null) {
+                AnimatedVisibility(
+                    visible = script,
+                    enter = expandVertically(animationSpec = bouncyExpand()) +
+                        fadeIn(animationSpec = bouncyExpand()),
+                    exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                        fadeOut(animationSpec = bouncyExpand()),
+                ) {
+                    Column {
                         Text(
-                            "脚本解析失败，会退回普通高亮",
+                            "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                        OutlinedTextField(
+                            value = scriptCode,
+                            onValueChange = { scriptCode = it; persist() },
+                            label = { Text("脚本") },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 130.dp)
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            textStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+                            maxLines = 10,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        )
+                        if (scriptCode.isNotBlank() && Script.compile(scriptCode) == null) {
+                            Text(
+                                "脚本解析失败，会退回普通高亮",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                        }
+                        Text(
+                            "安全说明：脚本由内置解释器执行，只支持数学表达式和变量赋值，不联网、不读写文件、不反射、不执行任意代码；解析失败自动退回普通高亮。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                         )
                     }
-                    Text(
-                        "安全说明：脚本由内置解释器执行，只支持数学表达式和变量赋值，不联网、不读写文件、不反射、不执行任意代码；解析失败自动退回普通高亮。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                    )
                 }
                 RowDivider()
                 EasingSection(
@@ -531,52 +623,65 @@ private fun EasingSection(
     Row(
         Modifier
             .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp),
     ) {
         listOf("bounce", "overshoot", "decel", "linear", "sine", "back", "circular", "bezier", "expr")
             .mapNotNull { v -> EASING_OPTIONS.firstOrNull { it.first == v } }
             .forEach { (value, label) ->
+                val textColor by animateColorAsState(
+                    targetValue = if (easing == value) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = bouncy(),
+                    label = "easing-color",
+                )
                 BouncyTextButton(onClick = { onEasing(value) }) {
-                    Text(
-                        label,
-                        color = if (easing == value) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(label, color = textColor)
                 }
             }
     }
-    if (easing == "expr") {
-        exprs.forEachIndexed { index, expr ->
-            OutlinedTextField(
-                value = expr,
-                onValueChange = { value ->
-                    onExprs(exprs.toMutableList().also { it[index] = value })
-                },
-                label = { Text("第 ${index + 1} 条") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-            )
-        }
-        Row {
-            BouncyTextButton(onClick = { onExprs(exprs + "t") }) { Text("加一条") }
-            listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
-                BouncyTextButton(onClick = { onExprMode(m) }) {
-                    Text(
-                        label,
-                        color = if (exprMode == m) MaterialTheme.colorScheme.primary
+    AnimatedVisibility(
+        visible = easing == "expr",
+        enter = expandVertically(animationSpec = bouncyExpand()) +
+            fadeIn(animationSpec = bouncyExpand()),
+        exit = shrinkVertically(animationSpec = bouncyExpand()) +
+            fadeOut(animationSpec = bouncyExpand()),
+    ) {
+        Column {
+            exprs.forEachIndexed { index, expr ->
+                OutlinedTextField(
+                    value = expr,
+                    onValueChange = { value ->
+                        onExprs(exprs.toMutableList().also { it[index] = value })
+                    },
+                    label = { Text("第 ${index + 1} 条") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                )
+            }
+            Row {
+                BouncyTextButton(onClick = { onExprs(exprs + "t") }) { Text("加一条") }
+                listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
+                    val textColor by animateColorAsState(
+                        targetValue = if (exprMode == m) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = bouncy(),
+                        label = "expr-mode-color",
                     )
+                    BouncyTextButton(onClick = { onExprMode(m) }) {
+                        Text(label, color = textColor)
+                    }
                 }
             }
-        }
-        val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-        if (bad.isNotEmpty()) {
-            Text(
-                "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
+            if (bad.isNotEmpty()) {
+                Text(
+                    "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
         }
     }
     EasingCurveView(
@@ -600,6 +705,44 @@ private fun shadeColor(color: Color, hue: Float, light: Float): Color {
     hsv[2] = (hsv[2] * light).coerceIn(0f, 1f)
     return Color(android.graphics.Color.HSVToColor(hsv))
 }
+
+private fun splitPreviewWords(text: String): List<String> {
+    if (text.isEmpty()) return emptyList()
+    val out = ArrayList<String>()
+    val cur = StringBuilder()
+    fun flush() {
+        if (cur.isNotEmpty()) {
+            out.add(cur.toString())
+            cur.setLength(0)
+        }
+    }
+
+    var i = 0
+    while (i < text.length) {
+        val cp = Character.codePointAt(text, i)
+        val len = Character.charCount(cp)
+        when {
+            Character.isWhitespace(cp) -> {
+                if (cur.isNotEmpty()) cur.appendCodePoint(cp)
+            }
+            isCjk(cp) -> {
+                flush()
+                cur.appendCodePoint(cp)
+            }
+            else -> {
+                if (cur.isNotEmpty() && Character.isWhitespace(cur[cur.length - 1])) flush()
+                cur.appendCodePoint(cp)
+            }
+        }
+        i += len
+    }
+    flush()
+    return out
+}
+
+private fun isCjk(cp: Int): Boolean =
+    cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF || cp in 0x3040..0x30FF ||
+        cp in 0xAC00..0xD7AF
 
 private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
     red = (a.red + (b.red - a.red) * t).coerceIn(0f, 1f),

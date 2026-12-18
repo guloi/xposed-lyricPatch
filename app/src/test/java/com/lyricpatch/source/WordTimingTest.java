@@ -48,4 +48,15 @@ public class WordTimingTest {
         assertTrue(yrc.contains(")文("));
         assertTrue(yrc.contains("XyZ"));
     }
+
+    @Test
+    public void shift_movesLineAndWordStarts() {
+        String yrc = "[1000,2000](1000,500,0)你(1500,500,0)好\n";
+        assertEquals("[1200,2000](1200,500,0)你(1700,500,0)好\n",
+                WordTiming.shift(yrc, 200L));
+        assertEquals("[0,2000](0,500,0)你(0,500,0)好\n",
+                WordTiming.shift(yrc, -5000L));
+        assertEquals(yrc, WordTiming.shift(yrc, 0L));
+        assertEquals("line", WordTiming.shift("line", 200L));
+    }
 }

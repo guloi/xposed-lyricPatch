@@ -3,6 +3,7 @@ package com.lyricpatch.pages
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -404,7 +405,7 @@ private fun AnimListPage(
                     }
                 } else {
                     SettingsCard {
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = bouncy())) {
                             list.forEachIndexed { index, anim ->
                                 if (index > 0) RowDivider()
                                 Row(

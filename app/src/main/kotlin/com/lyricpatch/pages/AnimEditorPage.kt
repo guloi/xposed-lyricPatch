@@ -1,5 +1,11 @@
 package com.lyricpatch.pages
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,6 +71,8 @@ import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SwitchRow
+import com.lyricpatch.lib.bouncy
+import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
@@ -221,23 +229,33 @@ fun AnimEditorPage(
             val tabs = listOf("位移", "外观", "时间", "缓动")
             tabs.forEachIndexed { index, label ->
                 val selected = tab == index
-                Surface(
-                    modifier = Modifier.weight(1f).bouncyClick { tab = index },
-                    shape = MaterialTheme.shapes.large,
-                    color = if (selected) {
+                val containerColor by animateColorAsState(
+                    targetValue = if (selected) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerHigh
                     },
+                    animationSpec = bouncy(),
+                    label = "tab-container",
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (selected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = bouncy(),
+                    label = "tab-content",
+                )
+                Surface(
+                    modifier = Modifier.weight(1f).bouncyClick { tab = index },
+                    shape = MaterialTheme.shapes.large,
+                    color = containerColor,
                 ) {
                     Text(
                         label,
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = contentColor,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 10.dp),
                     )
@@ -321,6 +339,12 @@ fun AnimEditorPage(
                         ) {
                             EASING_OPTIONS.forEach { (value, label) ->
                                 val selected = easing == value
+                                val textColor by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = bouncy(),
+                                    label = "easing-preset-color",
+                                )
                                 BouncyTextButton(
                                     onClick = {
                                         easing = value
@@ -329,74 +353,80 @@ fun AnimEditorPage(
                                         }
                                     },
                                 ) {
-                                    Text(
-                                        label,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Text(label, color = textColor)
                                 }
                             }
                         }
-                        if (easing == "expr") {
-                            Text(
-                                "多条表达式会按下面的方式合成；变量 t，支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln 等。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                            )
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                            ) {
-                                listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
-                                    BouncyTextButton(onClick = { exprMode = m }) {
-                                        Text(
-                                            label,
-                                            color = if (exprMode == m) MaterialTheme.colorScheme.primary
+                        AnimatedVisibility(
+                            visible = easing == "expr",
+                            enter = expandVertically(animationSpec = bouncyExpand()) +
+                                fadeIn(animationSpec = bouncyExpand()),
+                            exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                                fadeOut(animationSpec = bouncyExpand()),
+                        ) {
+                            Column {
+                                Text(
+                                    "多条表达式会按下面的方式合成；变量 t，支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln 等。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                                )
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                ) {
+                                    listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
+                                        val textColor by animateColorAsState(
+                                            targetValue = if (exprMode == m) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            animationSpec = bouncy(),
+                                            label = "expr-mode-color",
                                         )
-                                    }
-                                }
-                            }
-                            exprs.forEachIndexed { index, expr ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedTextField(
-                                        value = expr,
-                                        onValueChange = { value ->
-                                            exprs = exprs.toMutableList().also { it[index] = value }
-                                        },
-                                        label = { Text("第 ${index + 1} 条") },
-                                        singleLine = true,
-                                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                                    )
-                                    if (exprs.size > 1) {
-                                        BouncyIconButton(
-                                            onClick = {
-                                                exprs = exprs.filterIndexed { i, _ -> i != index }
-                                            },
-                                        ) {
-                                            Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                                        BouncyTextButton(onClick = { exprMode = m }) {
+                                            Text(label, color = textColor)
                                         }
                                     }
                                 }
-                            }
-                            BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
-                            val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-                            if (bad.isNotEmpty()) {
+                                exprs.forEachIndexed { index, expr ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = expr,
+                                            onValueChange = { value ->
+                                                exprs = exprs.toMutableList().also { it[index] = value }
+                                            },
+                                            label = { Text("第 ${index + 1} 条") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                        )
+                                        if (exprs.size > 1) {
+                                            BouncyIconButton(
+                                                onClick = {
+                                                    exprs = exprs.filterIndexed { i, _ -> i != index }
+                                                },
+                                            ) {
+                                                Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                                            }
+                                        }
+                                    }
+                                }
+                                BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
+                                val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
+                                if (bad.isNotEmpty()) {
+                                    Text(
+                                        "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
                                 Text(
-                                    "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                                    "安全说明：脚本只支持数学表达式，不联网、不读写文件、不执行任意代码；解析失败会自动退回普通缓动。",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                                 )
                             }
-                            Text(
-                                "安全说明：脚本只支持数学表达式，不联网、不读写文件、不执行任意代码；解析失败会自动退回普通缓动。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                            )
                         }
                         EasingCurveView(
                             easing = easing,

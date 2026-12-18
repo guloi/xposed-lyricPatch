@@ -19,6 +19,15 @@ public class WordFormatsTest {
     }
 
     @Test
+    public void enhancedLrc_relativeWordTimes() {
+        WordFormats.Result r = WordFormats.convert(
+                "[00:12.34]<00:00.00>Hel<00:00.26>lo <00:00.66>World\n");
+        assertNotNull(r);
+        assertEquals("[00:12.340]Hello World\n", r.lrc);
+        assertEquals("[12340,1260](12340,260,0)Hel(12600,400,0)lo (13000,600,0)World\n", r.yrc);
+    }
+
+    @Test
     public void lyricifySyllable_convertsToYrc() {
         WordFormats.Result r = WordFormats.convert("[1]固执(1000,200)美丽(1200,300)");
         assertNotNull(r);

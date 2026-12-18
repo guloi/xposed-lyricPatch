@@ -27,6 +27,9 @@ public class TtmlTest {
         assertEquals(12345L, Ttml.time("12.345"));
         assertEquals(12345L, Ttml.time("00:00:12.345"));
         assertEquals(62500L, Ttml.time("1:02.5"));
+        assertEquals(1500L, Ttml.time("1.5s"));
+        assertEquals(250L, Ttml.time("250ms"));
+        assertEquals(120000L, Ttml.time("2m"));
         assertEquals(-1L, Ttml.time("abc"));
         assertEquals(-1L, Ttml.time(""));
     }
@@ -72,5 +75,67 @@ public class TtmlTest {
     public void parse_emptyReturnsNull() {
         assertNull(Ttml.parse("", true, 0));
         assertNull(Ttml.parse("<tt></tt>", true, 0));
+    }
+
+    @Test
+    public void parse_keepsSpacesAndSkipsAuxiliaryRoles() {
+        String xml = "<tt xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\"><body><div>"
+                + "<p begin=\"1.0\" end=\"3.0\">"
+                + "<span begin=\"1.0\" end=\"1.5\">Hello </span>"
+                + "<span begin=\"1.5\" end=\"2.0\">world</span>"
+                + "<span begin=\"2.0\" end=\"2.5\">!</span>"
+                + "<span ttm:role=\"x-roman\">Hello world!</span>"
+                + "<span ttm:role=\"x-translation\">你好世界</span>"
+                + "</p></div></body></tt>";
+        LyricFetcher.Bundle b = Ttml.parse(xml, true, 0);
+        assertNotNull(b);
+        assertEquals("[00:01.000]Hello world!\n", b.lrc);
+        assertEquals("[1000,2000](1000,500,0)Hello (1500,500,0)world(2000,500,0)!\n", b.yrc);
+        assertEquals("[00:01.000]你好世界\n", b.tlyric);
+    }
+
+    @Test
+    public void parse_handlesNestedContainersAndBackgroundSubtree() {
+        String xml = "<tt><p begin=\"2.0\" end=\"4.0\">"
+                + "<span><span begin=\"2.0\" end=\"2.5\">A</span>"
+                + "<span begin=\"2.5\" end=\"3.0\">B</span></span>"
+                + "<span ttm:role=\"x-bg\"><span begin=\"3.0\" end=\"3.5\">(background)</span></span>"
+                + "</p></tt>";
+        LyricFetcher.Bundle b = Ttml.parse(xml, false, 0);
+        assertNotNull(b);
+        assertEquals("[00:02.000]AB\n", b.lrc);
+        assertEquals("[2000,2000](2000,500,0)A(2500,500,0)B\n", b.yrc);
+        assertNull(b.tlyric);
+    }
+
+    @Test
+    public void parse_fillsMissingEnds() {
+        String xml = "<tt><p begin=\"1.0\">"
+                + "<span begin=\"1.0\">A</span>"
+                + "<span begin=\"1.5\">B</span>"
+                + "</p></tt>";
+        LyricFetcher.Bundle b = Ttml.parse(xml, false, 0);
+        assertNotNull(b);
+        assertEquals("[1000,700](1000,500,0)A(1500,200,0)B\n", b.yrc);
+    }
+
+    @Test
+    public void parse_lineEndFollowsLastWord() {
+        String xml = "<tt><p begin=\"1.0\">"
+                + "<span begin=\"1.0\" end=\"2.5\">A</span>"
+                + "</p></tt>";
+        LyricFetcher.Bundle b = Ttml.parse(xml, false, 0);
+        assertNotNull(b);
+        assertEquals("[1000,1500](1000,1500,0)A\n", b.yrc);
+    }
+
+    @Test
+    public void parse_usesDurWhenEndMissing() {
+        String xml = "<tt><p begin=\"1.0\" dur=\"2s\">"
+                + "<span begin=\"1.0\" dur=\"500ms\">A</span>"
+                + "</p></tt>";
+        LyricFetcher.Bundle b = Ttml.parse(xml, false, 0);
+        assertNotNull(b);
+        assertEquals("[1000,2000](1000,500,0)A\n", b.yrc);
     }
 }

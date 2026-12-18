@@ -254,6 +254,8 @@ public final class LyricFetcher {
             }
         }
 
+        if (bundle != null) bundle.yrc = applyWordOffset(bundle.yrc);
+
         CACHE.put(key, new Entry(bundle, now + (bundle == null ? MISS_TTL : OK_TTL)));
         if (CACHE.size() > CACHE_MAX) CACHE.clear();
         return bundle;
@@ -273,7 +275,7 @@ public final class LyricFetcher {
                             durationMs, null, mediaId, false);
                     if (ttml != null && hasWordTags(ttml.yrc)) {
                         Logs.d("wordTimingOnly: TTML 命中 " + title);
-                        return ttml.yrc;
+                        return applyWordOffset(ttml.yrc);
                     }
                 } catch (Throwable t) {
                     Logs.logw("wordTimingOnly ttml failed", t);
@@ -289,14 +291,14 @@ public final class LyricFetcher {
         }
         if (!Texts.isEmpty(yrc) && hasWordTags(yrc)) {
             Logs.d("wordTimingOnly: netease 命中 " + title + " (" + yrc.length() + " chars)");
-            return yrc;
+            return applyWordOffset(yrc);
         }
 
         try {
             Bundle kg = Kugou.fetch(title, artist, durationMs);
             if (kg != null && hasWordTags(kg.yrc)) {
                 Logs.d("wordTimingOnly: kugou 命中 " + title);
-                return kg.yrc;
+                return applyWordOffset(kg.yrc);
             }
         } catch (Throwable t) {
             Logs.logw("kugou wordTimingOnly failed", t);
@@ -418,7 +420,15 @@ public final class LyricFetcher {
                 + '\0' + Conf.bool(ConfKeys.PREFER_TTML, true)
                 + '\0' + Conf.bool(ConfKeys.SYNTH_WORD_TIMING, false)
                 + '\0' + Conf.bool(ConfKeys.ESTIMATE_WORD_TIMING, false)
+                + '\0' + Conf.getInt(ConfKeys.WORD_TIMING_OFFSET, 0)
                 + '\0' + (sUpstream == null ? "" : sUpstream);
+    }
+
+    /** 逐字偏移对所有来源生效；真实逐字才需要平移，纯行级内容不动。 */
+    private static String applyWordOffset(String yrc) {
+        if (Texts.isEmpty(yrc) || !hasWordTags(yrc)) return yrc;
+        int offset = Conf.getInt(ConfKeys.WORD_TIMING_OFFSET, 0);
+        return offset == 0 ? yrc : WordTiming.shift(yrc, offset);
     }
 
     /** 真的几乎是中文才返回 true：假名占比 < 5%，且汉字占比 ≥ 60% */

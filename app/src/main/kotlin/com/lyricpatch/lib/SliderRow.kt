@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,8 +65,10 @@ fun SliderRow(
     steps: Int,
     display: String,
     compact: Boolean = false,
+    icon: ImageVector? = null,
     onChange: (Int) -> Unit,
 ) {
+    val leading = icon ?: settingIcon(title)
     if (compact) {
         // 网格模式：滑杆收成圆环，卡片就能保持半宽；点圆环中间输入精确值
         var editing by remember { mutableStateOf(false) }
@@ -101,6 +104,8 @@ fun SliderRow(
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingIcon(leading)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (subtitle != null) {

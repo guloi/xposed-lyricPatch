@@ -2,6 +2,8 @@ package com.lyricpatch.source;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.lyricpatch.core.Texts;
 
@@ -25,6 +27,10 @@ public final class WordTiming {
     private static final long MIN_LINE_MS = 2400L;
     /** 一行最多给多久（最后一行没有下一行时间时兜底） */
     private static final long MAX_LINE_MS = 12000L;
+    private static final Pattern YRC_LINE =
+            Pattern.compile("^\\[(\\d+),(\\d+)\\](.*)$");
+    private static final Pattern YRC_WORD =
+            Pattern.compile("\\((\\d+),(\\d+),(-?\\d+)\\)");
 
     private WordTiming() {
     }
@@ -67,6 +73,55 @@ public final class WordTiming {
             sb.append('\n');
         }
         return sb.length() == 0 ? null : sb.toString();
+    }
+
+    /**
+     * 给真逐字统一加偏移：行开始和词开始一起平移，时长不变。
+     * 以前只有 TTML 解析路径吃 word_timing_offset，网易云 / QQ / 酷狗 / 酷狗补词
+     * 都忽略了它，表现为「调了偏移没反应」。
+     */
+    public static String shift(String yrc, long offsetMs) {
+        if (Texts.isEmpty(yrc) || offsetMs == 0L) return yrc;
+        StringBuilder out = new StringBuilder();
+        boolean changed = false;
+        for (String raw : yrc.split("\\r?\\n", -1)) {
+            Matcher lm = YRC_LINE.matcher(raw);
+            if (!lm.matches()) {
+                if (out.length() > 0) out.append('\n');
+                out.append(raw);
+                continue;
+            }
+            String rest = lm.group(3);
+            Matcher wm = YRC_WORD.matcher(rest);
+            int last = 0;
+            StringBuilder tail = new StringBuilder();
+            while (wm.find()) {
+                tail.append(rest, last, wm.start());
+                tail.append('(').append(shiftMillis(wm.group(1), offsetMs))
+                        .append(',').append(wm.group(2))
+                        .append(',').append(wm.group(3)).append(')');
+                last = wm.end();
+            }
+            if (last == 0) {
+                if (out.length() > 0) out.append('\n');
+                out.append(raw);
+                continue;
+            }
+            tail.append(rest.substring(last));
+            if (out.length() > 0) out.append('\n');
+            out.append('[').append(shiftMillis(lm.group(1), offsetMs))
+                    .append(',').append(lm.group(2)).append(']').append(tail);
+            changed = true;
+        }
+        return changed ? out.toString() : yrc;
+    }
+
+    private static long shiftMillis(String value, long offsetMs) {
+        try {
+            return Math.max(0L, Long.parseLong(value) + offsetMs);
+        } catch (Throwable ignored) {
+            return 0L;
+        }
     }
 
     /** 至少有一个能“唱”的字：纯标点、纯音符行不合成 */

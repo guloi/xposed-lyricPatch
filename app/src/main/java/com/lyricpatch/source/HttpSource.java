@@ -4,11 +4,9 @@ import org.json.JSONObject;
 
 import java.util.Locale;
 
-import com.lyricpatch.core.Conf;
 import com.lyricpatch.core.Logs;
 import com.lyricpatch.core.Net;
 import com.lyricpatch.core.Texts;
-import com.lyricpatch.lib.ConfKeys;
 import com.lyricpatch.lib.HttpLyricApi;
 
 /**
@@ -47,9 +45,11 @@ public final class HttpSource {
             if (Texts.isEmpty(res)) return null;
 
             String head = res.trim();
-            if (head.startsWith("<?xml") || head.startsWith("<tt")) {
-                LyricFetcher.Bundle ttml = Ttml.parse(res, withTranslation,
-                        Conf.getInt(ConfKeys.WORD_TIMING_OFFSET, 0));
+            if (head.startsWith("\uFEFF")) head = head.substring(1).trim();
+            // 兼容 BOM、XML 声明、注释或带前缀的 <tt:tt>；不以 JSON 开头时才尝试 TTML
+            boolean looksTtml = head.startsWith("<?xml") || head.contains("<tt");
+            if (looksTtml && !head.startsWith("{") && !head.startsWith("[")) {
+                LyricFetcher.Bundle ttml = Ttml.parse(res, withTranslation, 0L);
                 if (ttml != null && !ttml.empty()) {
                     Logs.i("http ttml hit: " + base + " yrc=" + len(ttml.yrc));
                     return ttml;
