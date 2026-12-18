@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 /**
  * 极简 HTTP GET：只取文本，带 UA / Referer / 超时，响应超过 512KB 截断。
@@ -38,20 +39,20 @@ public final class Net {
             conn.setInstanceFollowRedirects(true);
 
             int code = conn.getResponseCode();
-            InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
-            if (in == null) throw new IOException("HTTP " + code);
+            try (InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
+                if (in == null) throw new IOException("HTTP " + code);
 
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[8192];
-            int n;
-            int total = 0;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > MAX_BYTES) break;
-                out.write(buf, 0, n);
+                ByteArrayOutputStream out = new ByteArrayOutputStream(16 * 1024);
+                byte[] buf = new byte[8192];
+                int n;
+                int total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > MAX_BYTES) break;
+                    out.write(buf, 0, n);
+                }
+                return new String(out.toByteArray(), StandardCharsets.UTF_8);
             }
-            in.close();
-            return out.toString("UTF-8");
         } finally {
             if (conn != null) conn.disconnect();
         }

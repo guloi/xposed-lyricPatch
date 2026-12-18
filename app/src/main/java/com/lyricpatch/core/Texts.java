@@ -1,7 +1,9 @@
 package com.lyricpatch.core;
 
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import com.lyricpatch.lib.ConfKeys;
 
@@ -11,6 +13,15 @@ import com.lyricpatch.lib.ConfKeys;
  */
 public final class Texts {
 
+    private static final Pattern PARENS = Pattern.compile("\\([^)]*\\)");
+    private static final Pattern BRACKETS = Pattern.compile("\\[[^\\]]*\\]");
+    private static final Pattern DESCRIPTORS = Pattern.compile(
+            "(?i)\\b(feat|ft|featuring|remix|version|live|cover|"
+                    + "instrumental|inst)\\b\\.?");
+    private static final Pattern PUNCTUATION = Pattern.compile(
+            "[-－—~·,，、。!！?？'\"“”‘’/\\\\|&＋+*=]");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+
     private Texts() {
     }
 
@@ -19,11 +30,7 @@ public final class Texts {
     }
 
     public static String enc(String s) {
-        try {
-            return URLEncoder.encode(s == null ? "" : s, "UTF-8");
-        } catch (Throwable t) {
-            return "";
-        }
+        return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8);
     }
 
     /** 截断 + 把换行拍平，logcat 一行看得完 */
@@ -43,11 +50,11 @@ public final class Texts {
                 .replace('（', '(').replace('）', ')')
                 .replace('【', '[').replace('】', ']')
                 .replace('：', ':').replace('　', ' ');
-        t = t.replaceAll("\\([^)]*\\)", " ").replaceAll("\\[[^\\]]*\\]", " ");
-        t = t.replaceAll("(?i)\\b(feat|ft|featuring|remix|version|live|cover|"
-                + "instrumental|inst)\\b\\.?", " ");
-        t = t.replaceAll("[-－—~·,，、。!！?？'\"“”‘’/\\\\|&＋+*=]", " ");
-        return t.replaceAll("\\s+", "");
+        t = PARENS.matcher(t).replaceAll(" ");
+        t = BRACKETS.matcher(t).replaceAll(" ");
+        t = DESCRIPTORS.matcher(t).replaceAll(" ");
+        t = PUNCTUATION.matcher(t).replaceAll(" ");
+        return SPACES.matcher(t).replaceAll("");
     }
 
     /**

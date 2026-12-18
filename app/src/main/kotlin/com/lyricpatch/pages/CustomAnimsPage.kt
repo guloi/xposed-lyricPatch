@@ -5,8 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,10 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,13 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.lib.PageAction
+import com.lyricpatch.lib.PageActionRow
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
@@ -55,7 +51,6 @@ import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /**
  * 自定义行动画编辑器独立页：列表 / 编辑 / 叠加 / JSON 都在这一页里。
@@ -447,77 +442,16 @@ private fun AnimListPage(
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BouncyTextButton(onClick = onAdd) { Text("添加动画") }
-            BouncyTextButton(onClick = onJson) { Text("JSON") }
-            BouncyTextButton(onClick = onStack) { Text("叠加") }
-            BouncyTextButton(onClick = onImport) { Text("导入") }
-            BouncyTextButton(onClick = onExport) { Text("导出") }
-        }
-    }
-}
-
-@Composable
-private fun JsonPage(
-    text: String,
-    error: String?,
-    onChange: (String) -> Unit,
-    onFromList: () -> Unit,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
-) {
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Text(
-            "数组里每条字段：name, dx, dy, scale, alpha, rotation, ms, delay, pivotX, pivotY, easing；缓动用 bezier、exprs、exprMode 时也照样保留。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+        PageActionRow(
+            actions = listOf(
+                PageAction("添加动画", onClick = onAdd),
+                PageAction("JSON", onClick = onJson),
+                PageAction("叠加", onClick = onStack),
+                PageAction("导入", onClick = onImport),
+                PageAction("导出", onClick = onExport),
+            ),
+            spacing = 6.dp,
+            scrollable = true,
         )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
-            textStyle = TextStyle(fontFamily = FontFamily.Monospace),
-        )
-        if (error != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                error,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BouncyTextButton(onClick = onFromList) { Text("从列表生成") }
-            BouncyTextButton(onClick = onCancel) { Text("取消") }
-            BouncyTextButton(onClick = onApply) { Text("应用") }
-        }
     }
-}
-
-/** 导入/粘贴：数组、单个对象、{"anims":[...]} 都认 */
-private fun parseImport(text: String): List<CustomAnim> {
-    val trimmed = text.trim()
-    if (trimmed.isEmpty()) return emptyList()
-    if (trimmed.startsWith("[")) return CustomAnim.parse(trimmed)
-    return runCatching {
-        val obj = JSONObject(trimmed)
-        val array = obj.optJSONArray("anims") ?: obj.optJSONArray("custom_anims")
-        if (array != null) {
-            CustomAnim.parse(array.toString())
-        } else {
-            listOfNotNull(CustomAnim.fromJson(obj))
-        }
-    }.getOrElse { emptyList() }
 }

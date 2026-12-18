@@ -13,6 +13,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 
+private data class BouncyPressState(
+    val interaction: MutableInteractionSource,
+    val scale: Float,
+)
+
+@Composable
+private fun rememberBouncyPressState(enabled: Boolean): BouncyPressState {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    return BouncyPressState(interaction, rememberPressScale(pressed, enabled))
+}
+
 /**
  * 带按压反馈的文字按钮：按下缩小、松开弹簧回位，
  * 缩多少跟着外观设置「按压缩放」，弹回来的幅度跟着「回弹幅度」。
@@ -25,18 +37,16 @@ fun BouncyTextButton(
     colors: ButtonColors = ButtonDefaults.textButtonColors(),
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale = rememberPressScale(pressed, enabled)
+    val press = rememberBouncyPressState(enabled)
     TextButton(
         onClick = onClick,
         modifier = modifier.touchDebug().graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = press.scale
+            scaleY = press.scale
         },
         enabled = enabled,
         colors = colors,
-        interactionSource = interaction,
+        interactionSource = press.interaction,
         content = content,
     )
 }
@@ -49,17 +59,15 @@ fun BouncyIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale = rememberPressScale(pressed, enabled)
+    val press = rememberBouncyPressState(enabled)
     IconButton(
         onClick = onClick,
         modifier = modifier.touchDebug().graphicsLayer {
-            scaleX = scale
-            scaleY = scale
+            scaleX = press.scale
+            scaleY = press.scale
         },
         enabled = enabled,
-        interactionSource = interaction,
+        interactionSource = press.interaction,
         content = content,
     )
 }

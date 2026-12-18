@@ -34,9 +34,9 @@ public final class Logs {
     private static final int RATE_LIMIT_MAX = 128;
 
     private static volatile int sLevel = INFO;
-    private static long sLevelAt;
+    private static volatile long sLevelAt;
     /** 配置读失败会反过来打日志，靠这个标记防递归 */
-    private static boolean sWriting;
+    private static final ThreadLocal<Boolean> WRITING = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<String, Long> RATE = new ConcurrentHashMap<>();
 
     private Logs() {
@@ -53,6 +53,7 @@ public final class Logs {
             sLevel = level;
             Log.i(TAG, "log_level -> " + name(level));
         }
+        sLevelAt = now;
         return sLevel;
     }
 
@@ -144,8 +145,8 @@ public final class Logs {
     }
 
     private static void write(int level, String msg, Throwable t) {
-        if (sWriting) return;
-        sWriting = true;
+        if (Boolean.TRUE.equals(WRITING.get())) return;
+        WRITING.set(Boolean.TRUE);
         try {
             if (level > level()) return;
             switch (level) {
@@ -168,7 +169,7 @@ public final class Logs {
         } catch (Throwable ignored) {
             // 日志不能把业务流程搞挂
         } finally {
-            sWriting = false;
+            WRITING.set(Boolean.FALSE);
         }
     }
 

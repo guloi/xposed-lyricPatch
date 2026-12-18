@@ -45,6 +45,9 @@ public final class Conf {
     private static final String ACTION_PING = "com.lyricpatch.PING";
 
     private static final Object LOCK = new Object();
+    private static final class MainHandler {
+        static final Handler INSTANCE = new Handler(Looper.getMainLooper());
+    }
     private static final Properties EMPTY = new Properties();
     private static final AtomicBoolean FETCHING = new AtomicBoolean();
     private static final ExecutorService FETCH_EXEC = Executors.newSingleThreadExecutor(runnable -> {
@@ -140,42 +143,45 @@ public final class Conf {
         if (sWatching) return;
         Context ctx = appContext();
         if (ctx == null) return;
-        sWatching = true;
-        try {
-            IntentFilter filter = new IntentFilter(ACTION_CONF_CHANGED);
-            filter.addAction(ACTION_PING);
-            BroadcastReceiver receiver = new BroadcastReceiver() {
-                @Override
-                public void onReceive(Context c, Intent intent) {
-                    if (intent != null && ACTION_PING.equals(intent.getAction())) {
-                        reportAlive();
-                    }
-                    sConfAt = 0L;
-                    scheduleFetch();
+        synchronized (LOCK) {
+            if (sWatching) return;
+            sWatching = true;
+            try {
+                IntentFilter filter = new IntentFilter(ACTION_CONF_CHANGED);
+                filter.addAction(ACTION_PING);
+                BroadcastReceiver receiver = new BroadcastReceiver() {
+                    @Override
+                    public void onReceive(Context c, Intent intent) {
+                        if (intent != null && ACTION_PING.equals(intent.getAction())) {
+                            reportAlive();
+                        }
+                        sConfAt = 0L;
+                        scheduleFetch();
 
-                    if (intent != null && ACTION_CONF_CHANGED.equals(intent.getAction())) {
-                        ChangedListener listener = sListener;
-                        if (listener != null) {
-                            Runnable callback = listener::onConfChanged;
-                            try {
-                                if (Looper.myLooper() == Looper.getMainLooper()) {
-                                    callback.run();
-                                } else {
-                                    new Handler(Looper.getMainLooper()).post(callback);
+                        if (intent != null && ACTION_CONF_CHANGED.equals(intent.getAction())) {
+                            ChangedListener listener = sListener;
+                            if (listener != null) {
+                                Runnable callback = listener::onConfChanged;
+                                try {
+                                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                                        callback.run();
+                                    } else {
+                                        MainHandler.INSTANCE.post(callback);
+                                    }
+                                } catch (Throwable ignored) {
+                                    // 重新取词失败不影响下次换歌
                                 }
-                            } catch (Throwable ignored) {
-                                // 重新取词失败不影响下次换歌
                             }
                         }
                     }
-                }
-            };
-            sWatcher = receiver;
-            ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
-        } catch (Throwable t) {
-            sWatcher = null;
-            sWatching = false;   // 下次再试
-            Logs.logw("register conf watcher failed", t);
+                };
+                sWatcher = receiver;
+                ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            } catch (Throwable t) {
+                sWatcher = null;
+                sWatching = false;   // 下次再试
+                Logs.logw("register conf watcher failed", t);
+            }
         }
     }
 
@@ -196,7 +202,9 @@ public final class Conf {
 
     public static String get(String key, String def) {
         String v = conf().getProperty(key);
-        return v == null || v.trim().isEmpty() ? def : v.trim();
+        if (v == null) return def;
+        v = v.trim();
+        return v.isEmpty() ? def : v;
     }
 
     public static int getInt(String key, int def) {
