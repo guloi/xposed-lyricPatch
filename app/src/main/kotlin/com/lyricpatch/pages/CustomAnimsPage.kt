@@ -3,12 +3,6 @@ package com.lyricpatch.pages
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +44,7 @@ import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
-import com.lyricpatch.lib.bouncy
+import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.ui.ConfigSession
 import org.json.JSONObject
@@ -203,20 +197,9 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
             )
         },
     ) { inner ->
-        // 列表 / 编辑 / 叠加 / JSON 页之间滑动 + 弹簧淡入，不是硬切
-        AnimatedContent(
-            targetState = page,
-            transitionSpec = {
-                val dir = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(animationSpec = bouncy(), initialOffsetX = { it * dir / 6 }) +
-                    fadeIn(animationSpec = bouncy())) togetherWith
-                    (slideOutHorizontally(animationSpec = bouncy(), targetOffsetX = { -it * dir / 6 }) +
-                        fadeOut(animationSpec = bouncy()))
-            },
-            modifier = Modifier.fillMaxSize().padding(inner),
-            label = "anim-editor-page",
-        ) { current ->
-            when (current) {
+        // 直接切换页面，避免旧页面在过渡期间挡住新页面的点击
+        Box(Modifier.fillMaxSize().padding(inner)) {
+            when (page) {
                 1 -> {
                     draft?.let { anim ->
                         AnimEditorPage(
@@ -383,6 +366,7 @@ private fun AnimListPage(
                                 if (index > 0) RowDivider()
                                 Row(
                                     Modifier.fillMaxWidth()
+                                        .bouncyClick { onEdit(anim) }
                                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -401,9 +385,12 @@ private fun AnimListPage(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    BouncyTextButton(
-                                        onClick = { onEdit(anim) },
-                                    ) { Text("编辑") }
+                                    Text(
+                                        "编辑",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    )
                                     BouncyTextButton(
                                         onClick = { onDelete(anim) },
                                     ) { Text("删除") }
