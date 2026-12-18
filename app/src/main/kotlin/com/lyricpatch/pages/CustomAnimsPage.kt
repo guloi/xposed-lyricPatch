@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -61,7 +60,10 @@ import org.json.JSONObject
  * 列表页返回设置分类，其它子页返回各自上一级。
  */
 @Composable
-fun CustomAnimsPage(onBack: () -> Unit) {
+fun CustomAnimsPage(
+    onBack: () -> Unit,
+    initialPage: Int = 0,
+) {
     val context = LocalContext.current
     val session = remember { ConfigSession.also { it.attach(context) } }
 
@@ -75,7 +77,7 @@ fun CustomAnimsPage(onBack: () -> Unit) {
         return
     }
 
-    CustomAnimsContent(onBack)
+    CustomAnimsContent(onBack, initialPage)
 }
 
 @Composable
@@ -101,13 +103,14 @@ private fun CustomAnimsLoading(onBack: () -> Unit) {
 }
 
 @Composable
-private fun CustomAnimsContent(onBack: () -> Unit) {
+private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
     val context = LocalContext.current
     val list = remember { CustomAnim.parse(ConfigSession.raw(CustomAnim.KEY)).toMutableStateList() }
-    var page by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(initialPage.coerceIn(0, 3)) }
     var draft by remember { mutableStateOf<CustomAnim?>(null) }
     var jsonText by remember { mutableStateOf("") }
     var jsonError by remember { mutableStateOf<String?>(null) }
+    var isNew by remember { mutableStateOf(false) }
     // 从列表进编辑器返回列表，从叠加页进编辑器返回叠加页
     var afterEdit by remember { mutableIntStateOf(0) }
     val stackSelected = remember {
@@ -174,16 +177,18 @@ private fun CustomAnimsContent(onBack: () -> Unit) {
         leaveSubpage()
     }
 
-    val title = when (page) {
-        1 -> "编辑动画"
-        2 -> "编辑 JSON"
-        3 -> "叠加动画"
+    val title = when {
+        page == 1 && isNew -> "添加动画"
+        page == 1 -> "编辑动画"
+        page == 2 -> "编辑 JSON"
+        page == 3 -> "叠加动画"
         else -> "自定义动画"
     }
-    val subtitle = when (page) {
-        1 -> "调整位移、缩放、透明度、旋转、时长和缓动"
-        2 -> "直接编辑动画 JSON"
-        3 -> "选择多条同时播放并预览"
+    val subtitle = when {
+        page == 1 && isNew -> "新建一条自定义行动画"
+        page == 1 -> "调整位移、缩放、透明度、旋转、时长和缓动"
+        page == 2 -> "直接编辑动画 JSON"
+        page == 3 -> "选择多条同时播放并预览"
         else -> if (list.isEmpty()) "自定义行动画" else "自定义行动画 · ${list.size} 条"
     }
 
@@ -214,22 +219,18 @@ private fun CustomAnimsContent(onBack: () -> Unit) {
             when (current) {
                 1 -> {
                     draft?.let { anim ->
-                        Column(
-                            Modifier.fillMaxSize().imePadding()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            AnimEditorPage(
-                                anim = anim,
-                                onCancel = { page = afterEdit },
-                                onSave = { updated ->
-                                    val index = list.indexOfFirst { it.id == updated.id }
-                                    if (index >= 0) list[index] = updated else list.add(updated)
-                                    persist()
-                                    page = afterEdit
-                                },
-                            )
-                        }
+                        AnimEditorPage(
+                            anim = anim,
+                            onCancel = { page = afterEdit },
+                            onSave = { updated ->
+                                val index = list.indexOfFirst { it.id == updated.id }
+                                if (index >= 0) list[index] = updated else list.add(updated)
+                                persist()
+                                isNew = false
+                                page = afterEdit
+                            },
+                            saveLabel = if (isNew) "添加" else "保存",
+                        )
                     }
                 }
 
@@ -265,38 +266,32 @@ private fun CustomAnimsContent(onBack: () -> Unit) {
                 }
 
                 3 -> {
-                    Column(
-                        Modifier.fillMaxSize().imePadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        StackEditorPage(
-                            anims = list.toList(),
-                            selected = stackSelected,
-                            onToggle = { id, on ->
-                                if (on) {
-                                    if (id !in stackSelected) stackSelected.add(id)
-                                } else {
-                                    stackSelected.remove(id)
-                                }
-                            },
-                            onEdit = { anim ->
-                                draft = anim
-                                afterEdit = 3
-                                page = 1
-                            },
-                            onBack = { page = 0 },
-                            onApply = {
-                                val ids = stackSelected.toList()
-                                ConfigSession.set(
-                                    ConfKeys.LYRIC_LINE_ANIM,
-                                    if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
-                                )
-                                page = 0
-                            },
-                            showTitle = false,
-                        )
-                    }
+                    StackEditorPage(
+                        anims = list.toList(),
+                        selected = stackSelected,
+                        onToggle = { id, on ->
+                            if (on) {
+                                if (id !in stackSelected) stackSelected.add(id)
+                            } else {
+                                stackSelected.remove(id)
+                            }
+                        },
+                        onEdit = { anim ->
+                            draft = anim
+                            isNew = false
+                            afterEdit = 3
+                            page = 1
+                        },
+                        onBack = { page = 0 },
+                        onApply = {
+                            val ids = stackSelected.toList()
+                            ConfigSession.set(
+                                ConfKeys.LYRIC_LINE_ANIM,
+                                if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
+                            )
+                            page = 0
+                        },
+                    )
                 }
 
                 else -> {
@@ -304,6 +299,7 @@ private fun CustomAnimsContent(onBack: () -> Unit) {
                         list = list,
                         onEdit = { anim ->
                             draft = anim
+                            isNew = false
                             afterEdit = 0
                             page = 1
                         },
@@ -314,6 +310,7 @@ private fun CustomAnimsContent(onBack: () -> Unit) {
                         onAdd = {
                             // 先只建草稿，保存时才进列表：点取消不该留下任何一条
                             draft = CustomAnim.default(CustomAnim.newId(list))
+                            isNew = true
                             afterEdit = 0
                             page = 1
                         },
@@ -371,7 +368,7 @@ private fun AnimListPage(
                 if (list.isEmpty()) {
                     SettingsCard {
                         Text(
-                            "还没有自定义动画，点「新增」开始",
+                            "还没有自定义动画，点「添加动画」开始",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -423,7 +420,7 @@ private fun AnimListPage(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BouncyTextButton(onClick = onAdd) { Text("新增") }
+            BouncyTextButton(onClick = onAdd) { Text("添加动画") }
             BouncyTextButton(onClick = onJson) { Text("JSON") }
             BouncyTextButton(onClick = onStack) { Text("叠加") }
             BouncyTextButton(onClick = onImport) { Text("导入") }

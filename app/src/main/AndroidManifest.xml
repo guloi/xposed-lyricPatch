@@ -79,5 +79,14 @@
             android:theme="@style/Theme.LyricPatch"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
 
+        <!-- 自定义逐字高亮：独立编辑页面 -->
+        <activity
+            android:name=".ui.CustomHighlightActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName=".ui.SettingsActivity"
+            android:theme="@style/Theme.LyricPatch"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
+
     </application>
 </manifest>

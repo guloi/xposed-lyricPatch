@@ -16,9 +16,12 @@ import com.lyricpatch.pages.CustomAnimsPage
 class CustomAnimsActivity : ComponentActivity() {
 
     companion object {
+        const val EXTRA_PAGE = "page"
+
         /** 从设置页进入；跟着「页面过渡」开关决定是否加自定义切页动画 */
-        fun start(context: Context) {
+        fun start(context: Context, page: Int = 0) {
             val intent = Intent(context, CustomAnimsActivity::class.java)
+                .putExtra(EXTRA_PAGE, page)
             if (UiPrefs.pageTransition) {
                 val options = ActivityOptions.makeCustomAnimation(
                     context,
@@ -40,7 +43,10 @@ class CustomAnimsActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { finishWithTransition() }
         setContent {
             LyricPatchTheme {
-                CustomAnimsPage(onBack = { finishWithTransition() })
+                CustomAnimsPage(
+                    onBack = { finishWithTransition() },
+                    initialPage = intent.getIntExtra(EXTRA_PAGE, 0),
+                )
             }
         }
     }

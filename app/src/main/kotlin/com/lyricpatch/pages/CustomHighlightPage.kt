@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,8 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.ColorPickerDialog
-import com.lyricpatch.lib.MotionDialog
+import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SwitchRow
@@ -57,7 +61,6 @@ import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Expr
 import com.lyricpatch.lib.custom.Script
-import com.lyricpatch.lib.rememberDialogMotion
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.lib.ConfKeys
 import org.json.JSONArray
@@ -70,8 +73,47 @@ import kotlin.math.roundToInt
  * 配置：渐变/单色、两个颜色、不透明度、弹动幅度、弹动曲线（预设 / 贝塞尔 / 表达式）。
  */
 @Composable
-fun CustomHighlightDialog(onDismiss: () -> Unit) {
-    val motion = rememberDialogMotion(onDismiss)
+fun CustomHighlightPage(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val session = remember { ConfigSession.also { it.attach(context) } }
+
+    // 正常从设置页进入时已经加载过；直接打开页面时兜底读一次
+    LaunchedEffect(Unit) {
+        if (!session.loaded) session.load()
+    }
+
+    if (!session.loaded) {
+        CustomHighlightLoading(onBack)
+        return
+    }
+
+    CustomHighlightContent(onBack)
+}
+
+@Composable
+private fun CustomHighlightLoading(onBack: () -> Unit) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            PageTopBar(
+                title = "自定义逐字高亮",
+                subtitle = "正在读取配置…",
+                onBack = onBack,
+            )
+        },
+    ) { inner ->
+        Box(
+            Modifier.fillMaxSize().padding(inner),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+    }
+}
+
+@Composable
+private fun CustomHighlightContent(onBack: () -> Unit) {
     val context = LocalContext.current
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
     var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#8A6CFF")) }
@@ -205,16 +247,23 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
         }
     }
 
-    MotionDialog(motion, onDismissRequest = { motion.close() }, wide = true) {
-        val scroll = rememberScrollState()
-        Column(Modifier.fillMaxWidth()) {
-            Text("自定义逐字高亮", style = MaterialTheme.typography.titleLarge)
-            Text(
-                "已唱部分按你配的颜色和弹动曲线染色；下面可以实时预览。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val scroll = rememberScrollState()
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            PageTopBar(
+                title = "自定义逐字高亮",
+                subtitle = "已唱部分按配置染色，可实时预览",
+                onBack = onBack,
             )
-            Spacer(Modifier.height(8.dp))
+        },
+    ) { inner ->
+        Column(
+            Modifier.fillMaxSize().padding(inner).imePadding()
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.height(4.dp))
 
             val c1 = parseColor(color1, Color(0xFF8A6CFF))
             val c2 = parseColor(color2, Color(0xFFE9A8FF))
@@ -317,7 +366,7 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 300.dp)
+                    .weight(1f)
                     .verticalScroll(scroll),
             ) {
                 SwitchRow(
@@ -405,15 +454,19 @@ fun CustomHighlightDialog(onDismiss: () -> Unit) {
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
-            Spacer(Modifier.height(8.dp))
-            Row {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 BouncyTextButton(
                     onClick = { runCatching { exportLauncher.launch("lyricpatch-highlight.json") } },
                 ) { Text("导出") }
                 BouncyTextButton(
                     onClick = { runCatching { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) } },
                 ) { Text("导入") }
-                BouncyTextButton(onClick = { motion.close() }) { Text("完成") }
+                Spacer(Modifier.weight(1f))
+                BouncyTextButton(onClick = onBack) { Text("完成") }
             }
         }
     }

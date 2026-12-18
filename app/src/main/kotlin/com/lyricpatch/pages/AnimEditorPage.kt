@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,13 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,14 +55,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyIconButton
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SwitchRow
+import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
@@ -84,6 +87,7 @@ fun AnimEditorPage(
     anim: CustomAnim,
     onCancel: () -> Unit,
     onSave: (CustomAnim) -> Unit,
+    saveLabel: String = "保存",
 ) {
     var name by remember { mutableStateOf(anim.name) }
     var dx by remember { mutableStateOf(anim.dx) }
@@ -127,62 +131,70 @@ fun AnimEditorPage(
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
-        AnimationPreview(
-            text = previewText,
-            dx = dx, dy = dy, scale = scale, alpha = alpha, rotation = rotation,
-            pivotX = pivotX, pivotY = pivotY, easing = easing, bezier = bezier,
-            exprs = exprs, exprMode = exprMode,
-            progress = progress,
-            onOffsetStart = {
-                playing = false
-                progress = 0f
-            },
-            onOffset = { ndx, ndy ->
-                dx = ndx.coerceIn(-100f, 100f)
-                dy = ndy.coerceIn(-100f, 100f)
-            },
-            onOffsetEnd = {
-                progress = 1f
-                playing = true
-            },
-            onPivotStart = {
-                playing = false
-                progress = 0f
-            },
-            onPivot = { px, py ->
-                pivotX = px.coerceIn(0f, 100f)
-                pivotY = py.coerceIn(0f, 100f)
-            },
-            onPivotEnd = {
-                progress = 1f
-                playing = true
-            },
-        )
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(4.dp))
+            AnimationPreview(
+                text = previewText,
+                dx = dx, dy = dy, scale = scale, alpha = alpha, rotation = rotation,
+                pivotX = pivotX, pivotY = pivotY, easing = easing, bezier = bezier,
+                exprs = exprs, exprMode = exprMode,
+                progress = progress,
+                onOffsetStart = {
+                    playing = false
+                    progress = 0f
+                },
+                onOffset = { ndx, ndy ->
+                    dx = ndx.coerceIn(-100f, 100f)
+                    dy = ndy.coerceIn(-100f, 100f)
+                },
+                onOffsetEnd = {
+                    progress = 1f
+                    playing = true
+                },
+                onPivotStart = {
+                    playing = false
+                    progress = 0f
+                },
+                onPivot = { px, py ->
+                    pivotX = px.coerceIn(0f, 100f)
+                    pivotY = py.coerceIn(0f, 100f)
+                },
+                onPivotEnd = {
+                    progress = 1f
+                    playing = true
+                },
+            )
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BouncyTextButton(onClick = { playing = !playing }) {
-                Text(if (playing) "暂停" else "播放")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BouncyTextButton(onClick = { playing = !playing }) {
+                    Text(if (playing) "暂停" else "播放")
+                }
+                BouncyTextButton(onClick = {
+                    progress = 0f
+                    playing = true
+                }) { Text("重播") }
+                BouncyTextButton(onClick = { loop = !loop }) {
+                    Text(if (loop) "循环：开" else "循环：关")
+                }
             }
-            BouncyTextButton(onClick = {
-                progress = 0f
-                playing = true
-            }) { Text("重播") }
-            BouncyTextButton(onClick = { loop = !loop }) {
-                Text(if (loop) "循环：开" else "循环：关")
-            }
+            Slider(
+                value = progress,
+                onValueChange = {
+                    playing = false
+                    progress = it
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Slider(
-            value = progress,
-            onValueChange = {
-                playing = false
-                progress = it
-            },
-            valueRange = 0f..1f,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Spacer(Modifier.height(6.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             OutlinedTextField(
                 value = previewText,
                 onValueChange = { previewText = it },
@@ -191,206 +203,223 @@ fun AnimEditorPage(
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("名字") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            )
         }
         Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("名字") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        )
-        Spacer(Modifier.height(6.dp))
 
-        val tabs = listOf("位移", "外观", "时间", "缓动")
         Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            val tabs = listOf("位移", "外观", "时间", "缓动")
             tabs.forEachIndexed { index, label ->
-                BouncyTextButton(onClick = { tab = index }) {
+                val selected = tab == index
+                Surface(
+                    modifier = Modifier.weight(1f).bouncyClick { tab = index },
+                    shape = MaterialTheme.shapes.large,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                ) {
                     Text(
                         label,
-                        color = if (tab == index) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 10.dp),
                     )
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
 
         Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 150.dp, max = 320.dp)
-                .verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
         ) {
-            when (tab) {
-                0 -> {
-                    SliderRow(
-                        "左右位移", "相对自身宽度，负数往左",
-                        dx.roundToInt(), -100f..100f, 39, "${dx.roundToInt()}%",
-                    ) { dx = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "上下位移", "相对自身高度，负数往上",
-                        dy.roundToInt(), -100f..100f, 39, "${dy.roundToInt()}%",
-                    ) { dy = it.toFloat() }
-                    Text(
-                        "预览框里直接拖文字也能改这两项。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    )
-                }
-                1 -> {
-                    SliderRow(
-                        "起始缩放", "进场时的大小，100% 为原尺寸",
-                        scale.roundToInt(), 40f..160f, 119, "${scale.roundToInt()}%",
-                    ) { scale = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "起始透明度", "0% 从全透明淡入",
-                        alpha.roundToInt(), 0f..100f, 99, "${alpha.roundToInt()}%",
-                    ) { alpha = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "旋转", "起始角度，负数逆时针",
-                        rotation.roundToInt(), -30f..30f, 59, "${rotation.roundToInt()}°",
-                    ) { rotation = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "轴心 X", "缩放 / 旋转围绕的水平位置",
-                        pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
-                    ) { pivotX = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "轴心 Y", "缩放 / 旋转围绕的垂直位置",
-                        pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
-                    ) { pivotY = it.toFloat() }
-                }
-                2 -> {
-                    SliderRow(
-                        "时长", "这条动画自己的时长",
-                        ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
-                    ) { ms = it.toFloat() }
-                    RowDivider()
-                    SliderRow(
-                        "延迟", "换行后等多久再开始",
-                        delayMs.roundToInt(), 0f..600f, 29, "${delayMs.roundToInt()}ms",
-                    ) { delayMs = it.toFloat() }
-                }
-                else -> {
-                    Text(
-                        if (easing == "bezier") "拖两个控制点改曲线；x 必须在 0~1，y 可以过冲。"
-                        else "点一条预设，或在曲线上拖控制点自定义。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                    )
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        EASING_OPTIONS.forEach { (value, label) ->
-                            val selected = easing == value
-                            BouncyTextButton(
-                                onClick = {
-                                    easing = value
-                                    if (value == "bezier" && bezier.size != 4) {
-                                        bezier = listOf(0.4f, 0f, 0.2f, 1f)
-                                    }
-                                },
-                            ) {
-                                Text(
-                                    label,
-                                    color = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    if (easing == "expr") {
+            SettingsCard(horizontalPadding = 0.dp) {
+                when (tab) {
+                    0 -> {
+                        SliderRow(
+                            "左右位移", "相对自身宽度，负数往左",
+                            dx.roundToInt(), -100f..100f, 39, "${dx.roundToInt()}%",
+                        ) { dx = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "上下位移", "相对自身高度，负数往上",
+                            dy.roundToInt(), -100f..100f, 39, "${dy.roundToInt()}%",
+                        ) { dy = it.toFloat() }
                         Text(
-                            "多条表达式会按下面的方式合成；变量 t，支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln 等。",
+                            "预览框里直接拖文字也能改这两项。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        )
+                    }
+                    1 -> {
+                        SliderRow(
+                            "起始缩放", "进场时的大小，100% 为原尺寸",
+                            scale.roundToInt(), 40f..160f, 119, "${scale.roundToInt()}%",
+                        ) { scale = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "起始透明度", "0% 从全透明淡入",
+                            alpha.roundToInt(), 0f..100f, 99, "${alpha.roundToInt()}%",
+                        ) { alpha = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "旋转", "起始角度，负数逆时针",
+                            rotation.roundToInt(), -30f..30f, 59, "${rotation.roundToInt()}°",
+                        ) { rotation = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "轴心 X", "缩放 / 旋转围绕的水平位置",
+                            pivotX.roundToInt(), 0f..100f, 99, "${pivotX.roundToInt()}%",
+                        ) { pivotX = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "轴心 Y", "缩放 / 旋转围绕的垂直位置",
+                            pivotY.roundToInt(), 0f..100f, 99, "${pivotY.roundToInt()}%",
+                        ) { pivotY = it.toFloat() }
+                    }
+                    2 -> {
+                        SliderRow(
+                            "时长", "这条动画自己的时长",
+                            ms.roundToInt(), 80f..1200f, 55, "${ms.roundToInt()}ms",
+                        ) { ms = it.toFloat() }
+                        RowDivider()
+                        SliderRow(
+                            "延迟", "换行后等多久再开始",
+                            delayMs.roundToInt(), 0f..600f, 29, "${delayMs.roundToInt()}ms",
+                        ) { delayMs = it.toFloat() }
+                    }
+                    else -> {
+                        Text(
+                            if (easing == "bezier") "拖两个控制点改曲线；x 必须在 0~1，y 可以过冲。"
+                            else "点一条预设，或在曲线上拖控制点自定义。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
                         )
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                         ) {
-                            listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
-                                BouncyTextButton(onClick = { exprMode = m }) {
+                            EASING_OPTIONS.forEach { (value, label) ->
+                                val selected = easing == value
+                                BouncyTextButton(
+                                    onClick = {
+                                        easing = value
+                                        if (value == "bezier" && bezier.size != 4) {
+                                            bezier = listOf(0.4f, 0f, 0.2f, 1f)
+                                        }
+                                    },
+                                ) {
                                     Text(
                                         label,
-                                        color = if (exprMode == m) MaterialTheme.colorScheme.primary
+                                        color = if (selected) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
                         }
-                        exprs.forEachIndexed { index, expr ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = expr,
-                                    onValueChange = { value ->
-                                        exprs = exprs.toMutableList().also { it[index] = value }
-                                    },
-                                    label = { Text("第 ${index + 1} 条") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                                )
-                                if (exprs.size > 1) {
-                                    BouncyIconButton(
-                                        onClick = {
-                                            exprs = exprs.filterIndexed { i, _ -> i != index }
-                                        },
-                                    ) {
-                                        Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                        if (easing == "expr") {
+                            Text(
+                                "多条表达式会按下面的方式合成；变量 t，支持 + - * / % ^、sin/cos/sqrt/abs/exp/ln 等。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                            )
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                            ) {
+                                listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
+                                    BouncyTextButton(onClick = { exprMode = m }) {
+                                        Text(
+                                            label,
+                                            color = if (exprMode == m) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
-                        }
-                        BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
-                        val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-                        if (bad.isNotEmpty()) {
+                            exprs.forEachIndexed { index, expr ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = expr,
+                                        onValueChange = { value ->
+                                            exprs = exprs.toMutableList().also { it[index] = value }
+                                        },
+                                        label = { Text("第 ${index + 1} 条") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                    )
+                                    if (exprs.size > 1) {
+                                        BouncyIconButton(
+                                            onClick = {
+                                                exprs = exprs.filterIndexed { i, _ -> i != index }
+                                            },
+                                        ) {
+                                            Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                                        }
+                                    }
+                                }
+                            }
+                            BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
+                            val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
+                            if (bad.isNotEmpty()) {
+                                Text(
+                                    "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                             Text(
-                                "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
+                                "安全说明：脚本只支持数学表达式，不联网、不读写文件、不执行任意代码；解析失败会自动退回普通缓动。",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                             )
                         }
-                        Text(
-                            "安全说明：脚本只支持数学表达式，不联网、不读写文件、不执行任意代码；解析失败会自动退回普通缓动。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        EasingCurveView(
+                            easing = easing,
+                            bezier = bezier,
+                            exprs = exprs,
+                            exprMode = exprMode,
+                            progress = progress,
+                            onBezier = {
+                                bezier = it
+                                easing = "bezier"
+                            },
                         )
+                        Spacer(Modifier.height(8.dp))
                     }
-                    EasingCurveView(
-                        easing = easing,
-                        bezier = bezier,
-                        exprs = exprs,
-                        exprMode = exprMode,
-                        progress = progress,
-                        onBezier = {
-                            bezier = it
-                            easing = "bezier"
-                        },
-                    )
-                    Spacer(Modifier.height(8.dp))
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
-
-        Spacer(Modifier.height(8.dp))
-        Row {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BouncyTextButton(onClick = onCancel) { Text("取消") }
             Spacer(Modifier.width(8.dp))
             BouncyTextButton(
@@ -408,7 +437,7 @@ fun AnimEditorPage(
                         ),
                     )
                 },
-            ) { Text("保存") }
+            ) { Text(saveLabel) }
         }
     }
 }
@@ -424,7 +453,6 @@ fun StackEditorPage(
     onEdit: (CustomAnim) -> Unit,
     onBack: () -> Unit,
     onApply: () -> Unit,
-    showTitle: Boolean = true,
 ) {
     val layers = selected.mapNotNull { id -> anims.firstOrNull { it.id == id } }
     var playing by remember { mutableStateOf(true) }
@@ -453,77 +481,101 @@ fun StackEditorPage(
         }
     }
 
-    Column(Modifier.fillMaxWidth()) {
-        if (showTitle) {
-            Text("叠加动画", style = MaterialTheme.typography.titleLarge)
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "勾选多条一起播：每条按自己的延迟 + 时长播放，位移 / 旋转相加，缩放 / 透明度相乘，总时长取最晚结束的一层。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            CompoundPreview(
+                text = previewText,
+                layers = layers,
+                progress = progress,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BouncyTextButton(onClick = { playing = !playing }) {
+                    Text(if (playing) "暂停" else "播放")
+                }
+                BouncyTextButton(onClick = {
+                    progress = 0f
+                    playing = true
+                }) { Text("重播") }
+                BouncyTextButton(onClick = { loop = !loop }) {
+                    Text(if (loop) "循环：开" else "循环：关")
+                }
+            }
+            Slider(
+                value = progress,
+                onValueChange = {
+                    playing = false
+                    progress = it
+                },
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Text(
-            "勾选多条一起播：每条按自己的延迟 + 时长播放，位移 / 旋转相加，缩放 / 透明度相乘，总时长取最晚结束的一层。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(6.dp))
 
-        CompoundPreview(
-            text = previewText,
-            layers = layers,
-            progress = progress,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BouncyTextButton(onClick = { playing = !playing }) {
-                Text(if (playing) "暂停" else "播放")
-            }
-            BouncyTextButton(onClick = {
-                progress = 0f
-                playing = true
-            }) { Text("重播") }
-            BouncyTextButton(onClick = { loop = !loop }) {
-                Text(if (loop) "循环：开" else "循环：关")
-            }
-        }
-        Slider(
-            value = progress,
-            onValueChange = {
-                playing = false
-                progress = it
-            },
-            valueRange = 0f..1f,
-            modifier = Modifier.fillMaxWidth(),
-        )
         OutlinedTextField(
             value = previewText,
             onValueChange = { previewText = it },
             label = { Text("预览文字") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         )
+        Spacer(Modifier.height(8.dp))
 
-        Spacer(Modifier.height(6.dp))
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
-            items(anims, key = { it.id }) { anim ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        SwitchRow(
-                            title = anim.name,
-                            subtitle = anim.summary(),
-                            checked = anim.id in selected,
-                            onCheckedChange = { on -> onToggle(anim.id, on) },
-                        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            SettingsCard(horizontalPadding = 0.dp) {
+                if (anims.isEmpty()) {
+                    Text(
+                        "还没有自定义动画，先回列表添加一条",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    )
+                } else {
+                    anims.forEachIndexed { index, anim ->
+                        if (index > 0) RowDivider()
+                        Row(
+                            Modifier.fillMaxWidth().padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                SwitchRow(
+                                    title = anim.name,
+                                    subtitle = anim.summary(),
+                                    checked = anim.id in selected,
+                                    onCheckedChange = { on -> onToggle(anim.id, on) },
+                                )
+                            }
+                            BouncyTextButton(onClick = { onEdit(anim) }) { Text("编辑") }
+                        }
                     }
-                    BouncyTextButton(onClick = { onEdit(anim) }) { Text("编辑") }
                 }
             }
+            if (layers.isEmpty()) {
+                Text(
+                    "至少勾一条才有预览",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
         }
-        if (layers.isEmpty()) {
-            Text(
-                "至少勾一条才有预览",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Row {
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             BouncyTextButton(onClick = onBack) { Text("返回") }
             Spacer(Modifier.width(8.dp))
             BouncyTextButton(onClick = onApply, enabled = layers.isNotEmpty()) {

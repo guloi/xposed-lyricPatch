@@ -35,6 +35,7 @@ import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.CustomAnimsActivity
+import com.lyricpatch.ui.CustomHighlightActivity
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.list.LOG_LEVELS
 import com.lyricpatch.lib.list.LYRIC_BG_OPTIONS
@@ -843,10 +844,9 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
 @Composable
 private fun LyricAnimSection(grid: Boolean) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
-    var customHighlightOpen by remember { mutableStateOf(false) }
-    var stackOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
     var pickColor2 by remember { mutableStateOf(false) }
     var pickBg by remember { mutableStateOf(false) }
@@ -883,7 +883,7 @@ private fun LyricAnimSection(grid: Boolean) {
         title = "叠加自定义动画",
         subtitle = "多条同时播放：位移、旋转相加，缩放、透明度相乘",
         value = if (stacked) "${stackedIds.size} 条叠加" else "未叠加",
-        onClick = { stackOpen = true },
+        onClick = { CustomAnimsActivity.start(context, page = 3) },
     )
     RowDivider()
     val animMs = ConfigSession.number(ConfKeys.LYRIC_ANIM_MS, 260).coerceIn(120, 600)
@@ -912,7 +912,16 @@ private fun LyricAnimSection(grid: Boolean) {
         value = WORD_HIGHLIGHT_OPTIONS.firstOrNull { it.first == highlight }?.second ?: "关闭",
         onClick = { pickHighlight = true },
     )
-    BouncyVisibility(visible = highlight != "off") {
+    if (highlight == "custom") {
+        RowDivider()
+        ValueRow(
+            title = "自定义逐字高亮",
+            subtitle = "配色、弹动曲线和脚本",
+            value = "编辑",
+            onClick = { CustomHighlightActivity.start(context) },
+        )
+    }
+    BouncyVisibility(visible = highlight == "gradient" || highlight == "pulse") {
         Column {
         val color1 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" }
         val color2 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" }
@@ -997,19 +1006,6 @@ private fun LyricAnimSection(grid: Boolean) {
             onSelect = { ConfigSession.set(ConfKeys.LYRIC_LINE_ANIM, it) },
         )
     }
-    if (stackOpen) {
-        StackAnimDialog(
-            anims = customAnims,
-            selected = stackedIds,
-            onDismiss = { stackOpen = false },
-            onConfirm = { ids ->
-                ConfigSession.set(
-                    ConfKeys.LYRIC_LINE_ANIM,
-                    if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
-                )
-            },
-        )
-    }
     if (pickColor1) {
         ColorPickerDialog(
             title = "高亮颜色 1",
@@ -1051,9 +1047,6 @@ private fun LyricAnimSection(grid: Boolean) {
             onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_2, it) },
         )
     }
-    if (customHighlightOpen) {
-        CustomHighlightDialog(onDismiss = { customHighlightOpen = false })
-    }
     if (pickHighlight) {
         ChoiceDialog(
             title = "逐字高亮",
@@ -1062,7 +1055,13 @@ private fun LyricAnimSection(grid: Boolean) {
             onDismiss = { pickHighlight = false },
             onSelect = {
                 ConfigSession.set(ConfKeys.WORD_HIGHLIGHT, it)
-                if (it == "custom") customHighlightOpen = true
+                if (it == "custom") {
+                    // 等选择弹窗收完再切页，避免两段过渡撞在一起
+                    scope.launch {
+                        delay(220L)
+                        CustomHighlightActivity.start(context)
+                    }
+                }
             },
             warning = "「渐变 + 弹动」和「自定义」的弹动都会持续重绘（每 24ms 一帧），更耗电，也可能加重 SystemUI 负担",
         )
