@@ -62,6 +62,7 @@ object ConfKeys {
     const val CH_GRADIENT = "ch_gradient"
     const val CH_COLOR_1 = "ch_color_1"
     const val CH_COLOR_2 = "ch_color_2"
+    const val CH_MONET = "ch_monet"
     const val CH_ALPHA = "ch_alpha"
     const val CH_PULSE = "ch_pulse"
     const val CH_EASING = "ch_easing"

@@ -3,13 +3,13 @@ package com.lyricpatch.pages
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -62,20 +61,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.ColorPickerDialog
+import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SwitchRow
-import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyExpand
-import com.lyricpatch.lib.bouncyClick
-import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
-import com.lyricpatch.lib.custom.Expr
 import com.lyricpatch.lib.custom.Script
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.ConfigStore
-import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.ui.dynamicHighlightColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -133,6 +129,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
     var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#8A6CFF")) }
     var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#E9A8FF")) }
+    var monet by remember { mutableStateOf(raw(ConfKeys.CH_MONET, "false") == "true") }
     var alpha by remember { mutableStateOf(raw(ConfKeys.CH_ALPHA, "100").toIntOrNull() ?: 100) }
     var pulse by remember { mutableStateOf(raw(ConfKeys.CH_PULSE, "22").toIntOrNull() ?: 22) }
     var easing by remember { mutableStateOf(raw(ConfKeys.CH_EASING, "bounce")) }
@@ -175,6 +172,29 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
         ConfigSession.set(ConfKeys.CH_EXPR_MODE, exprMode)
         ConfigSession.set(ConfKeys.CH_SCRIPT, script.toString())
         ConfigSession.set(ConfKeys.CH_SCRIPT_CODE, scriptCode)
+        ConfigSession.set(ConfKeys.CH_MONET, monet.toString())
+    }
+
+    val dark = isSystemInDarkTheme()
+    val monetColors = remember(dark) { dynamicHighlightColors(context, dark) }
+    val canMonet = monetColors != null
+
+    fun applyMonetColors() {
+        val colors = monetColors ?: return
+        color1 = colorHex(colors.first)
+        color2 = colorHex(colors.second)
+    }
+
+    LaunchedEffect(monet, monetColors) {
+        if (monet && monetColors != null) {
+            val h1 = colorHex(monetColors.first)
+            val h2 = colorHex(monetColors.second)
+            if (color1 != h1 || color2 != h2) {
+                color1 = h1
+                color2 = h2
+                persist()
+            }
+        }
     }
 
     LaunchedEffect(pulsing, pulse, easing, bezier, exprs, exprMode) {
@@ -220,6 +240,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
         put("exprMode", exprMode)
         put("script", script)
         put("scriptCode", scriptCode)
+        put("monet", monet)
     }.toString(2)
 
     fun applyHighlight(text: String): Boolean {
@@ -236,6 +257,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             gradient = o.optBoolean("gradient", gradient)
             color1 = o.optString("color1", color1)
             color2 = o.optString("color2", color2)
+            monet = o.optBoolean("monet", monet)
             alpha = o.optInt("alpha", alpha).coerceIn(0, 100)
             pulse = o.optInt("pulse", pulse).coerceIn(0, 60)
             easing = o.optString("easing", easing)
@@ -273,6 +295,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             importError = "导入失败：需要高亮配置 JSON，或直接是脚本文本"
         } else {
             importError = null
+            if (monet) applyMonetColors()
             persist()
         }
     }
@@ -295,196 +318,23 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
         ) {
             Spacer(Modifier.height(4.dp))
 
-            val c1 = parseColor(color1, Color(0xFF8A6CFF))
-            val c2 = parseColor(color2, Color(0xFFE9A8FF))
-            val fn = remember(easing, bezier, exprs, exprMode) { Easing.of(easing, bezier, exprs, exprMode) }
-            val eased = if (pulseT >= 1f) 1f else fn(pulseT.coerceIn(0f, 1f))
-            // 状态栏只有 240ms 弹动期间才压暗；静止时保持原亮度。
-            val factor = if (pulseActive) {
-                (1f - pulse / 100f * (1f - eased)).coerceIn(0f, 1f)
-            } else {
-                1f
-            }
-            val customFont = ConfigSession.flag(ConfKeys.CUSTOM_FONT)
-            val fontStamp = ConfigSession.raw(ConfKeys.FONT_STAMP)
-            val fontWeight = FontWeight(
-                ConfigSession.number(ConfKeys.FONT_WEIGHT, 400).coerceIn(100, 900),
+            HighlightPreview(
+                previewText = previewText,
+                color1 = color1,
+                color2 = color2,
+                gradient = gradient,
+                alpha = alpha,
+                pulse = pulse,
+                easing = easing,
+                bezier = bezier,
+                exprs = exprs,
+                exprMode = exprMode,
+                progress = progress,
+                pulseT = pulseT,
+                pulseActive = pulseActive,
+                script = script,
+                scriptCode = scriptCode,
             )
-            val fontFamily by produceState<FontFamily?>(null, customFont, fontStamp) {
-                value = if (customFont) {
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val file = File(context.filesDir, ConfigStore.FONT_FILE)
-                            if (file.exists() && file.length() > 0L) {
-                                // 先校验字体能加载；坏文件由状态栏和预览一起回落默认字体
-                                android.graphics.Typeface.createFromFile(file)
-                                FontFamily(Font(file))
-                            } else {
-                                null
-                            }
-                        }.getOrNull()
-                    }
-                } else {
-                    null
-                }
-            }
-            val previewStyle = remember(fontFamily, fontWeight) {
-                TextStyle(fontSize = 22.sp, fontWeight = fontWeight, fontFamily = fontFamily)
-            }
-            val previewScroll = rememberScrollState()
-            val previewPad = with(LocalDensity.current) { 16.dp.toPx() }
-            var previewWidth by remember { mutableFloatStateOf(0f) }
-            val words = remember(previewText) { splitPreviewWords(previewText) }
-            val measurer = rememberTextMeasurer()
-            val widths = remember(words, previewStyle, measurer) {
-                words.map {
-                    measurer.measure(
-                        it,
-                        style = previewStyle,
-                        softWrap = false,
-                        maxLines = 1,
-                    ).size.width.toFloat()
-                }
-            }
-            val starts = ArrayList<Float>(widths.size)
-            var startX = 0f
-            for (w in widths) {
-                starts.add(startX)
-                startX += w
-            }
-            val totalWidth = startX
-            val position = progress * totalWidth
-            var sungCount = 0
-            if (progress > 0f) {
-                while (sungCount < words.size && starts[sungCount] <= position) sungCount++
-            }
-            var usedWidth = 0f
-            for (i in 0 until sungCount) usedWidth += widths[i]
-
-            val plan = remember(scriptCode) { Script.compile(scriptCode) }
-            val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
-            val bgColor1 = parseColor(
-                ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" },
-                Color.Black,
-            )
-            val bgColor2 = parseColor(
-                ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
-                Color.Black,
-            )
-            val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100) / 100f
-            val baseDefault = MaterialTheme.colorScheme.onSurface
-
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(110.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                    .onSizeChanged { previewWidth = it.width.toFloat() },
-            ) {
-                Row(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .horizontalScroll(previewScroll)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    words.forEachIndexed { i, word ->
-                        val wordWidth = widths[i]
-                        val sung = i < sungCount
-                        val mid = if (totalWidth > 0f) {
-                            ((starts[i] + wordWidth / 2f) / totalWidth).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                        val baseColor = when (bgMode) {
-                            "solid" -> lerpColor(baseDefault, bgColor1, bgAlpha)
-                            "gradient" -> lerpColor(
-                                baseDefault,
-                                lerpColor(bgColor1, bgColor2, mid),
-                                bgAlpha,
-                            )
-                            else -> baseDefault
-                        }
-                        val baseBrush = if (bgMode == "gradient" && previewWidth > 0f) {
-                            val tokenLeft = previewPad + starts[i] - previewScroll.value.toFloat()
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    lerpColor(baseDefault, bgColor1, bgAlpha),
-                                    lerpColor(baseDefault, bgColor2, bgAlpha),
-                                ),
-                                startX = -tokenLeft,
-                                endX = previewWidth - tokenLeft,
-                            )
-                        } else {
-                            null
-                        }
-
-                        var colorA = c1
-                        var colorB = c2
-                        var overlayAlpha = 0f
-                        if (sung) {
-                            if (script && plan != null) {
-                                val p = if (usedWidth > 0f) starts[i] / usedWidth else 0f
-                                val o = plan.run(pulseT, i, sungCount.coerceAtLeast(1), p)
-                                colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
-                                colorB = shadeColor(
-                                    lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),
-                                    o.hue,
-                                    o.light,
-                                )
-                                overlayAlpha = (alpha / 100f) * o.alpha
-                            } else {
-                                val f1 = if (usedWidth > 0f) {
-                                    (starts[i] / usedWidth).coerceIn(0f, 1f)
-                                } else {
-                                    0f
-                                }
-                                val f2 = if (usedWidth > 0f) {
-                                    ((starts[i] + wordWidth) / usedWidth).coerceIn(0f, 1f)
-                                } else {
-                                    1f
-                                }
-                                colorA = if (gradient) lerpColor(c1, c2, f1) else c1
-                                colorB = if (gradient) lerpColor(c1, c2, f2) else c1
-                                overlayAlpha = (alpha / 100f) * factor
-                            }
-                        }
-
-                        Box {
-                            Text(
-                                word,
-                                style = if (baseBrush != null) {
-                                    previewStyle.copy(brush = baseBrush)
-                                } else {
-                                    previewStyle.copy(color = baseColor)
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            if (sung && overlayAlpha > 0f) {
-                                val overlayBrush: Brush = if (gradient && colorA != colorB
-                                    && wordWidth > 0f) {
-                                    Brush.horizontalGradient(
-                                        listOf(colorA, colorB),
-                                        startX = 0f,
-                                        endX = wordWidth,
-                                    )
-                                } else {
-                                    SolidColor(colorA)
-                                }
-                                Text(
-                                    word,
-                                    style = previewStyle.copy(brush = overlayBrush),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.alpha(overlayAlpha.coerceIn(0f, 1f)),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
             Slider(
                 value = progress,
                 onValueChange = { progress = it },
@@ -523,6 +373,21 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                     subtitle = if (gradient) "从左到右两个颜色" else "只用颜色 1",
                     checked = gradient,
                     onCheckedChange = { gradient = it; persist() },
+                )
+                RowDivider()
+                SwitchRow(
+                    title = "莫奈取色",
+                    subtitle = when {
+                        !canMonet -> "当前设备没有可用的壁纸取色"
+                        monet -> "高亮颜色跟随壁纸的 Material You 配色"
+                        else -> "用壁纸配色自动填充颜色 1 / 颜色 2"
+                    },
+                    checked = monet && canMonet,
+                    onCheckedChange = { on ->
+                        monet = on && canMonet
+                        if (monet) applyMonetColors()
+                        persist()
+                    },
                 )
                 RowDivider()
                 ColorRow("颜色 1", color1) { pick1 = true }
@@ -603,7 +468,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                     bezier = bezier,
                     exprs = exprs,
                     exprMode = exprMode,
-                    progress = pulseT.coerceIn(0f, 1f),
+                    progress = progress.coerceIn(0f, 1f),
                     onEasing = { easing = it; persist() },
                     onBezier = { bezier = it; easing = "bezier"; persist() },
                     onExprs = { exprs = it; persist() },
@@ -641,7 +506,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             title = "高亮颜色 1",
             initial = color1,
             onDismiss = { pick1 = false },
-            onConfirm = { color1 = it; persist(); pick1 = false },
+            onConfirm = { color1 = it; monet = false; persist(); pick1 = false },
         )
     }
     if (pick2) {
@@ -649,194 +514,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             title = "高亮颜色 2",
             initial = color2,
             onDismiss = { pick2 = false },
-            onConfirm = { color2 = it; persist(); pick2 = false },
+            onConfirm = { color2 = it; monet = false; persist(); pick2 = false },
         )
     }
 }
-
-@Composable
-private fun ColorRow(label: String, hex: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().bouncyClick(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(
-                "点这里取色，也可以输入 #RRGGBB",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(
-            Modifier.size(22.dp).background(parseColor(hex, Color.Gray), CircleShape),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(hex, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-    }
-}
-
-@Composable
-private fun EasingSection(
-    easing: String,
-    bezier: List<Float>,
-    exprs: List<String>,
-    exprMode: String,
-    progress: Float,
-    onEasing: (String) -> Unit,
-    onBezier: (List<Float>) -> Unit,
-    onExprs: (List<String>) -> Unit,
-    onExprMode: (String) -> Unit,
-) {
-    Text(
-        "弹动曲线",
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
-    ) {
-        listOf("bounce", "overshoot", "decel", "linear", "sine", "back", "circular", "bezier", "expr")
-            .mapNotNull { v -> EASING_OPTIONS.firstOrNull { it.first == v } }
-            .forEach { (value, label) ->
-                val textColor by animateColorAsState(
-                    targetValue = if (easing == value) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = bouncy(),
-                    label = "easing-color",
-                )
-                BouncyTextButton(onClick = { onEasing(value) }) {
-                    Text(label, color = textColor)
-                }
-            }
-    }
-    AnimatedVisibility(
-        visible = easing == "expr",
-        enter = expandVertically(animationSpec = bouncyExpand()) +
-            fadeIn(animationSpec = bouncyExpand()),
-        exit = shrinkVertically(animationSpec = bouncyExpand()) +
-            fadeOut(animationSpec = bouncyExpand()),
-    ) {
-        Column {
-            exprs.forEachIndexed { index, expr ->
-                OutlinedTextField(
-                    value = expr,
-                    onValueChange = { value ->
-                        onExprs(exprs.toMutableList().also { it[index] = value })
-                    },
-                    label = { Text("第 ${index + 1} 条") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                )
-            }
-            Row {
-                BouncyTextButton(onClick = { onExprs(exprs + "t") }) { Text("加一条") }
-                listOf("avg" to "平均", "add" to "相加", "mul" to "相乘").forEach { (m, label) ->
-                    val textColor by animateColorAsState(
-                        targetValue = if (exprMode == m) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = bouncy(),
-                        label = "expr-mode-color",
-                    )
-                    BouncyTextButton(onClick = { onExprMode(m) }) {
-                        Text(label, color = textColor)
-                    }
-                }
-            }
-            val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-            if (bad.isNotEmpty()) {
-                Text(
-                    "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                )
-            }
-        }
-    }
-    EasingCurveView(
-        easing = easing,
-        bezier = bezier,
-        exprs = exprs,
-        exprMode = exprMode,
-        progress = progress,
-        onBezier = onBezier,
-    )
-    Spacer(Modifier.height(8.dp))
-}
-
-private fun shadeColor(color: Color, hue: Float, light: Float): Color {
-    if (kotlin.math.abs(hue) < 0.01f && kotlin.math.abs(light - 1f) < 0.01f) return color
-    val hsv = FloatArray(3)
-    android.graphics.Color.colorToHSV(android.graphics.Color.rgb(
-        (color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt(),
-    ), hsv)
-    hsv[0] = (hsv[0] + hue + 360f) % 360f
-    hsv[2] = (hsv[2] * light).coerceIn(0f, 1f)
-    return Color(android.graphics.Color.HSVToColor(hsv))
-}
-
-private fun splitPreviewWords(text: String): List<String> {
-    if (text.isEmpty()) return emptyList()
-    val out = ArrayList<String>()
-    val cur = StringBuilder()
-    fun flush() {
-        if (cur.isNotEmpty()) {
-            out.add(cur.toString())
-            cur.setLength(0)
-        }
-    }
-
-    var i = 0
-    while (i < text.length) {
-        val cp = Character.codePointAt(text, i)
-        val len = Character.charCount(cp)
-        when {
-            Character.isWhitespace(cp) -> {
-                if (cur.isNotEmpty()) cur.appendCodePoint(cp)
-            }
-            isCjk(cp) -> {
-                flush()
-                cur.appendCodePoint(cp)
-            }
-            else -> {
-                if (cur.isNotEmpty() && Character.isWhitespace(cur[cur.length - 1])) flush()
-                cur.appendCodePoint(cp)
-            }
-        }
-        i += len
-    }
-    flush()
-    return out
-}
-
-private fun isCjk(cp: Int): Boolean =
-    cp in 0x4E00..0x9FFF || cp in 0x3400..0x4DBF || cp in 0x3040..0x30FF ||
-        cp in 0xAC00..0xD7AF
-
-private fun lerpColor(a: Color, b: Color, t: Float): Color = Color(
-    red = (a.red + (b.red - a.red) * t).coerceIn(0f, 1f),
-    green = (a.green + (b.green - a.green) * t).coerceIn(0f, 1f),
-    blue = (a.blue + (b.blue - a.blue) * t).coerceIn(0f, 1f),
-    alpha = 1f,
-)
-
-private fun raw(key: String, def: String): String =
-    ConfigSession.raw(key).ifBlank { def }
-
-private fun jsonFloats(raw: String): List<Float> = runCatching {
-    val arr = JSONArray(raw)
-    (0 until arr.length()).map { arr.optDouble(it).toFloat() }
-}.getOrElse { emptyList() }
-
-private fun jsonStrings(raw: String): List<String> = runCatching {
-    val arr = JSONArray(raw)
-    (0 until arr.length()).mapNotNull { arr.optString(it, "").takeIf { s -> s.isNotBlank() } }
-}.getOrElse { emptyList() }
-
-private fun parseColor(hex: String, fallback: Color): Color = runCatching {
-    Color(android.graphics.Color.parseColor(hex.trim()))
-}.getOrElse { fallback }

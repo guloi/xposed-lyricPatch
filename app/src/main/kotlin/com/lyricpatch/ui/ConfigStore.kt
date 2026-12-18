@@ -84,6 +84,10 @@ object ConfigStore {
     val ORDER = listOf(
         ConfKeys.ENABLED, ConfKeys.CRASH_GUARD, ConfKeys.CUSTOM_ANIMS,
         ConfKeys.HIGHLIGHT_COLOR_1, ConfKeys.HIGHLIGHT_COLOR_2, ConfKeys.HIGHLIGHT_PULSE,
+        ConfKeys.CH_GRADIENT, ConfKeys.CH_COLOR_1, ConfKeys.CH_COLOR_2, ConfKeys.CH_MONET,
+        ConfKeys.CH_ALPHA, ConfKeys.CH_PULSE, ConfKeys.CH_EASING, ConfKeys.CH_BEZIER,
+        ConfKeys.CH_EXPRS, ConfKeys.CH_EXPR_MODE, ConfKeys.CH_SCRIPT, ConfKeys.CH_SCRIPT_ALPHA,
+        ConfKeys.CH_SCRIPT_MIX, ConfKeys.CH_SCRIPT_CODE,
         ConfKeys.LYRIC_BG, ConfKeys.LYRIC_BG_COLOR_1, ConfKeys.LYRIC_BG_COLOR_2,
         ConfKeys.LYRIC_BG_ALPHA, ConfKeys.LYRIC_BG_RADIUS,
         ConfKeys.PROVIDERS,
@@ -115,6 +119,7 @@ object ConfigStore {
         ConfKeys.CH_GRADIENT to "true",
         ConfKeys.CH_COLOR_1 to "#8A6CFF",
         ConfKeys.CH_COLOR_2 to "#E9A8FF",
+        ConfKeys.CH_MONET to "false",
         ConfKeys.CH_ALPHA to "100",
         ConfKeys.CH_PULSE to "22",
         ConfKeys.CH_EASING to "bounce",

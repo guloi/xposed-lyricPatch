@@ -62,6 +62,15 @@ private fun materialScheme(
 /** 动态取色实际生效的条件：minSdk 37 下只看用户开关 */
 fun dynamicColorActive(): Boolean = UiPrefs.dynamicColor
 
+/**
+ * 系统壁纸的 Material You 主色 / 三色，供自定义高亮的“莫奈取色”使用。
+ * 这里有意不检查 UiPrefs.dynamicColor：高亮页可以单独选择跟随壁纸配色。
+ */
+internal fun dynamicHighlightColors(context: Context, dark: Boolean): Pair<Color, Color>? =
+    runCatching {
+        dynamicCoreScheme(context, dark)?.let { it.primary to it.tertiary }
+    }.getOrNull()
+
 private fun schemeToColorScheme(scheme: DynamicScheme, dark: Boolean): ColorScheme {
     val colors = MaterialDynamicColors()
     fun role(color: DynamicColor): Color = Color(color.getArgb(scheme))
