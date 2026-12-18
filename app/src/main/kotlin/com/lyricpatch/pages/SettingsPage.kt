@@ -16,9 +16,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -248,7 +249,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { resetMotion.close() },
             modifier = resetMotion.modifier,
-            icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
+            icon = { Icon(Icons.Outlined.Warning, contentDescription = null) },
             title = {
                 DialogWindowSync(resetMotion)
                 Text("恢复默认设置？")
@@ -666,14 +667,14 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                     ActionRow(
                         title = "导入配置",
                         subtitle = "从 zip / JSON 恢复，包含外观设置",
-                        icon = Icons.Filled.Refresh,
+                        icon = Icons.Outlined.FileUpload,
                         onClick = { launchImport() },
                     )
                     RowDivider()
                     ActionRow(
                         title = "导出配置",
                         subtitle = "配置 + 外观，存成 zip",
-                        icon = Icons.Filled.Share,
+                        icon = Icons.Outlined.FileDownload,
                         onClick = { launchExport() },
                     )
                     RowDivider()
@@ -682,7 +683,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
                     ActionRow(
                         title = "恢复默认设置",
                         subtitle = "配置和界面偏好都会重置",
-                        icon = Icons.Filled.Warning,
+                        icon = Icons.Outlined.SettingsBackupRestore,
                         danger = true,
                         onClick = { showReset = true },
                     )
@@ -819,7 +820,7 @@ private fun FontSection(pickFont: () -> Unit) {
     ActionRow(
         title = "恢复默认字体",
         subtitle = "关闭自定义字体并清掉字体记录",
-        icon = Icons.Filled.Refresh,
+        icon = Icons.Outlined.SettingsBackupRestore,
         onClick = {
             ConfigSession.setFlag(ConfKeys.CUSTOM_FONT, false)
             ConfigSession.set(ConfKeys.FONT_NAME, "")

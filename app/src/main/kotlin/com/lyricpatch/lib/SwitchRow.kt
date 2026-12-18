@@ -1,5 +1,6 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -17,8 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -51,6 +52,17 @@ fun SwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val leading = icon ?: settingIcon(title)
+    val iconTint by animateColorAsState(
+        targetValue = if (checked) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = bouncy(),
+        label = "switch-icon-tint",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (checked) 1.06f else 1f,
+        animationSpec = bouncy(),
+        label = "switch-icon-scale",
+    )
     val rowInteraction = remember { MutableInteractionSource() }
     val switchInteraction = remember { MutableInteractionSource() }
     val rowPressed by rowInteraction.collectIsPressedAsState()
@@ -81,7 +93,14 @@ fun SwitchRow(
             .padding(horizontal = 20.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingIcon(leading)
+        SettingIcon(
+            leading,
+            modifier = Modifier.graphicsLayer {
+                scaleX = iconScale
+                scaleY = iconScale
+            },
+            tint = iconTint,
+        )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -127,7 +146,7 @@ fun SwitchRow(
                     )
                     Box(Modifier.size(SwitchDefaults.IconSize)) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = Icons.Outlined.Close,
                             contentDescription = null,
                             // 拇指底色是 onPrimary（浅色主题下就是白），不显式上色会跟背景同为白
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -140,7 +159,7 @@ fun SwitchRow(
                             },
                         )
                         Icon(
-                            imageVector = Icons.Filled.Check,
+                            imageVector = Icons.Outlined.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.fillMaxSize().graphicsLayer {

@@ -271,7 +271,7 @@ private fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 .padding(horizontal = 24.dp, vertical = 10.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(32.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
@@ -377,7 +377,7 @@ private fun FloatingItem(
     )
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .bouncyClick(onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -436,7 +436,7 @@ private fun ClassicItem(
     )
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .bouncyClick(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

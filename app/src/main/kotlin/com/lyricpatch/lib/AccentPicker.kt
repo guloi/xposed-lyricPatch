@@ -1,206 +1,186 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
-import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.lib.color.accentColor
-import com.lyricpatch.lib.list.ACCENT_STYLES
-import com.lyricpatch.lib.list.AccentColor
-import java.util.Locale
+import com.lyricpatch.lib.list.ACCENT_COLORS
+import com.lyricpatch.ui.UiPrefs
+import com.lyricpatch.ui.seedSwatch
 
 /**
- * HSL → #RRGGBB。只有本文件在用，所以留在原文件，不往 lib 提。
- * ColorUtils.HSLToColor 要求 h ∈ [0,360)、s/l ∈ [0,1]，越界会抛异常，先夹一遍。
+ * 取色面板，参考 piliruao 的做法：
+ *  - 使用 Material 标准预设颜色，色块按当前配色方案显示主色 / 三色 / 容器色
+ *  - 选中项有勾选徽标和弹性动画
+ *  - 自定义颜色走带 Material 动效的取色弹窗
  */
-private fun hslToHex(h: Float, s: Float, l: Float): String {
-    val hue = ((h % 360f) + 360f) % 360f
-    val argb = ColorUtils.HSLToColor(
-        floatArrayOf(hue, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f)),
-    )
-    return String.format(Locale.ROOT, "#%06X", 0xFFFFFF and argb)
-}
-
-/** 调色板：风格分区 + 带名字的色块 + HSL 自定义 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccentPicker() {
-    var style by remember { mutableStateOf(ACCENT_STYLES.first()) }
+    var pickCustom by remember { mutableStateOf(false) }
+    val current = UiPrefs.accent.uppercase()
+    val customSelected = ACCENT_COLORS.none { it.hex.equals(current, ignoreCase = true) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        // 这里是“预设色板”，与下方的“色彩风格（tonal style）”不是一回事
-        Text("色板", style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ACCENT_STYLES.forEach { item ->
-                val pop = rememberBouncePop(item.key == style.key)
-                FilterChip(
-                    selected = item.key == style.key,
-                    onClick = { style = item },
-                    label = {
-                        Text(
-                            item.label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                    modifier = Modifier.weight(1f).touchDebug().graphicsLayer {
-                        scaleX = pop
-                        scaleY = pop
-                    },
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StaggeredReveal(0) {
+                AccentSwatch(
+                    hex = current,
+                    label = "自定义",
+                    selected = customSelected,
+                    onClick = { pickCustom = true },
                 )
             }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        style.colors.chunked(4).forEach { rowColors ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rowColors.forEach { color ->
-                    AccentSwatch(color, Modifier.weight(1f))
+            ACCENT_COLORS.forEachIndexed { index, item ->
+                StaggeredReveal(index + 1) {
+                    AccentSwatch(
+                        hex = item.hex,
+                        label = item.name,
+                        selected = current.equals(item.hex, ignoreCase = true),
+                        onClick = { UiPrefs.updateAccent(item.hex) },
+                    )
                 }
-                repeat(4 - rowColors.size) { Spacer(Modifier.weight(1f)) }
             }
-            Spacer(Modifier.height(10.dp))
         }
+    }
 
-        Spacer(Modifier.height(2.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-        Spacer(Modifier.height(12.dp))
-
-        CustomAccentSliders()
+    if (pickCustom) {
+        ColorPickerDialog(
+            title = "自定义颜色",
+            initial = UiPrefs.accent,
+            onDismiss = { pickCustom = false },
+            onConfirm = {
+                UiPrefs.updateAccent(it)
+                pickCustom = false
+            },
+        )
     }
 }
 
 @Composable
-private fun AccentSwatch(color: AccentColor, modifier: Modifier = Modifier) {
-    val selected = UiPrefs.accent.equals(color.hex, ignoreCase = true)
-    val swatch = remember(color.hex) { accentColor(color.hex) }
+private fun AccentSwatch(
+    hex: String,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val dark = isSystemInDarkTheme()
+    val swatch = remember(hex, UiPrefs.colorStyle, UiPrefs.colorSpec, dark) {
+        runCatching {
+            seedSwatch(hex, UiPrefs.colorStyle, UiPrefs.colorSpec, dark)
+        }.getOrNull()
+    }
+    val fallback = remember(hex) { accentColor(hex) }
+    val primary = swatch?.first ?: fallback
+    val tertiary = swatch?.second ?: fallback
+    val primaryContainer = swatch?.third ?: fallback
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = bouncy(),
+        label = "accent-label",
+    )
     val pop = rememberBouncePop(selected)
+
     Column(
-        modifier = modifier.graphicsLayer {
-            scaleX = pop
-            scaleY = pop
-        }.bouncyClick { UiPrefs.updateAccent(color.hex) },
+        modifier = Modifier
+            .width(64.dp)
+            .graphicsLayer {
+                scaleX = pop
+                scaleY = pop
+            }
+            .bouncyClick(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier.size(40.dp)
-                .clip(CircleShape)
-                .background(swatch)
-                .then(
-                    if (selected) {
-                        Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    } else {
-                        Modifier
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Text("✓", color = if (swatch.luminance() > 0.5f) Color.Black else Color.White)
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+            Canvas(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.onInverseSurface),
+            ) {
+                val pad = 6.dp.toPx()
+                val r = (size.minDimension - pad * 2f) / 2f
+                val left = (size.width - r * 2f) / 2f
+                val top = (size.height - r * 2f) / 2f
+                val arcSize = Size(r * 2f, r * 2f)
+                val topLeft = Offset(left, top)
+                // 上：primary；左下：tertiary；右下：primaryContainer
+                drawArc(primary, 180f, 180f, true, topLeft, arcSize)
+                drawArc(tertiary, 90f, 90f, true, topLeft, arcSize)
+                drawArc(primaryContainer, 0f, 90f, true, topLeft, arcSize)
+            }
+            AnimatedVisibility(
+                visible = selected,
+                enter = scaleIn(initialScale = 0.5f, animationSpec = bouncy()) +
+                    fadeIn(animationSpec = bouncy()),
+                exit = scaleOut(targetScale = 0.5f, animationSpec = bouncy()) +
+                    fadeOut(animationSpec = bouncy()),
+            ) {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Outlined.Check,
+                        contentDescription = "已选中",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            color.name,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun CustomAccentSliders() {
-    val start = remember {
-        val out = FloatArray(3)
-        ColorUtils.colorToHSL(accentColor(UiPrefs.accent).toArgb(), out)
-        out
-    }
-    var hue by remember { mutableFloatStateOf(start[0]) }
-    var sat by remember { mutableFloatStateOf(start[1]) }
-    var light by remember { mutableFloatStateOf(start[2]) }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(accentColor(UiPrefs.accent)))
-        Spacer(Modifier.width(12.dp))
-        Text("自定义", style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.weight(1f))
-        Text(
-            UiPrefs.accent.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    // 上限用 359 而不是 360：HSL 的色相是左闭右开，360 属于非法值
-    ColorSlider("色相", hue, 0f..359f) {
-        hue = it
-        UiPrefs.updateAccent(hslToHex(hue, sat, light))
-    }
-    ColorSlider("饱和度", sat, 0f..1f) {
-        sat = it
-        UiPrefs.updateAccent(hslToHex(hue, sat, light))
-    }
-    ColorSlider("明度", light, 0.08f..0.92f) {
-        light = it
-        UiPrefs.updateAccent(hslToHex(hue, sat, light))
-    }
-}
-
-@Composable
-private fun ColorSlider(
-    label: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    onChange: (Float) -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(44.dp),
-        )
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onChange,
-            valueRange = range,
-            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
     }
 }

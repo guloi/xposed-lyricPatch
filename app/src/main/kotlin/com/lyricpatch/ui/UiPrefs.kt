@@ -43,7 +43,7 @@ object UiPrefs {
         private set
 
     /** 色彩风格 / 色彩标准：仅在关闭莫奈取色、使用自定义颜色时生效 */
-    var colorStyle by mutableStateOf(ColorStyle.EXPRESSIVE)
+    var colorStyle by mutableStateOf(ColorStyle.TONAL)
         private set
     var colorSpec by mutableStateOf(ColorSpec.SPEC_2025)
         private set
@@ -307,7 +307,7 @@ object UiPrefs {
         pressPercent = DEFAULT_PRESS
         switchBouncePercent = 10
         animSpeedPercent = 100
-        colorStyle = ColorStyle.EXPRESSIVE
+        colorStyle = ColorStyle.TONAL
         colorSpec = ColorSpec.SPEC_2025
         bottomBarMd3 = true
         floatingBottomBar = false

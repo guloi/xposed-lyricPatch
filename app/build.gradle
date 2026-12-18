@@ -150,8 +150,11 @@ dependencies {
     implementation 'androidx.compose.foundation:foundation'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.material:material-icons-extended'
+    // 官方 Material Color Utilities 的 KMM 移植：按 HCT 生成 M3 配色。
+    // 参考 piliruao 的取色方式，不再用 HSL 手搓主色 / 容器色。
+    implementation 'dev.sasikanth:material-color-utilities-jvm:1.0.0-alpha01'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'androidx.core:core-ktx:1.15.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
 }
-

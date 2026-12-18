@@ -15,7 +15,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -217,7 +217,7 @@ private fun EditableRow(
             enabled = canDelete,
         ) {
             Icon(
-                Icons.Filled.Close,
+                Icons.Outlined.Close,
                 contentDescription = "删除这一行",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

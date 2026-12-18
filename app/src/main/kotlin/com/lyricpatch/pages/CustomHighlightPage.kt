@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -48,8 +49,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -69,7 +74,11 @@ import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Expr
 import com.lyricpatch.lib.custom.Script
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.ui.ConfigStore
 import com.lyricpatch.lib.ConfKeys
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -133,7 +142,9 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
 
     var previewText by remember { mutableStateOf("这是一句自定义高亮的预览歌词") }
     var progress by remember { mutableFloatStateOf(0.55f) }
-    var pulseT by remember { mutableFloatStateOf(1f) }
+    // 状态栏静止时脚本里的 t 是 0；弹动过程才从 1 往 0 走。
+    var pulseT by remember { mutableFloatStateOf(0f) }
+    var pulseActive by remember { mutableStateOf(false) }
     var pulsing by remember { mutableStateOf(false) }
     var pick1 by remember { mutableStateOf(false) }
     var pick2 by remember { mutableStateOf(false) }
@@ -167,21 +178,34 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
     }
 
     LaunchedEffect(pulsing, pulse, easing, bezier, exprs, exprMode) {
-        if (!pulsing) return@LaunchedEffect
+        if (!pulsing) {
+            pulseActive = false
+            pulseT = 0f
+            return@LaunchedEffect
+        }
         val fn = Easing.of(easing, bezier, exprs, exprMode)
         while (true) {
             progress = if (progress >= 0.95f) 0f else progress + 0.06f
-            val startAt = withFrameNanos { it }
-            while (true) {
-                val now = withFrameNanos { it }
-                val ms = (now - startAt) / 1_000_000f
-                pulseT = (1f - ms / 240f).coerceIn(0f, 1f)
-                if (ms >= 240f) break
+            if (pulse > 0) {
+                pulseActive = true
+                val startAt = withFrameNanos { it }
+                while (true) {
+                    val now = withFrameNanos { it }
+                    val ms = (now - startAt) / 1_000_000f
+                    pulseT = (1f - ms / 240f).coerceIn(0f, 1f)
+                    if (ms >= 240f) break
+                }
+                pulseActive = false
+                pulseT = 0f
+            } else {
+                pulseActive = false
+                pulseT = 0f
             }
-            pulseT = 0f
             kotlinx.coroutines.delay(200)
             if (!pulsing) break
         }
+        pulseActive = false
+        pulseT = 0f
     }
 
     fun highlightJson(): String = JSONObject().apply {
@@ -275,9 +299,41 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
             val c2 = parseColor(color2, Color(0xFFE9A8FF))
             val fn = remember(easing, bezier, exprs, exprMode) { Easing.of(easing, bezier, exprs, exprMode) }
             val eased = if (pulseT >= 1f) 1f else fn(pulseT.coerceIn(0f, 1f))
-            val factor = (1f - pulse / 100f * (1f - eased)).coerceIn(0f, 1f)
-            val previewStyle = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            // 状态栏只有 240ms 弹动期间才压暗；静止时保持原亮度。
+            val factor = if (pulseActive) {
+                (1f - pulse / 100f * (1f - eased)).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+            val customFont = ConfigSession.flag(ConfKeys.CUSTOM_FONT)
+            val fontStamp = ConfigSession.raw(ConfKeys.FONT_STAMP)
+            val fontWeight = FontWeight(
+                ConfigSession.number(ConfKeys.FONT_WEIGHT, 400).coerceIn(100, 900),
+            )
+            val fontFamily by produceState<FontFamily?>(null, customFont, fontStamp) {
+                value = if (customFont) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val file = File(context.filesDir, ConfigStore.FONT_FILE)
+                            if (file.exists() && file.length() > 0L) {
+                                // 先校验字体能加载；坏文件由状态栏和预览一起回落默认字体
+                                android.graphics.Typeface.createFromFile(file)
+                                FontFamily(Font(file))
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+            }
+            val previewStyle = remember(fontFamily, fontWeight) {
+                TextStyle(fontSize = 22.sp, fontWeight = fontWeight, fontFamily = fontFamily)
+            }
             val previewScroll = rememberScrollState()
+            val previewPad = with(LocalDensity.current) { 16.dp.toPx() }
+            var previewWidth by remember { mutableFloatStateOf(0f) }
             val words = remember(previewText) { splitPreviewWords(previewText) }
             val measurer = rememberTextMeasurer()
             val widths = remember(words, previewStyle, measurer) {
@@ -322,8 +378,9 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                    .onSizeChanged { previewWidth = it.width.toFloat() },
             ) {
                 Row(
                     Modifier
@@ -349,15 +406,27 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                             )
                             else -> baseDefault
                         }
+                        val baseBrush = if (bgMode == "gradient" && previewWidth > 0f) {
+                            val tokenLeft = previewPad + starts[i] - previewScroll.value.toFloat()
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    lerpColor(baseDefault, bgColor1, bgAlpha),
+                                    lerpColor(baseDefault, bgColor2, bgAlpha),
+                                ),
+                                startX = -tokenLeft,
+                                endX = previewWidth - tokenLeft,
+                            )
+                        } else {
+                            null
+                        }
 
                         var colorA = c1
                         var colorB = c2
                         var overlayAlpha = 0f
                         if (sung) {
-                            if (script) {
+                            if (script && plan != null) {
                                 val p = if (usedWidth > 0f) starts[i] / usedWidth else 0f
-                                val o = plan?.run(pulseT, i, sungCount.coerceAtLeast(1), p)
-                                    ?: Script.Output(1f, 0f, 0f, 1f)
+                                val o = plan.run(pulseT, i, sungCount.coerceAtLeast(1), p)
                                 colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
                                 colorB = shadeColor(
                                     lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),
@@ -385,8 +454,11 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                         Box {
                             Text(
                                 word,
-                                style = previewStyle,
-                                color = baseColor,
+                                style = if (baseBrush != null) {
+                                    previewStyle.copy(brush = baseBrush)
+                                } else {
+                                    previewStyle.copy(color = baseColor)
+                                },
                                 maxLines = 1,
                                 softWrap = false,
                             )
@@ -403,11 +475,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                                 }
                                 Text(
                                     word,
-                                    style = TextStyle(
-                                        brush = overlayBrush,
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
+                                    style = previewStyle.copy(brush = overlayBrush),
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.alpha(overlayAlpha.coerceIn(0f, 1f)),
@@ -427,7 +495,12 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 BouncyTextButton(onClick = { pulsing = !pulsing }) {
                     Text(if (pulsing) "停止弹动" else "逐字弹动预览")
                 }
-                BouncyTextButton(onClick = { progress = 0.55f; pulseT = 1f }) { Text("复位") }
+                BouncyTextButton(onClick = {
+                    pulsing = false
+                    progress = 0.55f
+                    pulseT = 0f
+                    pulseActive = false
+                }) { Text("复位") }
             }
             OutlinedTextField(
                 value = previewText,

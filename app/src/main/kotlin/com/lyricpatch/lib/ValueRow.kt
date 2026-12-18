@@ -1,6 +1,7 @@
 package com.lyricpatch.lib
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -16,11 +17,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +41,12 @@ fun ValueRow(
     onClick: () -> Unit,
 ) {
     val leading = icon ?: settingIcon(title)
+    val titleColor by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.onSurface
+            .copy(alpha = if (enabled) 1f else 0.38f),
+        animationSpec = bouncy(),
+        label = "value-title-color",
+    )
     Row(
         modifier = Modifier.fillMaxWidth()
             .bouncyClick(enabled = enabled, onClick = onClick)
@@ -51,8 +59,7 @@ fun ValueRow(
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
-                    .copy(alpha = if (enabled) 1f else 0.38f),
+                color = titleColor,
             )
             if (subtitle != null) {
                 Text(
@@ -65,6 +72,16 @@ fun ValueRow(
         Spacer(Modifier.width(8.dp))
         // 禁用时右侧的值和箭头一起变灰，不然只剩标题是灰的，看着像还能点
         val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        val valueColor by animateColorAsState(
+            targetValue = if (enabled) MaterialTheme.colorScheme.primary else dim,
+            animationSpec = bouncy(),
+            label = "value-text-color",
+        )
+        val arrowColor by animateColorAsState(
+            targetValue = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else dim,
+            animationSpec = bouncy(),
+            label = "value-arrow-color",
+        )
         // 值占固定比例而不是写死宽度：名字再长也只 ellipsize，不会把标题挤成一列竖字
         Box(Modifier.weight(0.7f, fill = false), contentAlignment = Alignment.CenterEnd) {
             // 选项变了，值跟着弹一下
@@ -81,16 +98,16 @@ fun ValueRow(
                 Text(
                     text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (enabled) MaterialTheme.colorScheme.primary else dim,
+                    color = valueColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
-            tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else dim,
+            tint = arrowColor,
         )
     }
 }

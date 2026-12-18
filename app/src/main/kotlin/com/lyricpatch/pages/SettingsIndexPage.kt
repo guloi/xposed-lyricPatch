@@ -1,6 +1,5 @@
 package com.lyricpatch.pages
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,30 +8,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Animation
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Subtitles
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ActionRow
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
-import com.lyricpatch.lib.bouncyExpand
-import kotlinx.coroutines.delay
+import com.lyricpatch.lib.StaggeredReveal
 
 /**
  * 设置入口页：按功能分组的卡片列表，样式参考系统级设置列表。
@@ -65,17 +59,7 @@ fun SettingsIndexPage(
         }
         SETTINGS_INDEX_GROUPS.forEachIndexed { groupIndex, group ->
             item(key = group.joinToString("|")) {
-                val appear = remember { Animatable(0f) }
-                LaunchedEffect(Unit) {
-                    delay(groupIndex * 45L)
-                    appear.animateTo(1f, bouncyExpand())
-                }
-                androidx.compose.foundation.layout.Box(
-                    Modifier.graphicsLayer {
-                        alpha = appear.value.coerceIn(0f, 1f)
-                        translationY = (1f - appear.value) * 16.dp.toPx()
-                    },
-                ) {
+                StaggeredReveal(groupIndex) {
                     SettingsCard(horizontalPadding = 0.dp) {
                         group.forEachIndexed { index, title ->
                             if (index > 0) RowDivider()
@@ -102,74 +86,12 @@ private val SETTINGS_INDEX_GROUPS = listOf(
 )
 
 private fun iconOf(category: String): ImageVector = when (category) {
-    "全部" -> TuneIcon
-    "歌词" -> Icons.Filled.List
-    "显示" -> Icons.Filled.Star
-    "应用" -> Icons.Filled.Lock
-    "动画" -> Icons.Filled.PlayArrow
-    "外观" -> Icons.Filled.Create
-    else -> Icons.Filled.Info
+    "全部" -> Icons.Outlined.Tune
+    "歌词" -> Icons.Outlined.Subtitles
+    "显示" -> Icons.Outlined.Visibility
+    "应用" -> Icons.Outlined.Apps
+    "动画" -> Icons.Outlined.Animation
+    "外观" -> Icons.Outlined.Palette
+    "模块" -> Icons.Outlined.Extension
+    else -> Icons.Outlined.Info
 }
-
-/**
- * Tune（滑杆）图标，Material Icons 24dp filled。
- * 只服务本文件，所以就地画，不引 material-icons-extended：那个库几千个图标，
- * 为这一个白背十几 MB 不划算。
- */
-private val TuneIcon: ImageVector = ImageVector.Builder(
-    name = "Tune",
-    defaultWidth = 24.dp,
-    defaultHeight = 24.dp,
-    viewportWidth = 24f,
-    viewportHeight = 24f,
-).apply {
-    path(fill = SolidColor(Color.Black)) {
-        moveTo(3f, 17f)
-        horizontalLineToRelative(6f)
-        verticalLineToRelative(2f)
-        horizontalLineTo(3f)
-        close()
-        moveTo(3f, 5f)
-        verticalLineToRelative(2f)
-        horizontalLineToRelative(10f)
-        verticalLineTo(5f)
-        horizontalLineTo(3f)
-        close()
-        moveTo(13f, 21f)
-        verticalLineToRelative(-2f)
-        horizontalLineToRelative(8f)
-        verticalLineToRelative(-2f)
-        horizontalLineToRelative(-8f)
-        verticalLineToRelative(-2f)
-        horizontalLineToRelative(-2f)
-        verticalLineToRelative(6f)
-        horizontalLineToRelative(2f)
-        close()
-        moveTo(7f, 9f)
-        verticalLineToRelative(2f)
-        horizontalLineTo(3f)
-        verticalLineToRelative(2f)
-        horizontalLineToRelative(4f)
-        verticalLineToRelative(2f)
-        horizontalLineToRelative(2f)
-        verticalLineTo(9f)
-        horizontalLineTo(7f)
-        close()
-        moveTo(21f, 13f)
-        verticalLineToRelative(-2f)
-        horizontalLineTo(11f)
-        verticalLineToRelative(2f)
-        horizontalLineToRelative(10f)
-        close()
-        moveTo(15f, 9f)
-        horizontalLineToRelative(2f)
-        verticalLineTo(7f)
-        horizontalLineToRelative(4f)
-        verticalLineTo(5f)
-        horizontalLineToRelative(-4f)
-        verticalLineTo(3f)
-        horizontalLineToRelative(-2f)
-        verticalLineToRelative(6f)
-        close()
-    }
-}.build()

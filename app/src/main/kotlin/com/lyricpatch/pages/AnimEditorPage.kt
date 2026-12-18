@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -31,7 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -70,6 +73,7 @@ import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.SliderRow
+import com.lyricpatch.lib.StaggeredReveal
 import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyExpand
@@ -78,6 +82,7 @@ import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Expr
+import org.json.JSONObject
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -117,6 +122,54 @@ fun AnimEditorPage(
     var loop by remember { mutableStateOf(true) }
     var progress by remember { mutableFloatStateOf(1f) }
     var tab by remember { mutableStateOf(0) }
+    var jsonText by remember { mutableStateOf("") }
+    var jsonError by remember { mutableStateOf<String?>(null) }
+
+    fun currentAnim(): CustomAnim = anim.copy(
+        name = name.ifBlank { "自定义 ${anim.id}" },
+        dx = dx, dy = dy, scale = scale, alpha = alpha,
+        rotation = rotation, ms = ms.roundToInt(),
+        delay = delayMs.roundToInt(), pivotX = pivotX, pivotY = pivotY,
+        easing = easing,
+        bezier = if (easing == "bezier") bezier else emptyList(),
+        exprs = exprs,
+        exprMode = exprMode,
+    )
+
+    fun applyJson(text: String) {
+        if (text.isBlank()) {
+            jsonError = "JSON 不能为空"
+            return
+        }
+        try {
+            val parsed = CustomAnim.fromJson(JSONObject(text))
+                ?: error("解析不出动画对象")
+            name = parsed.name
+            dx = parsed.dx
+            dy = parsed.dy
+            scale = parsed.scale
+            alpha = parsed.alpha
+            rotation = parsed.rotation
+            ms = parsed.ms.toFloat()
+            delayMs = parsed.delay.toFloat()
+            pivotX = parsed.pivotX
+            pivotY = parsed.pivotY
+            easing = parsed.easing
+            bezier = parsed.bezier.ifEmpty { listOf(0.4f, 0f, 0.2f, 1f) }
+            exprs = parsed.exprs.ifEmpty { listOf("1-(1-t)^3") }
+            exprMode = parsed.exprMode.ifBlank { "avg" }
+            jsonError = null
+        } catch (t: Throwable) {
+            jsonError = "JSON 格式不对：" + (t.message ?: "请检查语法")
+        }
+    }
+
+    LaunchedEffect(tab) {
+        if (tab == 4) {
+            jsonText = currentAnim().toJson().toString(2)
+            jsonError = null
+        }
+    }
 
     LaunchedEffect(playing, ms, delayMs, easing, bezier, loop) {
         if (!playing) return@LaunchedEffect
@@ -226,7 +279,7 @@ fun AnimEditorPage(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val tabs = listOf("位移", "外观", "时间", "缓动")
+            val tabs = listOf("位移", "外观", "时间", "缓动", "JSON")
             tabs.forEachIndexed { index, label ->
                 val selected = tab == index
                 val containerColor by animateColorAsState(
@@ -324,7 +377,7 @@ fun AnimEditorPage(
                             delayMs.roundToInt(), 0f..600f, 29, "${delayMs.roundToInt()}ms",
                         ) { delayMs = it.toFloat() }
                     }
-                    else -> {
+                    3 -> {
                         Text(
                             if (easing == "bezier") "拖两个控制点改曲线；x 必须在 0~1，y 可以过冲。"
                             else "点一条预设，或在曲线上拖控制点自定义。",
@@ -406,7 +459,7 @@ fun AnimEditorPage(
                                                     exprs = exprs.filterIndexed { i, _ -> i != index }
                                                 },
                                             ) {
-                                                Icon(Icons.Filled.Close, contentDescription = "删除这条")
+                                                Icon(Icons.Outlined.Close, contentDescription = "删除这条")
                                             }
                                         }
                                     }
@@ -441,6 +494,39 @@ fun AnimEditorPage(
                         )
                         Spacer(Modifier.height(8.dp))
                     }
+                    4 -> {
+                        Text(
+                            "直接编辑这一条动画的 JSON；修改合法内容会立即应用，id 保持不变。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                        )
+                        OutlinedTextField(
+                            value = jsonText,
+                            onValueChange = {
+                                jsonText = it
+                                applyJson(it)
+                            },
+                            label = { Text("动画 JSON") },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+                            isError = jsonError != null,
+                            supportingText = {
+                                Text(jsonError ?: "id 固定；其它字段随输入立即生效")
+                            },
+                            maxLines = 24,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) {
+                            BouncyTextButton(onClick = {
+                                jsonText = currentAnim().toJson().toString(2)
+                                jsonError = null
+                            }) { Text("从当前参数刷新") }
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -453,20 +539,8 @@ fun AnimEditorPage(
             BouncyTextButton(onClick = onCancel) { Text("取消") }
             Spacer(Modifier.width(8.dp))
             BouncyTextButton(
-                onClick = {
-                    onSave(
-                        anim.copy(
-                            name = name.ifBlank { "自定义 ${anim.id}" },
-                            dx = dx, dy = dy, scale = scale, alpha = alpha,
-                            rotation = rotation, ms = ms.roundToInt(),
-                            delay = delayMs.roundToInt(), pivotX = pivotX, pivotY = pivotY,
-                            easing = easing,
-                            bezier = if (easing == "bezier") bezier else emptyList(),
-                            exprs = exprs,
-                            exprMode = exprMode,
-                        ),
-                    )
-                },
+                onClick = { onSave(currentAnim()) },
+                enabled = tab != 4 || (jsonError == null && jsonText.isNotBlank()),
             ) { Text(saveLabel) }
         }
     }
@@ -573,20 +647,24 @@ fun StackEditorPage(
                     )
                 } else {
                     anims.forEachIndexed { index, anim ->
-                        if (index > 0) RowDivider()
-                        Row(
-                            Modifier.fillMaxWidth().padding(end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.weight(1f)) {
-                                SwitchRow(
-                                    title = anim.name,
-                                    subtitle = anim.summary(),
-                                    checked = anim.id in selected,
-                                    onCheckedChange = { on -> onToggle(anim.id, on) },
-                                )
+                        StaggeredReveal(index) {
+                            Column {
+                                if (index > 0) RowDivider()
+                                Row(
+                                    Modifier.fillMaxWidth().padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(Modifier.weight(1f)) {
+                                        SwitchRow(
+                                            title = anim.name,
+                                            subtitle = anim.summary(),
+                                            checked = anim.id in selected,
+                                            onCheckedChange = { on -> onToggle(anim.id, on) },
+                                        )
+                                    }
+                                    BouncyTextButton(onClick = { onEdit(anim) }) { Text("编辑") }
+                                }
                             }
-                            BouncyTextButton(onClick = { onEdit(anim) }) { Text("编辑") }
                         }
                     }
                 }
@@ -649,7 +727,7 @@ private fun AnimationPreview(
         Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
@@ -777,7 +855,7 @@ private fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: Fl
         Modifier
             .fillMaxWidth()
             .height(120.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }

@@ -18,6 +18,7 @@ import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
 import com.lyricpatch.lib.list.COLOR_SPEC_OPTIONS
 import com.lyricpatch.lib.list.COLOR_STYLE_OPTIONS
+import com.lyricpatch.ui.dynamicColorActive
 import com.lyricpatch.ui.UiPrefs
 
 /** 底边栏设置：外观、底栏样式和动画 */
@@ -36,32 +37,37 @@ fun BottomBarPage(onBack: () -> Unit) {
             )
         },
     ) { inner ->
+        val dynamicActive = dynamicColorActive()
         val sections = listOf(
             SettingsSection("配色") {
                 SwitchRow(
                     title = "莫奈取色",
-                    subtitle = "跟随壁纸生成配色（Android 12 及以上）",
+                    subtitle = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        "使用壁纸生成的 Material You 配色"
+                    } else {
+                        "Android 12 以下不可用，将使用下面的种子色"
+                    },
                     checked = UiPrefs.dynamicColor,
                     onCheckedChange = { UiPrefs.updateDynamicColor(it) },
                 )
-                SectionBody(!UiPrefs.dynamicColor) {
+                SectionBody(!dynamicActive) {
                     RowDivider()
                     AccentPicker()
+                    RowDivider()
+                    ValueRow(
+                        title = "色彩风格",
+                        subtitle = "Material 调色板方案，仅在关闭莫奈取色时生效",
+                        value = UiPrefs.colorStyle.label,
+                        onClick = { pickStyle = true },
+                    )
+                    RowDivider()
+                    ValueRow(
+                        title = "色彩标准",
+                        subtitle = "对比度与容器明度档位",
+                        value = UiPrefs.colorSpec.label,
+                        onClick = { pickSpec = true },
+                    )
                 }
-                RowDivider()
-                ValueRow(
-                    title = "色彩风格",
-                    subtitle = "种子色如何映射到主色与三色",
-                    value = UiPrefs.colorStyle.label,
-                    onClick = { pickStyle = true },
-                )
-                RowDivider()
-                ValueRow(
-                    title = "色彩标准",
-                    subtitle = "容器明度档位，2025 对应 Expressive",
-                    value = UiPrefs.colorSpec.label,
-                    onClick = { pickSpec = true },
-                )
             },
             SettingsSection("底栏") {
                 SwitchRow(

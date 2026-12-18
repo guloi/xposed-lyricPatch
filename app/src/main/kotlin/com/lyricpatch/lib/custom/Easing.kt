@@ -49,7 +49,8 @@ object Easing {
             "expr" -> {
                 val fn = Expr.combine(exprs, exprMode)
                 if (fn == null) {
-                    { t -> t }
+                    // 状态栏的 easingInterpolator 在表达式全坏时退回回弹，而不是线性
+                    { t -> overshoot(t, 1.8f) }
                 } else {
                     { t ->
                         val v = fn(t)

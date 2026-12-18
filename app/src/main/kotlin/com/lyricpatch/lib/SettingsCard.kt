@@ -1,5 +1,6 @@
 package com.lyricpatch.lib
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +25,10 @@ fun SettingsCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = horizontalPadding)
+            .animateContentSize(animationSpec = bouncy())
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = MaterialTheme.shapes.large,
             ),
     ) {
         Column(Modifier.fillMaxWidth(), content = content)

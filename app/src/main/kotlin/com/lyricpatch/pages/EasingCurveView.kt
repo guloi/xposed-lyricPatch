@@ -50,7 +50,7 @@ fun EasingCurveView(
         Modifier
             .fillMaxWidth()
             .height(170.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
             .onSizeChanged { size = it }
             .pointerInput(Unit) {

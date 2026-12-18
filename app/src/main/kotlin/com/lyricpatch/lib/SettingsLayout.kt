@@ -27,10 +27,14 @@ fun SettingsSectionsLayout(
         modifier = modifier,
         contentPadding = contentPadding,
     ) {
-        sections.forEach { section ->
-            item(key = "title:" + section.title) { SectionLabel(section.title) }
+        sections.forEachIndexed { index, section ->
+            item(key = "title:" + section.title) {
+                StaggeredReveal(index) { SectionLabel(section.title) }
+            }
             item(key = "body:" + section.title) {
-                SettingsCard { section.content() }
+                StaggeredReveal(index) {
+                    SettingsCard { section.content() }
+                }
             }
         }
         if (footer != null) {

@@ -253,6 +253,32 @@ fun BouncyVisibility(
 }
 
 /**
+ * 首屏内容的错峰入场：淡入 + 轻微上移。
+ * 列表项 / 设置分组很多时，按索引错开一点，避免整页同时“蹦”出来。
+ */
+@Composable
+fun StaggeredReveal(
+    index: Int = 0,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay((index * 45L).coerceAtMost(360L))
+        appear.animateTo(1f, bouncyExpand())
+    }
+    Box(
+        modifier.graphicsLayer {
+            val p = appear.value.coerceIn(0f, 1f)
+            alpha = p
+            translationY = (1f - p) * 16.dp.toPx()
+        },
+    ) {
+        content()
+    }
+}
+
+/**
  * 弹窗进出场：入场从 0.92 倍放大并带上一点点上移，关闭时缩回去再真正 dismiss。
  * 用法：val motion = rememberDialogMotion(onDismiss)
  *      Dialog(onDismissRequest = { motion.close() }) { Surface(modifier = motion.modifier) { ... } }

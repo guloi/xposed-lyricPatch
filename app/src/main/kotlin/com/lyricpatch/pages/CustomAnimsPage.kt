@@ -48,6 +48,7 @@ import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.StaggeredReveal
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.CustomAnim
@@ -407,37 +408,41 @@ private fun AnimListPage(
                     SettingsCard {
                         Column(Modifier.fillMaxWidth().animateContentSize(animationSpec = bouncy())) {
                             list.forEachIndexed { index, anim ->
-                                if (index > 0) RowDivider()
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .bouncyClick { onEdit(anim) }
-                                        .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            anim.name,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            anim.summary(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                StaggeredReveal(index) {
+                                    Column {
+                                        if (index > 0) RowDivider()
+                                        Row(
+                                            Modifier.fillMaxWidth()
+                                                .bouncyClick { onEdit(anim) }
+                                                .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    anim.name,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    anim.summary(),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Text(
+                                                "编辑",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            )
+                                            BouncyTextButton(
+                                                onClick = { onDelete(anim) },
+                                            ) { Text("删除") }
+                                        }
                                     }
-                                    Text(
-                                        "编辑",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    )
-                                    BouncyTextButton(
-                                        onClick = { onDelete(anim) },
-                                    ) { Text("删除") }
                                 }
                             }
                         }
