@@ -160,6 +160,15 @@ fun seededScheme(
     }
 }
 
+/** 动态取色也统一到 piliruao 的 legacy 表面色档位（10 / 99）。 */
+private fun withLegacySurface(base: ColorScheme, dark: Boolean): ColorScheme {
+    val hct = Hct.fromInt(base.surface.toArgb())
+    val surface = Color(
+        Hct.from(hct.hue, hct.chroma, if (dark) 10.0 else 99.0).toInt(),
+    )
+    return base.copy(surface = surface, background = surface)
+}
+
 /** 只取三个角色给取色面板画色块，避免为每个预设都构造整套 ColorScheme。 */
 fun seedSwatch(
     hex: String,
@@ -208,7 +217,8 @@ fun LyricPatchTheme(
     val scheme = if (dynamicColorActive()) {
         // 参考 piliruao：动态取色直接使用壁纸生成的 Material You 配色，
         // 不再用 HSL 二次改色；色彩风格 / 标准只在关闭动态取色时生效。
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        withLegacySurface(base, dark)
     } else {
         seededScheme(UiPrefs.accent, UiPrefs.colorStyle, UiPrefs.colorSpec, dark)
     }
