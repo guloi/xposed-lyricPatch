@@ -3,6 +3,7 @@ package com.lyricpatch.pages
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,10 +30,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -44,9 +47,12 @@ import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
+import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.ui.UiPrefs
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
@@ -107,6 +113,11 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
     var isNew by remember { mutableStateOf(false) }
     // 从列表进编辑器返回列表，从叠加页进编辑器返回叠加页
     var afterEdit by remember { mutableIntStateOf(0) }
+    val pageMotion = remember { Animatable(1f) }
+    var lastPage by remember { mutableIntStateOf(page) }
+    var motionDirection by remember { mutableIntStateOf(1) }
+    var firstPage by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
     val stackSelected = remember {
         mutableStateListOf<Int>().apply {
             val raw = ConfigSession.raw(ConfKeys.LYRIC_LINE_ANIM)
@@ -120,9 +131,35 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
         ConfigSession.set(CustomAnim.KEY, CustomAnim.encode(list.toList()))
     }
 
+    /** 切换子页时只让新页做入场过渡，旧页立即退出，避免旧页挡住点击。 */
+    fun goTo(target: Int) {
+        if (target == page) return
+        scope.launch {
+            pageMotion.snapTo(if (UiPrefs.pageTransition) 0f else 1f)
+            page = target
+        }
+    }
+
+    LaunchedEffect(page) {
+        if (firstPage) {
+            firstPage = false
+            lastPage = page
+            pageMotion.snapTo(1f)
+            return@LaunchedEffect
+        }
+        motionDirection = if (page >= lastPage) 1 else -1
+        lastPage = page
+        if (UiPrefs.pageTransition) {
+            pageMotion.snapTo(0f)
+            pageMotion.animateTo(1f, bouncy())
+        } else {
+            pageMotion.snapTo(1f)
+        }
+    }
+
     fun leaveSubpage() {
         jsonError = null
-        page = if (page == 1) afterEdit else 0
+        goTo(if (page == 1) afterEdit else 0)
     }
 
     val goBack: () -> Unit = {
@@ -152,14 +189,14 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
         if (text.isNullOrBlank()) {
             jsonError = "读不到文件内容"
             jsonText = text.orEmpty()
-            page = 2
+            goTo(2)
             return@rememberLauncherForActivityResult
         }
         val parsed = parseImport(text)
         if (parsed.isEmpty()) {
             jsonError = "没解析出动画，检查一下 JSON 格式"
             jsonText = text
-            page = 2
+            goTo(2)
             return@rememberLauncherForActivityResult
         }
         var next = CustomAnim.newId(list)
@@ -198,19 +235,25 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
         },
     ) { inner ->
         // 直接切换页面，避免旧页面在过渡期间挡住新页面的点击
-        Box(Modifier.fillMaxSize().padding(inner)) {
+        Box(
+            Modifier.fillMaxSize().padding(inner).graphicsLayer {
+                val p = pageMotion.value.coerceIn(0f, 1f)
+                alpha = p
+                translationX = (1f - p) * motionDirection * 20.dp.toPx()
+            },
+        ) {
             when (page) {
                 1 -> {
                     draft?.let { anim ->
                         AnimEditorPage(
                             anim = anim,
-                            onCancel = { page = afterEdit },
+                            onCancel = { goTo(afterEdit) },
                             onSave = { updated ->
                                 val index = list.indexOfFirst { it.id == updated.id }
                                 if (index >= 0) list[index] = updated else list.add(updated)
                                 persist()
                                 isNew = false
-                                page = afterEdit
+                                goTo(afterEdit)
                             },
                             saveLabel = if (isNew) "添加" else "保存",
                         )
@@ -242,7 +285,7 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
                                     next++
                                 }
                                 persist()
-                                page = 0
+                                goTo(0)
                             }
                         },
                     )
@@ -263,16 +306,16 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
                             draft = anim
                             isNew = false
                             afterEdit = 3
-                            page = 1
+                            goTo(1)
                         },
-                        onBack = { page = 0 },
+                        onBack = { goTo(0) },
                         onApply = {
                             val ids = stackSelected.toList()
                             ConfigSession.set(
                                 ConfKeys.LYRIC_LINE_ANIM,
                                 if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
                             )
-                            page = 0
+                            goTo(0)
                         },
                     )
                 }
@@ -284,7 +327,7 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
                             draft = anim
                             isNew = false
                             afterEdit = 0
-                            page = 1
+                            goTo(1)
                         },
                         onDelete = { anim ->
                             list.remove(anim)
@@ -295,14 +338,14 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
                             draft = CustomAnim.default(CustomAnim.newId(list))
                             isNew = true
                             afterEdit = 0
-                            page = 1
+                            goTo(1)
                         },
                         onJson = {
                             jsonText = CustomAnim.encode(list.toList())
                             jsonError = null
-                            page = 2
+                            goTo(2)
                         },
-                        onStack = { page = 3 },
+                        onStack = { goTo(3) },
                         onImport = {
                             runCatching {
                                 importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
