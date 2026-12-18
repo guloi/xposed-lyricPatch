@@ -138,7 +138,7 @@ private fun AccentSwatch(
                 Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.onInverseSurface),
+                    .background(MaterialTheme.colorScheme.inverseOnSurface),
             ) {
                 val pad = 6.dp.toPx()
                 val r = (size.minDimension - pad * 2f) / 2f
@@ -151,27 +151,7 @@ private fun AccentSwatch(
                 drawArc(tertiary, 90f, 90f, true, topLeft, arcSize)
                 drawArc(primaryContainer, 0f, 90f, true, topLeft, arcSize)
             }
-            AnimatedVisibility(
-                visible = selected,
-                enter = scaleIn(initialScale = 0.5f, animationSpec = bouncy()) +
-                    fadeIn(animationSpec = bouncy()),
-                exit = scaleOut(targetScale = 0.5f, animationSpec = bouncy()) +
-                    fadeOut(animationSpec = bouncy()),
-            ) {
-                Box(
-                    Modifier
-                        .size(22.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.Check,
-                        contentDescription = "已选中",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
+            SwatchCheckBadge(selected)
         }
         Text(
             label,
@@ -182,5 +162,31 @@ private fun AccentSwatch(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
+    }
+}
+
+/** 勾选徽标单独抽出来，避免在 Column 作用域里误解析到 ColumnScope.AnimatedVisibility。 */
+@Composable
+private fun SwatchCheckBadge(visible: Boolean) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = scaleIn(initialScale = 0.5f, animationSpec = bouncy()) +
+            fadeIn(animationSpec = bouncy()),
+        exit = scaleOut(targetScale = 0.5f, animationSpec = bouncy()) +
+            fadeOut(animationSpec = bouncy()),
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Outlined.Check,
+                contentDescription = "已选中",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }

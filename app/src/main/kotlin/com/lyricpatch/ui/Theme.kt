@@ -164,7 +164,7 @@ fun seededScheme(
 private fun withLegacySurface(base: ColorScheme, dark: Boolean): ColorScheme {
     val hct = Hct.fromInt(base.surface.toArgb())
     val surface = Color(
-        Hct.from(hct.hue, hct.chroma, if (dark) 10.0 else 99.0).toInt(),
+        Hct.from(hct.getHue(), hct.getChroma(), if (dark) 10.0 else 99.0).toInt(),
     )
     return base.copy(surface = surface, background = surface)
 }
