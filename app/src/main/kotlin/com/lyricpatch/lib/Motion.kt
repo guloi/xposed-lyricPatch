@@ -13,7 +13,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -47,6 +47,12 @@ import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * 全局无操作 Indication：所有可点区域都不再画 Material 的灰色 ripple / focus 方块，
+ * 按压反馈统一交给本文件里的弹簧缩放和自定义动画。
+ */
+internal object NoRippleIndication : Indication
 
 /**
  * 页面里所有动画都从这一个文件取缓动：
@@ -150,7 +156,8 @@ fun Modifier.bouncyClick(
         }
         .clickable(
             interactionSource = interaction,
-            indication = LocalIndication.current,
+            // 按压反馈交给 graphicsLayer 的弹簧缩放；不要 Material 的灰色 ripple。
+            indication = null,
             enabled = enabled,
             onClick = onClick,
         )
