@@ -847,6 +847,7 @@ private fun LyricAnimSection(grid: Boolean) {
     val scope = rememberCoroutineScope()
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
+    var stackOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
     var pickColor2 by remember { mutableStateOf(false) }
     var pickBg by remember { mutableStateOf(false) }
@@ -883,7 +884,7 @@ private fun LyricAnimSection(grid: Boolean) {
         title = "叠加自定义动画",
         subtitle = "多条同时播放：位移、旋转相加，缩放、透明度相乘",
         value = if (stacked) "${stackedIds.size} 条叠加" else "未叠加",
-        onClick = { CustomAnimsActivity.start(context, page = 3) },
+        onClick = { stackOpen = true },
     )
     RowDivider()
     val animMs = ConfigSession.number(ConfKeys.LYRIC_ANIM_MS, 260).coerceIn(120, 600)
@@ -1004,6 +1005,19 @@ private fun LyricAnimSection(grid: Boolean) {
             selected = lineAnim,
             onDismiss = { pickLine = false },
             onSelect = { ConfigSession.set(ConfKeys.LYRIC_LINE_ANIM, it) },
+        )
+    }
+    if (stackOpen) {
+        StackAnimDialog(
+            anims = customAnims,
+            selected = stackedIds,
+            onDismiss = { stackOpen = false },
+            onConfirm = { ids ->
+                ConfigSession.set(
+                    ConfKeys.LYRIC_LINE_ANIM,
+                    if (ids.isEmpty()) "fade" else "custom:" + ids.joinToString(","),
+                )
+            },
         )
     }
     if (pickColor1) {
