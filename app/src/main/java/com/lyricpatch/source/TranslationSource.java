@@ -186,7 +186,7 @@ public final class TranslationSource {
     /** 解出「时间 + 文本」并行列表；支持一行多个标签 [00:01.00][00:05.00]词 */
     public static void parse(String text, List<Long> times, List<String> lines) {
         if (Texts.isEmpty(text)) return;
-        for (String raw : text.split("\\r?\\n")) {
+        for (String raw : Texts.lines(text)) {
             String line = raw.trim();
             if (line.isEmpty()) continue;
 

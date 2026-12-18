@@ -40,6 +40,10 @@ public final class LyricSourceProxy implements InvocationHandler {
 
     /** 跨源贴翻译时容忍的最大偏差（ROM 自己是 1000ms） */
     private static final long MATCH_WINDOW_MS = 1500L;
+    private static final Pattern YRC_LINE =
+            Pattern.compile("^\\[(\\d+),\\s*(\\d+)]\\s*(.*)$");
+    private static final Pattern YRC_WORD =
+            Pattern.compile("\\((\\d+),\\s*(\\d+),\\s*-?\\d+\\)([^()\\r\\n]*)");
 
     private static Object sSource;
     private static Method sParseLyricText;
@@ -259,14 +263,11 @@ public final class LyricSourceProxy implements InvocationHandler {
      * 只拿时间，不拿字样：字样永远用原句，避免“别人的歌词被画出来”。
      */
     private static void parseYrc(String yrc, List<Long> times, List<long[]> spans) {
-        Pattern linePat = Pattern.compile("^\\[(\\d+),\\s*(\\d+)]\\s*(.*)$");
-        Pattern wordPat = Pattern.compile("\\((\\d+),\\s*(\\d+),\\s*-?\\d+\\)([^()\\r\\n]*)");
-
-        for (String raw : yrc.split("\\r?\\n")) {
+        for (String raw : Texts.lines(yrc)) {
             String s = raw.trim();
             if (s.isEmpty() || s.startsWith("{")) continue;
 
-            Matcher lm = linePat.matcher(s);
+            Matcher lm = YRC_LINE.matcher(s);
             if (!lm.matches()) continue;
 
             long begin;
@@ -277,7 +278,7 @@ public final class LyricSourceProxy implements InvocationHandler {
             }
             long first = -1L;
             long last = -1L;
-            Matcher wm = wordPat.matcher(lm.group(3));
+            Matcher wm = YRC_WORD.matcher(lm.group(3));
             while (wm.find()) {
                 try {
                     long st = Long.parseLong(wm.group(1));

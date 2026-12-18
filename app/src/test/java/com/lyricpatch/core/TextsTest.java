@@ -1,5 +1,6 @@
 package com.lyricpatch.core;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -63,5 +64,12 @@ public class TextsTest {
         assertEquals("a b ", Texts.brief("a\nb\r", 10));
         assertEquals("abc…", Texts.brief("abcdef", 3));
         assertEquals("", Texts.brief(null, 5));
+    }
+
+    @Test
+    public void lines_handlesCrlfAndTrailingEmpty() {
+        assertArrayEquals(new String[]{"a", "b"}, Texts.lines("a\r\nb\n"));
+        assertArrayEquals(new String[]{"a", "b", ""}, Texts.linesKeepEmpty("a\r\nb\n"));
+        assertEquals(0, Texts.lines(null).length);
     }
 }

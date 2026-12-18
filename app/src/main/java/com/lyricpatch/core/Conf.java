@@ -309,7 +309,7 @@ public final class Conf {
         }
         // 旧版 key=value：不用 Properties.load，省得值里的反斜杠/冒号被当转义
         Properties p = new Properties();
-        for (String raw : body.split("\\r?\\n")) {
+        for (String raw : Texts.lines(body)) {
             String line = raw.trim();
             if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) continue;
             int eq = line.indexOf('=');

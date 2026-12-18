@@ -224,7 +224,7 @@ public final class Kugou {
         StringBuilder yrc = new StringBuilder();
         int lineCount = 0;
 
-        for (String raw : krc.split("\\r?\\n")) {
+        for (String raw : Texts.lines(krc)) {
             String line = raw.trim();
             if (line.isEmpty()) continue;
 

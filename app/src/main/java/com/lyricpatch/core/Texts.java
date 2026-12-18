@@ -21,6 +21,7 @@ public final class Texts {
     private static final Pattern PUNCTUATION = Pattern.compile(
             "[-－—~·,，、。!！?？'\"“”‘’/\\\\|&＋+*=]");
     private static final Pattern SPACES = Pattern.compile("\\s+");
+    private static final Pattern LINE_BREAK = Pattern.compile("\\r?\\n");
 
     private Texts() {
     }
@@ -38,6 +39,16 @@ public final class Texts {
         if (s == null) return "";
         String flat = s.replace('\n', ' ').replace('\r', ' ');
         return flat.length() <= max ? flat : flat.substring(0, max) + "…";
+    }
+
+    /** 按 CRLF / LF 拆行，默认丢掉末尾空行；避免每个解析器重复编译正则。 */
+    public static String[] lines(String s) {
+        return s == null ? new String[0] : LINE_BREAK.split(s);
+    }
+
+    /** 保留末尾空行的版本，给逐字时间轴这类需要原样保留行的解析器用。 */
+    public static String[] linesKeepEmpty(String s) {
+        return s == null ? new String[0] : LINE_BREAK.split(s, -1);
     }
 
     /**

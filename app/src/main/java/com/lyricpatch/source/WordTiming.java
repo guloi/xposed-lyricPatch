@@ -84,7 +84,7 @@ public final class WordTiming {
         if (Texts.isEmpty(yrc) || offsetMs == 0L) return yrc;
         StringBuilder out = new StringBuilder();
         boolean changed = false;
-        for (String raw : yrc.split("\\r?\\n", -1)) {
+        for (String raw : Texts.linesKeepEmpty(yrc)) {
             Matcher lm = YRC_LINE.matcher(raw);
             if (!lm.matches()) {
                 if (out.length() > 0) out.append('\n');

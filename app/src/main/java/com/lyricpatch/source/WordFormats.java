@@ -31,6 +31,9 @@ public final class WordFormats {
     private static final Pattern LYR_SYL = Pattern.compile("(.*?)\\((\\d+),(\\d+)\\)",
             Pattern.DOTALL);
     private static final Pattern LYR_ATTR = Pattern.compile("^\\[(\\d+)]");
+    private static final Pattern ENHANCED_TAG =
+            Pattern.compile("<\\d{1,3}:\\d{1,2}[.:]\\d{1,3}>");
+    private static final Pattern LYR_TAG = Pattern.compile("\\S\\(\\d+,\\d+\\)");
 
     private WordFormats() {
     }
@@ -46,13 +49,12 @@ public final class WordFormats {
     // ---------------------------------------------------------------- 识别
 
     private static boolean isEnhancedLrc(String raw) {
-        return raw.contains("<") && Pattern.compile("<\\d{1,3}:\\d{1,2}[.:]\\d{1,3}>")
-                .matcher(raw).find();
+        return raw.contains("<") && ENHANCED_TAG.matcher(raw).find();
     }
 
     private static boolean isLyricify(String raw) {
         // 至少两处 `词(起,长)` 才认，避免普通歌词里的括号数字误判
-        Matcher m = Pattern.compile("\\S\\(\\d+,\\d+\\)").matcher(raw);
+        Matcher m = LYR_TAG.matcher(raw);
         int n = 0;
         while (m.find()) {
             if (++n >= 2) return true;
@@ -67,7 +69,7 @@ public final class WordFormats {
         StringBuilder yrc = new StringBuilder();
         int lines = 0;
 
-        for (String rawLine : raw.split("\\r?\\n")) {
+        for (String rawLine : Texts.lines(raw)) {
             String line = rawLine.trim();
             if (line.isEmpty()) continue;
 
@@ -139,7 +141,7 @@ public final class WordFormats {
         StringBuilder yrc = new StringBuilder();
         int lines = 0;
 
-        for (String rawLine : raw.split("\\r?\\n")) {
+        for (String rawLine : Texts.lines(raw)) {
             String line = rawLine.trim();
             if (line.isEmpty()) continue;
 
