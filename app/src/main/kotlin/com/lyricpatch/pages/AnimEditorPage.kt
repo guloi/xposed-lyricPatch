@@ -193,6 +193,14 @@ fun AnimEditorPage(
     }
 
     Column(Modifier.fillMaxSize().imePadding()) {
+        AnimatedVisibility(
+            visible = tab != 4,
+            enter = expandVertically(animationSpec = bouncyExpand()) +
+                fadeIn(animationSpec = bouncyExpand()),
+            exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                fadeOut(animationSpec = bouncyExpand()),
+        ) {
+            Column {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Spacer(Modifier.height(4.dp))
             AnimationPreview(
@@ -273,6 +281,8 @@ fun AnimEditorPage(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
         }
+            }
+        }
         Spacer(Modifier.height(6.dp))
 
         Row(
@@ -318,8 +328,7 @@ fun AnimEditorPage(
         Spacer(Modifier.height(8.dp))
 
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         ) {
             SettingsCard(horizontalPadding = 0.dp) {
                 when (tab) {
@@ -481,17 +490,19 @@ fun AnimEditorPage(
                                 )
                             }
                         }
-                        EasingCurveView(
-                            easing = easing,
-                            bezier = bezier,
-                            exprs = exprs,
-                            exprMode = exprMode,
-                            progress = progress,
-                            onBezier = {
-                                bezier = it
-                                easing = "bezier"
-                            },
-                        )
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            EasingCurveView(
+                                easing = easing,
+                                bezier = bezier,
+                                exprs = exprs,
+                                exprMode = exprMode,
+                                progress = progress,
+                                onBezier = {
+                                    bezier = it
+                                    easing = "bezier"
+                                },
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                     4 -> {

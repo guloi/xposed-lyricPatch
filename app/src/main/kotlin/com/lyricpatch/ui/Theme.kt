@@ -1,5 +1,6 @@
 package com.lyricpatch.ui
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,8 @@ import dev.sasikanth.material.color.utilities.scheme.SchemeFidelity
 import dev.sasikanth.material.color.utilities.scheme.SchemeMonochrome
 import dev.sasikanth.material.color.utilities.scheme.SchemeTonalSpot
 import dev.sasikanth.material.color.utilities.scheme.SchemeVibrant
+import dev.sasikanth.material.color.utilities.scheme.Variant
+import dev.sasikanth.material.color.utilities.palettes.TonalPalette
 import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
 import com.lyricpatch.lib.DialogScrimOverlay
@@ -61,13 +64,7 @@ private fun materialScheme(
 fun dynamicColorActive(): Boolean =
     UiPrefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-fun seededScheme(
-    hex: String,
-    style: ColorStyle,
-    spec: ColorSpec,
-    dark: Boolean,
-): ColorScheme {
-    val scheme = materialScheme(accentColor(hex), style, spec, dark)
+private fun schemeToColorScheme(scheme: DynamicScheme, dark: Boolean): ColorScheme {
     val colors = MaterialDynamicColors()
     fun role(color: DynamicColor): Color = Color(color.getArgb(scheme))
     val primary = role(colors.primary())
@@ -160,6 +157,158 @@ fun seededScheme(
     }
 }
 
+fun seededScheme(
+    hex: String,
+    style: ColorStyle,
+    spec: ColorSpec,
+    dark: Boolean,
+): ColorScheme =
+    schemeToColorScheme(materialScheme(accentColor(hex), style, spec, dark), dark)
+
+private data class PaletteSpec(
+    val hue: Double,
+    val chroma: Double,
+    val keyColor: Int,
+)
+
+/**
+ * 旧版颜色库没有 TonalPalette.fromList，这里按同样规则从系统 13 色推导色相/色度：
+ * 取 chroma 最大的颜色，忽略接近纯白的高明度色。
+ */
+private fun paletteSpec(colors: IntArray): PaletteSpec {
+    var bestHue = 0.0
+    var bestChroma = -1.0
+    var keyColor = colors.firstOrNull() ?: 0
+    for (argb in colors) {
+        val hct = Hct.fromInt(argb)
+        if (hct.getTone() > 98.0) continue
+        val chroma = hct.getChroma()
+        if (chroma > bestChroma) {
+            bestChroma = chroma
+            bestHue = hct.getHue()
+            keyColor = argb
+        }
+    }
+    if (bestChroma < 0.0) {
+        bestChroma = 0.0
+        bestHue = Hct.fromInt(keyColor).getHue()
+    }
+    return PaletteSpec(bestHue, bestChroma, keyColor)
+}
+
+/**
+ * Android 12+ 的动态取色核心色板。顺序与 dynamic_color 插件一致：
+ * accent1/2/3 + neutral1/2，每组 13 个 tone（1000 → 0）。
+ */
+private val SYSTEM_PALETTE_IDS = intArrayOf(
+    // accent1
+    android.R.color.system_accent1_1000,
+    android.R.color.system_accent1_900,
+    android.R.color.system_accent1_800,
+    android.R.color.system_accent1_700,
+    android.R.color.system_accent1_600,
+    android.R.color.system_accent1_500,
+    android.R.color.system_accent1_400,
+    android.R.color.system_accent1_300,
+    android.R.color.system_accent1_200,
+    android.R.color.system_accent1_100,
+    android.R.color.system_accent1_50,
+    android.R.color.system_accent1_10,
+    android.R.color.system_accent1_0,
+    // accent2
+    android.R.color.system_accent2_1000,
+    android.R.color.system_accent2_900,
+    android.R.color.system_accent2_800,
+    android.R.color.system_accent2_700,
+    android.R.color.system_accent2_600,
+    android.R.color.system_accent2_500,
+    android.R.color.system_accent2_400,
+    android.R.color.system_accent2_300,
+    android.R.color.system_accent2_200,
+    android.R.color.system_accent2_100,
+    android.R.color.system_accent2_50,
+    android.R.color.system_accent2_10,
+    android.R.color.system_accent2_0,
+    // accent3
+    android.R.color.system_accent3_1000,
+    android.R.color.system_accent3_900,
+    android.R.color.system_accent3_800,
+    android.R.color.system_accent3_700,
+    android.R.color.system_accent3_600,
+    android.R.color.system_accent3_500,
+    android.R.color.system_accent3_400,
+    android.R.color.system_accent3_300,
+    android.R.color.system_accent3_200,
+    android.R.color.system_accent3_100,
+    android.R.color.system_accent3_50,
+    android.R.color.system_accent3_10,
+    android.R.color.system_accent3_0,
+    // neutral1
+    android.R.color.system_neutral1_1000,
+    android.R.color.system_neutral1_900,
+    android.R.color.system_neutral1_800,
+    android.R.color.system_neutral1_700,
+    android.R.color.system_neutral1_600,
+    android.R.color.system_neutral1_500,
+    android.R.color.system_neutral1_400,
+    android.R.color.system_neutral1_300,
+    android.R.color.system_neutral1_200,
+    android.R.color.system_neutral1_100,
+    android.R.color.system_neutral1_50,
+    android.R.color.system_neutral1_10,
+    android.R.color.system_neutral1_0,
+    // neutral2
+    android.R.color.system_neutral2_1000,
+    android.R.color.system_neutral2_900,
+    android.R.color.system_neutral2_800,
+    android.R.color.system_neutral2_700,
+    android.R.color.system_neutral2_600,
+    android.R.color.system_neutral2_500,
+    android.R.color.system_neutral2_400,
+    android.R.color.system_neutral2_300,
+    android.R.color.system_neutral2_200,
+    android.R.color.system_neutral2_100,
+    android.R.color.system_neutral2_50,
+    android.R.color.system_neutral2_10,
+    android.R.color.system_neutral2_0,
+)
+
+private fun systemPaletteColors(context: Context): IntArray? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    return runCatching {
+        val resources = context.resources
+        IntArray(SYSTEM_PALETTE_IDS.size) { index ->
+            resources.getColor(SYSTEM_PALETTE_IDS[index], context.theme)
+        }
+    }.getOrNull()
+}
+
+/**
+ * 按 piliruao 的做法，从 Android 系统核心色板重建 tonalSpot 动态配色。
+ * 之前拿 Compose 算好的角色色再改，会丢掉核心色板的原始色度，也和参考应用不一致。
+ */
+private fun dynamicCoreScheme(context: Context, dark: Boolean): ColorScheme? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+    val colors = systemPaletteColors(context) ?: return null
+    if (colors.size < 65) return null
+    val specs = List(5) { index ->
+        paletteSpec(colors.copyOfRange(index * 13, index * 13 + 13))
+    }
+    val palettes = specs.map { TonalPalette.fromHueAndChroma(it.hue, it.chroma) }
+    val scheme = DynamicScheme(
+        sourceColorHct = Hct.fromInt(specs[0].keyColor),
+        variant = Variant.TONAL_SPOT,
+        isDark = dark,
+        contrastLevel = 0.0,
+        primaryPalette = palettes[0],
+        secondaryPalette = palettes[1],
+        tertiaryPalette = palettes[2],
+        neutralPalette = palettes[3],
+        neutralVariantPalette = palettes[4],
+    )
+    return schemeToColorScheme(scheme, dark)
+}
+
 /** 动态取色也统一到 piliruao 的 legacy 表面色档位（10 / 99）。 */
 private fun withLegacySurface(base: ColorScheme, dark: Boolean): ColorScheme {
     val hct = Hct.fromInt(base.surface.toArgb())
@@ -215,10 +364,12 @@ fun LyricPatchTheme(
 ) {
     val context = LocalContext.current
     val scheme = if (dynamicColorActive()) {
-        // 参考 piliruao：动态取色直接使用壁纸生成的 Material You 配色，
-        // 不再用 HSL 二次改色；色彩风格 / 标准只在关闭动态取色时生效。
-        val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        withLegacySurface(base, dark)
+        // 与 piliruao 一致：从系统核心色板重建 tonalSpot 方案。
+        // 读不到系统色板（老系统 / 特殊 ROM）时才退回系统现成的动态配色。
+        dynamicCoreScheme(context, dark) ?: run {
+            val base = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            withLegacySurface(base, dark)
+        }
     } else {
         seededScheme(UiPrefs.accent, UiPrefs.colorStyle, UiPrefs.colorSpec, dark)
     }

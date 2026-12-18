@@ -385,8 +385,8 @@ private fun AnimListPage(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(
-                        start = 36.dp,
-                        end = 36.dp,
+                        start = 16.dp,
+                        end = 16.dp,
                         top = 8.dp,
                         bottom = 10.dp,
                     ),
@@ -401,7 +401,7 @@ private fun AnimListPage(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 32.dp),
+                                .padding(horizontal = 16.dp, vertical = 32.dp),
                         )
                     }
                 } else {
@@ -414,7 +414,7 @@ private fun AnimListPage(
                                         Row(
                                             Modifier.fillMaxWidth()
                                                 .bouncyClick { onEdit(anim) }
-                                                .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Column(Modifier.weight(1f)) {

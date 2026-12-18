@@ -50,7 +50,7 @@ fun ValueRow(
     Row(
         modifier = Modifier.fillMaxWidth()
             .bouncyClick(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(leading)

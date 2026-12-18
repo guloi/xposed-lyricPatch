@@ -102,7 +102,7 @@ fun SliderRow(
     val min = range.start.roundToInt()
     val max = range.endInclusive.roundToInt()
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingIcon(leading)
             Spacer(Modifier.width(14.dp))

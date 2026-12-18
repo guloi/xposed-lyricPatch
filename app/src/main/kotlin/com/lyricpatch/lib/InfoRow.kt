@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 fun InfoRow(title: String, value: String, icon: ImageVector? = null) {
     val leading = icon ?: settingIcon(title)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.Top,
     ) {
         SettingIcon(leading, Modifier.padding(top = 2.dp))

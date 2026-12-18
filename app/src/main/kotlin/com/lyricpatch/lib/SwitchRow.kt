@@ -90,7 +90,7 @@ fun SwitchRow(
                 interactionSource = rowInteraction,
                 indication = LocalIndication.current,
             ) { onCheckedChange(!checked) }
-            .padding(horizontal = 20.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(

@@ -39,11 +39,11 @@ fun SettingsIndexPage(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(top = 18.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) {
                 Text(
                     "设置",
                     style = MaterialTheme.typography.headlineMedium,

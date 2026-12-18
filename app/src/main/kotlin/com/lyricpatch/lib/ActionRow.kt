@@ -36,7 +36,7 @@ fun ActionRow(
     }
     Row(
         modifier = Modifier.fillMaxWidth().bouncyClick(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingIcon(icon, tint = tint, size = 22.dp)
