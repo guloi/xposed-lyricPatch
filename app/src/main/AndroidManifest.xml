@@ -70,5 +70,14 @@
             android:parentActivityName=".ui.SettingsActivity"
             android:theme="@style/Theme.LyricPatch" />
 
+        <!-- 动画编辑器：自定义行动画的列表、编辑、叠加和 JSON -->
+        <activity
+            android:name=".ui.CustomAnimsActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName=".ui.SettingsActivity"
+            android:theme="@style/Theme.LyricPatch"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
+
     </application>
 </manifest>

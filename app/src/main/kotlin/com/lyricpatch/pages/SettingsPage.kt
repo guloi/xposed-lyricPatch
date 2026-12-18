@@ -34,6 +34,7 @@ import com.lyricpatch.lib.*
 import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.ui.CustomAnimsActivity
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.list.LOG_LEVELS
 import com.lyricpatch.lib.list.LYRIC_BG_OPTIONS
@@ -841,10 +842,10 @@ private fun FontSection(grid: Boolean, pickFont: () -> Unit) {
 
 @Composable
 private fun LyricAnimSection(grid: Boolean) {
+    val context = LocalContext.current
     var pickLine by remember { mutableStateOf(false) }
     var pickHighlight by remember { mutableStateOf(false) }
     var customHighlightOpen by remember { mutableStateOf(false) }
-    var customOpen by remember { mutableStateOf(false) }
     var stackOpen by remember { mutableStateOf(false) }
     var pickColor1 by remember { mutableStateOf(false) }
     var pickColor2 by remember { mutableStateOf(false) }
@@ -875,7 +876,7 @@ private fun LyricAnimSection(grid: Boolean) {
         title = "自定义动画",
         subtitle = if (customAnims.isEmpty()) "可以自己调位移、缩放、透明度、旋转" else "${customAnims.size} 条自定义动画",
         value = "编辑",
-        onClick = { customOpen = true },
+        onClick = { CustomAnimsActivity.start(context) },
     )
     RowDivider()
     ValueRow(
@@ -995,9 +996,6 @@ private fun LyricAnimSection(grid: Boolean) {
             onDismiss = { pickLine = false },
             onSelect = { ConfigSession.set(ConfKeys.LYRIC_LINE_ANIM, it) },
         )
-    }
-    if (customOpen) {
-        CustomAnimsDialog(onDismiss = { customOpen = false })
     }
     if (stackOpen) {
         StackAnimDialog(

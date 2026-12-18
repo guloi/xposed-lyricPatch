@@ -424,6 +424,7 @@ fun StackEditorPage(
     onEdit: (CustomAnim) -> Unit,
     onBack: () -> Unit,
     onApply: () -> Unit,
+    showTitle: Boolean = true,
 ) {
     val layers = selected.mapNotNull { id -> anims.firstOrNull { it.id == id } }
     var playing by remember { mutableStateOf(true) }
@@ -453,7 +454,9 @@ fun StackEditorPage(
     }
 
     Column(Modifier.fillMaxWidth()) {
-        Text("叠加动画", style = MaterialTheme.typography.titleLarge)
+        if (showTitle) {
+            Text("叠加动画", style = MaterialTheme.typography.titleLarge)
+        }
         Text(
             "勾选多条一起播：每条按自己的延迟 + 时长播放，位移 / 旋转相加，缩放 / 透明度相乘，总时长取最晚结束的一层。",
             style = MaterialTheme.typography.bodySmall,
@@ -723,4 +726,3 @@ private fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: Fl
         }
     }
 }
-
