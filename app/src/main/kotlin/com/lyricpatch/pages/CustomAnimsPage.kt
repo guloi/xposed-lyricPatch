@@ -432,12 +432,9 @@ private fun AnimListPage(
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
-                                            Text(
-                                                "编辑",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            )
+                                            BouncyTextButton(
+                                                onClick = { onEdit(anim) },
+                                            ) { Text("编辑") }
                                             BouncyTextButton(
                                                 onClick = { onDelete(anim) },
                                             ) { Text("删除") }

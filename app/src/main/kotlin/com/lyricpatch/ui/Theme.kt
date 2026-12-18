@@ -3,7 +3,6 @@ package com.lyricpatch.ui
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,7 +38,6 @@ import com.lyricpatch.lib.color.ColorSpec
 import com.lyricpatch.lib.color.ColorStyle
 import com.lyricpatch.lib.DialogScrimOverlay
 import com.lyricpatch.lib.LocalTouchDebug
-import com.lyricpatch.lib.NoRippleIndication
 import com.lyricpatch.lib.color.accentColor
 
 /**
@@ -380,10 +378,7 @@ fun LyricPatchTheme(
         typography = ExpressiveTypography,
         shapes = ExpressiveShapes,
     ) {
-        CompositionLocalProvider(
-            LocalIndication provides NoRippleIndication,
-            LocalTouchDebug provides UiPrefs.touchDebug,
-        ) {
+        CompositionLocalProvider(LocalTouchDebug provides UiPrefs.touchDebug) {
             // 页面内容 + 全局弹窗遮罩：遮罩放在 Activity 这一层，
             // 才能连状态栏那一条一起压暗（弹窗窗口会被系统栏挤在下面）
             Box(Modifier.fillMaxSize()) {

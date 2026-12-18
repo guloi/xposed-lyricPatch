@@ -2,6 +2,7 @@ package com.lyricpatch.lib
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -87,7 +88,7 @@ fun SwitchRow(
             }
             .clickable(
                 interactionSource = rowInteraction,
-                indication = null,
+                indication = LocalIndication.current,
             ) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,

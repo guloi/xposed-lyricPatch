@@ -130,7 +130,8 @@ private fun AccentSwatch(
                 scaleX = pop
                 scaleY = pop
             }
-            .bouncyClick(onClick = onClick),
+            // 色块选中已有勾选/缩放动画，不要灰色 ripple 方块
+            .bouncyClick(noRipple = true, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
