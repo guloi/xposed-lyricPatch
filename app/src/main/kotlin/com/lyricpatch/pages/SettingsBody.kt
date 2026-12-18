@@ -498,7 +498,7 @@ internal fun SettingsBody(
                             )
                             if (UiPrefs.updateCheck) {
                                 BouncyTextButton(onClick = { actions.checkUpdate() }) {
-                                    Text(actions.updateText, style = MaterialTheme.typography.labelMedium)
+                                    Text(updateText, style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
