@@ -1,7 +1,6 @@
 package com.lyricpatch.ui
 
 import android.content.Context
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,9 +59,8 @@ private fun materialScheme(
     }
 }
 
-/** 动态取色实际生效的条件：用户开启 + Android 12 及以上 */
-fun dynamicColorActive(): Boolean =
-    UiPrefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+/** 动态取色实际生效的条件：minSdk 37 下只看用户开关 */
+fun dynamicColorActive(): Boolean = UiPrefs.dynamicColor
 
 private fun schemeToColorScheme(scheme: DynamicScheme, dark: Boolean): ColorScheme {
     val colors = MaterialDynamicColors()
@@ -274,7 +272,6 @@ private val SYSTEM_PALETTE_IDS = intArrayOf(
 )
 
 private fun systemPaletteColors(context: Context): IntArray? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     return runCatching {
         val resources = context.resources
         IntArray(SYSTEM_PALETTE_IDS.size) { index ->
@@ -288,7 +285,6 @@ private fun systemPaletteColors(context: Context): IntArray? {
  * 之前拿 Compose 算好的角色色再改，会丢掉核心色板的原始色度，也和参考应用不一致。
  */
 private fun dynamicCoreScheme(context: Context, dark: Boolean): ColorScheme? {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val colors = systemPaletteColors(context) ?: return null
     if (colors.size < 65) return null
     val specs = List(5) { index ->

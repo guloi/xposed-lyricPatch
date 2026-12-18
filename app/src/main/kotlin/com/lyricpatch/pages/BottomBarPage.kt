@@ -42,11 +42,7 @@ fun BottomBarPage(onBack: () -> Unit) {
             SettingsSection("配色") {
                 SwitchRow(
                     title = "莫奈取色",
-                    subtitle = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        "使用壁纸生成的 Material You 配色"
-                    } else {
-                        "Android 12 以下不可用，将使用下面的种子色"
-                    },
+                    subtitle = "使用壁纸生成的 Material You 配色",
                     checked = UiPrefs.dynamicColor,
                     onCheckedChange = { UiPrefs.updateDynamicColor(it) },
                 )

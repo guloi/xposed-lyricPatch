@@ -2,7 +2,6 @@ package com.lyricpatch.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,7 +40,6 @@ class HomeActivity : ComponentActivity() {
 
     /** 崩溃保护要发通知，Android 13+ 得先要权限；拒绝也不影响崩溃日志和总开关 */
     private fun askNotificationPermission() {
-        if (Build.VERSION.SDK_INT < 33) return
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             == PackageManager.PERMISSION_GRANTED
         ) {

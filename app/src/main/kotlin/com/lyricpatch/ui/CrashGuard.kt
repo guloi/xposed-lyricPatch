@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.lyricpatch.R
@@ -86,18 +85,16 @@ class CrashGuardReceiver : BroadcastReceiver() {
 
     private fun notifyCrash(context: Context, stack: String) {
         runCatching {
-            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+            if (ContextCompat.checkSelfPermission(
                     context, Manifest.permission.POST_NOTIFICATIONS,
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 return
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "崩溃保护", NotificationManager.IMPORTANCE_HIGH),
-                )
-            }
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, "崩溃保护", NotificationManager.IMPORTANCE_HIGH),
+            )
             val open = Intent(context, HomeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val pending = PendingIntent.getActivity(

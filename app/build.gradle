@@ -46,7 +46,7 @@ android {
 
     defaultConfig {
         applicationId "com.lyricpatch"
-        minSdk 29
+        minSdk 37
         targetSdk 37
         versionCode appVersionCode
         versionName appVersionName
