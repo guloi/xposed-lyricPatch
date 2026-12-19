@@ -114,6 +114,7 @@ public final class Script {
     private static final ThreadLocal<Integer> sErrorLine = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<String> sErrorReason = ThreadLocal.withInitial(() -> "");
     private static final ThreadLocal<Integer> sErrorColumn = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> sErrorColumnEnd = ThreadLocal.withInitial(() -> 0);
 
     public static final class Plan {
         private final List<Line> lines;
@@ -342,6 +343,7 @@ public final class Script {
         sErrorLine.set(0);
         sErrorReason.set("");
         sErrorColumn.set(0);
+        sErrorColumnEnd.set(0);
         if (code == null || code.trim().isEmpty()) return fail(1, "脚本为空");
         if (code.length() > MAX_CODE_LEN) return fail(1, "脚本总长度超过 " + MAX_CODE_LEN + " 字符");
         code = stripComments(code);
@@ -409,6 +411,7 @@ public final class Script {
         sErrorLine.set(0);
         sErrorReason.set("");
         sErrorColumn.set(0);
+        sErrorColumnEnd.set(0);
         return new Plan(lines);
     }
 
@@ -471,18 +474,27 @@ public final class Script {
     public static final class Issue {
         public final int line;
         public final int column;
+        public final int endColumn;
         public final String reason;
 
-        Issue(int line, int column, String reason) {
+        Issue(int line, int column, int endColumn, String reason) {
             this.line = line;
             this.column = column;
+            this.endColumn = endColumn;
             this.reason = reason;
         }
     }
 
     private static void addIssue(List<Issue> out, SourceLine source, int localColumn, String reason) {
+        int localEnd = localColumn == -1 ? -1 : source.text.length();
+        addIssue(out, source, localColumn, localEnd, reason);
+    }
+
+    private static void addIssue(List<Issue> out, SourceLine source, int localColumn,
+                                 int localEnd, String reason) {
         int column = localColumn > 0 ? source.column + localColumn - 1 : localColumn;
-        out.add(new Issue(source.line, column, reason));
+        int end = localEnd > 0 ? source.column + localEnd - 1 : localEnd;
+        out.add(new Issue(source.line, column, end, reason));
     }
 
     /**
@@ -493,7 +505,7 @@ public final class Script {
         List<Issue> out = new ArrayList<>();
         if (code == null || code.trim().isEmpty()) return out;
         if (code.length() > MAX_CODE_LEN) {
-            out.add(new Issue(1, 0, "脚本总长度超过 " + MAX_CODE_LEN + " 字符"));
+            out.add(new Issue(1, 0, 0, "脚本总长度超过 " + MAX_CODE_LEN + " 字符"));
             return out;
         }
         code = stripComments(code);
@@ -527,7 +539,9 @@ public final class Script {
                 } else {
                     String error = addAssignment(dummy, clause.rest, null);
                     if (error != null) {
-                        addIssue(out, source, sErrorColumn.get(), error);
+                        int end = sErrorColumnEnd.get();
+                        addIssue(out, source, sErrorColumn.get(),
+                                end > 0 ? end : source.text.length(), error);
                     } else {
                         anyAssignment = true;
                     }
@@ -581,16 +595,18 @@ public final class Script {
             }
             String error = addAssignment(dummy, line, null);
             if (error != null) {
-                addIssue(out, source, sErrorColumn.get(), error);
+                int end = sErrorColumnEnd.get();
+                addIssue(out, source, sErrorColumn.get(),
+                        end > 0 ? end : source.text.length(), error);
             } else {
                 anyAssignment = true;
             }
         }
         if (!blocks.isEmpty()) {
-            out.add(new Issue(blocks.get(0).line, -1, "if 块没有闭合（缺少 }）"));
+            out.add(new Issue(blocks.get(0).line, -1, -1, "if 块没有闭合（缺少 }）"));
         }
         if (!anyAssignment && out.isEmpty()) {
-            out.add(new Issue(1, 1, "脚本里没有任何赋值语句"));
+            out.add(new Issue(1, 1, 1, "脚本里没有任何赋值语句"));
         }
         out.sort((a, b) -> a.line != b.line ? Integer.compare(a.line, b.line)
                 : Integer.compare(a.column, b.column));
@@ -745,30 +761,36 @@ public final class Script {
     /** 成功返回 null；失败返回原因，并记录大致字符列。 */
     private static String addAssignment(List<Line> lines, String text, Fn guard) {
         sErrorColumn.set(0);
+        sErrorColumnEnd.set(0);
         String line = text.trim();
         if (line.startsWith("let ")) line = line.substring(4).trim();
         int eq = line.indexOf('=');
         if (eq <= 0) {
             sErrorColumn.set(1);
+            sErrorColumnEnd.set(Math.max(1, line.length()));
             return "语句缺少 = 赋值";
         }
         if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') {
             sErrorColumn.set(eq + 1);
+            sErrorColumnEnd.set(line.length());
             return "== 是比较运算符，不能直接赋值；条件请写在 if 里";
         }
         char prev = line.charAt(eq - 1);
         if (prev == '>' || prev == '<' || prev == '!' || prev == '=') {
             sErrorColumn.set(eq + 1);
+            sErrorColumnEnd.set(line.length());
             return "比较结果不能直接用来赋值；请写在 if 里";
         }
         String name = line.substring(0, eq).trim();
         String expr = line.substring(eq + 1).trim();
         if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
             sErrorColumn.set(1);
+            sErrorColumnEnd.set(Math.max(1, name.length()));
             return "变量名不合法：只能用字母、数字、下划线，且不能以数字开头";
         }
         if (expr.isEmpty()) {
             sErrorColumn.set(eq + 1);
+            sErrorColumnEnd.set(line.length());
             return "= 后面缺少表达式";
         }
         Parser parser = new Parser(expr);
@@ -784,6 +806,7 @@ public final class Script {
             if (exprStart < 0) exprStart = eq + 1;
             int col = exprStart + Math.max(0, parser.errorAt) + 1;
             sErrorColumn.set(col);
+            sErrorColumnEnd.set(line.length());
             return why + "（第 " + col + " 个字符附近）";
         }
         lines.add(new Line(name, fn, guard));

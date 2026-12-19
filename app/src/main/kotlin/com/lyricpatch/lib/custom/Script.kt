@@ -58,12 +58,17 @@ object Script {
         if (code.isBlank()) return emptyList()
         ensure(code)
         if (cachedPlan != null) return emptyList()
-        val issues = CoreScript.check(code).map { Check(it.line, it.reason, it.column) }
+        val issues = CoreScript.check(code).map { Check(it.line, it.reason, it.column, it.endColumn) }
         if (issues.isNotEmpty()) return issues
         return listOf(Check(cachedErrorLine, cachedError, cachedErrorColumn))
     }
 
-    data class Check(val line: Int, val reason: String, val column: Int = 0)
+    data class Check(
+        val line: Int,
+        val reason: String,
+        val column: Int = 0,
+        val endColumn: Int = 0,
+    )
 
     class Plan internal constructor(private val plan: CoreScript.Plan) {
         fun hasBackgroundOutputs(): Boolean = plan.hasBackgroundOutputs()

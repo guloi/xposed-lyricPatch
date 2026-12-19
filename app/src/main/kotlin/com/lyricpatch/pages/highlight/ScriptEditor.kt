@@ -218,13 +218,17 @@ private class CommentTransformation(
                         .let { if (it < 0) rawLine.lastIndex else it }
                     (lineStart + last).coerceIn(lineStart, lineEnd - 1)
                 }
+                var endAt = at + 1
+                if (issue.column > 0 && issue.endColumn > issue.column) {
+                    endAt = (lineStart + issue.endColumn).coerceIn(at + 1, lineEnd)
+                }
                 styled.addStyle(
                     SpanStyle(
                         color = markColor,
                         background = markColor.copy(alpha = 0.18f),
                     ),
                     at,
-                    (at + 1).coerceAtMost(lineEnd),
+                    endAt.coerceAtMost(lineEnd),
                 )
             }
         }
