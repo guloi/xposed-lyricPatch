@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.settings
 
 import android.content.Intent
 import android.net.Uri
@@ -43,6 +43,9 @@ import com.lyricpatch.lib.list.LYRIC_BG_OPTIONS
 import com.lyricpatch.lib.list.LYRIC_LINE_ANIM_OPTIONS
 import com.lyricpatch.lib.list.MACHINE_MODES
 import com.lyricpatch.lib.list.WORD_HIGHLIGHT_OPTIONS
+import com.lyricpatch.pages.dialog.CrashLogDialog
+import com.lyricpatch.pages.dialog.ResetSettingsDialog
+import com.lyricpatch.pages.dialog.UpdateDialog
 import com.lyricpatch.ui.ConfigStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
@@ -51,6 +54,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal data class SettingsPageActions(
+    val pickFont: () -> Unit,
+    val importConfig: () -> Unit,
+    val exportConfig: () -> Unit,
+    val checkUpdate: () -> Unit,
+    val reset: () -> Unit,
+)
+
+internal fun saveLabel(saving: Boolean, savedAt: Long, error: String?): String = when {
+    error != null -> "保存失败：$error"
+    saving -> "正在保存…"
+    savedAt > 0 -> "已自动保存 · " + DateFormat.format("HH:mm:ss", savedAt)
+    else -> ""
+}
 
 /**
  * 模块设置界面。
@@ -98,8 +116,6 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             snackbar.showSnackbar("保存失败：$error")
         }
     }
-
-    val visibleSections = catalog.sections
 
     val version = remember(context) {
         runCatching {
@@ -245,36 +261,12 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     if (showReset) {
-        val resetMotion = rememberDialogMotion { showReset = false }
-        AlertDialog(
-            onDismissRequest = { resetMotion.close() },
-            modifier = resetMotion.modifier,
-            icon = { Icon(Icons.Outlined.Warning, contentDescription = null) },
-            title = {
-                DialogWindowSync(resetMotion)
-                Text("恢复默认设置？")
-            },
-            text = {
-                Text(
-                    "歌词配置会写回默认 JSON，取色、底栏和动画也恢复默认。不能撤销。",
-                )
-            },
-            confirmButton = {
-                BouncyTextButton(
-                    onClick = {
-                        resetMotion.close {
-                            session.reset()
-                            UiPrefs.reset(context)
-                            scope.launch { snackbar.showSnackbar("已恢复默认设置") }
-                        }
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) { Text("恢复默认") }
-            },
-            dismissButton = {
-                BouncyTextButton(onClick = { resetMotion.close() }) { Text("取消") }
+        ResetSettingsDialog(
+            onDismiss = { showReset = false },
+            onConfirm = {
+                session.reset()
+                UiPrefs.reset(context)
+                scope.launch { snackbar.showSnackbar("已恢复默认设置") }
             },
         )
     }
@@ -288,37 +280,12 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     }
 
     // 上次崩过的话，把堆栈弹出来（崩溃时进程已死，只能下次显示）
-    val clipboard = LocalClipboardManager.current
     var crashText by remember { mutableStateOf(CrashLogger.take(context)) }
     if (crashText != null) {
-        val crashMotion = rememberDialogMotion { crashText = null }
-        AlertDialog(
-            onDismissRequest = { crashMotion.close() },
-            modifier = crashMotion.modifier,
-            confirmButton = {
-                BouncyTextButton(onClick = { crashMotion.close() }) { Text("知道了") }
-            },
-            dismissButton = {
-                BouncyTextButton(
-                    onClick = {
-                        crashMotion.close {
-                            clipboard.setText(AnnotatedString(crashText.orEmpty()))
-                        }
-                    },
-                ) { Text("复制") }
-            },
-            title = {
-                DialogWindowSync(crashMotion)
-                Text("上次运行崩溃")
-            },
-            text = {
-                Text(
-                    crashText.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall
-                        .copy(fontFamily = FontFamily.Monospace),
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                )
-            },
+        CrashLogDialog(
+            title = "上次运行崩溃",
+            text = crashText.orEmpty(),
+            onDismiss = { crashText = null },
         )
     }
 
@@ -342,21 +309,28 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             return@Scaffold
         }
 
-            SettingsBody(
-                visibleSections = visibleSections,
+        val actions = SettingsPageActions(
+            pickFont = { fontLauncher.launch(arrayOf("*/*")) },
+            importConfig = { launchImport() },
+            exportConfig = { launchExport() },
+            checkUpdate = { checkUpdate() },
+            reset = { showReset = true },
+        )
+        val contentModifier = Modifier.fillMaxSize().padding(inner)
+        when (catalog.title) {
+            "歌词" -> LyricsSettingsPage(session, contentModifier)
+            "显示" -> DisplaySettingsPage(session, actions.pickFont, contentModifier)
+            "动画" -> AnimationSettingsPage(contentModifier)
+            "应用" -> AppFilterSettingsPage(session, contentModifier)
+            "模块" -> ModuleSettingsPage(
                 session = session,
-                isModuleCategory = catalog.title == "模块",
+                actions = actions,
                 version = version,
                 currentCode = currentCode,
                 updateText = updateText,
-                actions = SettingsPageActions(
-                    pickFont = { fontLauncher.launch(arrayOf("*/*")) },
-                    importConfig = { launchImport() },
-                    exportConfig = { launchExport() },
-                    checkUpdate = { checkUpdate() },
-                    reset = { showReset = true },
-                ),
-                contentModifier = Modifier.fillMaxSize().padding(inner),
+                contentModifier = contentModifier,
             )
+            else -> AllSettingsPage(session, actions, contentModifier)
+        }
     }
 }

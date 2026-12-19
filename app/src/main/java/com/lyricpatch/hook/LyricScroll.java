@@ -3,6 +3,7 @@ package com.lyricpatch.hook;
 import com.lyricpatch.core.Conf;
 import com.lyricpatch.core.Logs;
 
+import android.graphics.Paint;
 import android.os.SystemClock;
 import com.lyricpatch.lib.ConfKeys;
 import android.view.View;
@@ -33,10 +34,9 @@ import java.util.WeakHashMap;
  * 这里不碰 ROM 的任何绘制代码，只在 onDraw 外面套一层 canvas.translate(dx, 0)：
  * ① 画出来的「底字 + 高亮前缀」整体跟着 dx 平移；ROM 内部的 clipRect 是在
  * 平移之后的坐标系里执行的，所以高亮被视口裁得刚刚好，观感和原生跑马灯一致。
- * dx 的节奏由 word_scroll_* 决定：先等 word_scroll_delay（默认 500ms）；
- * 跟随模式（word_scroll_follow）下再静止到 word_scroll_start_pct 指定的时机
- * （0 表示按「一屏能装下多少」自动算），然后把剩下路程铺满到句尾；
- * word_scroll_speed > 0 时会改成固定 px/10ms。
+ * dx 的节奏由 word_scroll_* 决定：先等 word_scroll_delay（默认 500ms）。
+ * 跟随模式默认按当前播放位置算已唱宽度，直接跟着高亮滚；手动定速或关闭跟随时，
+ * 才退回按行时长把剩余路程铺满。
  * 滚动期间自己 postInvalidateDelayed 维持帧率（ROM 只每 250ms 才刷一次）。
  */
 public final class LyricScroll {
@@ -57,6 +57,7 @@ public final class LyricScroll {
     /** Word 的时间字段，第一次用到才解 */
     private static Field sWordBegin;
     private static Field sWordEnd;
+    private static Field sWordText;
     private static boolean sWordResolved;
 
     private static long sConfAt;
@@ -134,6 +135,9 @@ public final class LyricScroll {
         }
 
         long now = SystemClock.uptimeMillis();
+        Object posObj = read(sWordPos, view);
+        long pos = posObj instanceof Long ? (Long) posObj : -1L;
+        long first = firstBeginMs(words);
         State st;
         synchronized (STATES) {
             st = STATES.get(view);
@@ -143,10 +147,7 @@ public final class LyricScroll {
                 st.text = text;
                 // 从半路 seek 进来时别再从头滚一遍：把已经唱过的那段先补进 startAt
                 long already = 0L;
-                Object posObj = read(sWordPos, view);
-                long pos = posObj instanceof Long ? (Long) posObj : 0L;
-                long first = firstBeginMs(words);
-                if (pos > 0 && first > 0) already = Math.max(0L, pos - first);
+                if (pos >= 0 && first >= 0) already = Math.max(0L, pos - first);
                 st.startAt = now - already;
                 STATES.put(view, st);
                 if (Logs.isDebug() && Logs.allow("scroll-line:" + text, 1000L)) {
@@ -160,9 +161,32 @@ public final class LyricScroll {
         float maxScroll = textWidth - width;
         long span = spanMs(words);
 
-        // 跟随模式：先让整行定住，等「已唱位置」快贴到右边再开始挪。
-        // 一屏能装下整行的多少，就是能定住多大比例 —— 正好在字要出屏时才动，
-        // 所以大部分时间是静的，不会从行首一直滚到尾。
+        Object rtlObj = read(sRtl, view);
+        boolean rtl = rtlObj instanceof Boolean && (Boolean) rtlObj;
+
+        // 还没到起播时间（默认 500ms）：这一帧不动，只在那一下把自己叫醒，
+        // 省的为了一个静止画面跑 100fps
+        long remaining = st.startAt + sConfDelay - now;
+        if (remaining > 0) return new Scroll(0f, false, remaining);
+
+        long elapsed = -remaining;
+
+        // 跟随模式默认按「当前歌曲位置」直接算已唱宽度：
+        // 这样暂停/seek 不会让墙钟和播放位置漂移，高亮也不会跑到屏幕外才滚。
+        if (sConfFollow && sConfSpeed <= 0 && pos >= 0 && first >= 0) {
+            float highlight = highlightedWidth(view, words, textWidth, pos, first, span);
+            if (sConfStartPct > 0
+                    && highlight < textWidth * (sConfStartPct / 100f)) {
+                return new Scroll(0f, false, FRAME_MS);
+            }
+            float progress = Math.max(0f, Math.min(maxScroll, highlight - width));
+            boolean done = progress >= maxScroll - 0.001f;
+            if (done) progress = maxScroll;
+            return new Scroll(Math.round(rtl ? progress : -progress), done,
+                    done ? 0L : FRAME_MS);
+        }
+
+        // 非跟随 / 手动定速：沿用原来的时间轴，先定住再按剩余时长铺满。
         long holdMs = 0L;
         if (sConfFollow) {
             float hold;
@@ -180,12 +204,6 @@ public final class LyricScroll {
             holdMs = (long) (span * hold);
         }
 
-        // 还没到起播时间（默认 500ms）：这一帧不动，只在那一下把自己叫醒，
-        // 省的为了一个静止画面跑 100fps
-        long remaining = st.startAt + sConfDelay - now;
-        if (remaining > 0) return new Scroll(0f, false, remaining);
-
-        long elapsed = -remaining;
         if (elapsed < holdMs) {
             // 静止阶段：等 hold 结束那一刻再叫醒自己
             return new Scroll(0f, false, Math.max(1L, holdMs - elapsed));
@@ -204,9 +222,6 @@ public final class LyricScroll {
         }
         boolean done = progress >= maxScroll;
         if (done) progress = maxScroll;
-
-        Object rtlObj = read(sRtl, view);
-        boolean rtl = rtlObj instanceof Boolean && (Boolean) rtlObj;
 
         // RTL 文本是右对齐画的，要往右滚才能露出句尾（和 ROM 跑马灯同方向）
         return new Scroll(Math.round(rtl ? progress : -progress), done, done ? 0L : FRAME_MS);
@@ -310,11 +325,73 @@ public final class LyricScroll {
         return -1L;
     }
 
+    /**
+     * 当前已唱宽度。按词文本测量再等比缩放到 mTextWidth，和 ROM 的染色范围对得上；
+     * 词对象没文本字段时退回按播放进度比例估算。
+     */
+    private static float highlightedWidth(View view, Object words, float textWidth,
+                                          long pos, long first, long span) {
+        if (view instanceof TextView) {
+            try {
+                Paint paint = ((TextView) view).getPaint();
+                List<?> list = (List<?>) words;
+                float total = 0f;
+                float sung = 0f;
+                for (int i = 0; i < list.size(); i++) {
+                    Object word = list.get(i);
+                    resolveWord(word);
+                    String text = wordText(word);
+                    long begin = asLong(read(sWordBegin, word), -1L);
+                    if (text == null || begin < 0) {
+                        return proportionalHighlight(textWidth, pos, first, span);
+                    }
+                    float w = paint.measureText(text);
+                    total += w;
+                    if (begin <= pos) sung += w;
+                }
+                if (total > 0f) {
+                    return Math.min(textWidth, textWidth * (sung / total));
+                }
+            } catch (Throwable ignored) {
+                // 测量失败就退回按进度比例
+            }
+        }
+        return proportionalHighlight(textWidth, pos, first, span);
+    }
+
+    private static float proportionalHighlight(float textWidth, long pos, long first, long span) {
+        if (span <= 0L || first < 0L || pos <= first) return 0f;
+        float fraction = (pos - first) / (float) span;
+        return textWidth * Math.max(0f, Math.min(1f, fraction));
+    }
+
     private static void resolveWord(Object word) {
         if (sWordResolved || word == null) return;
         sWordResolved = true;
         sWordBegin = find(word.getClass(), "beginMs");
+        if (sWordBegin == null) sWordBegin = find(word.getClass(), "begin");
         sWordEnd = find(word.getClass(), "endMs");
+        if (sWordEnd == null) sWordEnd = find(word.getClass(), "end");
+        for (Field field : word.getClass().getDeclaredFields()) {
+            try {
+                field.setAccessible(true);
+            } catch (Throwable ignored) {
+                continue;
+            }
+            if (field.getType() == String.class && sWordText == null) {
+                sWordText = field;
+            }
+        }
+    }
+
+    private static String wordText(Object word) {
+        if (sWordText == null || word == null) return null;
+        try {
+            Object value = sWordText.get(word);
+            return value instanceof String ? (String) value : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static long asLong(Object v, long def) {

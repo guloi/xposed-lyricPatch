@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.home
 
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility

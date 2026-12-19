@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.anim
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

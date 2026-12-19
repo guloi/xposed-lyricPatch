@@ -1,7 +1,8 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.anim
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -58,6 +59,7 @@ import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Expr
+import com.lyricpatch.pages.common.EasingCurveView
 import kotlin.math.roundToInt
 import org.json.JSONObject
 
@@ -415,32 +417,40 @@ fun AnimEditorPage(
                                         }
                                     }
                                 }
-                                exprs.forEachIndexed { index, expr ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        OutlinedTextField(
-                                            value = expr,
-                                            onValueChange = { value ->
-                                                exprs = exprs.toMutableList().also { it[index] = value }
-                                            },
-                                            label = { Text("第 ${index + 1} 条") },
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                                        )
-                                        if (exprs.size > 1) {
-                                            BouncyIconButton(
-                                                onClick = {
-                                                    exprs = exprs.filterIndexed { i, _ -> i != index }
+                                Column(Modifier.animateContentSize(animationSpec = bouncy())) {
+                                    exprs.forEachIndexed { index, expr ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            OutlinedTextField(
+                                                value = expr,
+                                                onValueChange = { value ->
+                                                    exprs = exprs.toMutableList().also { it[index] = value }
                                                 },
-                                            ) {
-                                                Icon(Icons.Outlined.Close, contentDescription = "删除这条")
+                                                label = { Text("第 ${index + 1} 条") },
+                                                singleLine = true,
+                                                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                            )
+                                            if (exprs.size > 1) {
+                                                BouncyIconButton(
+                                                    onClick = {
+                                                        exprs = exprs.filterIndexed { i, _ -> i != index }
+                                                    },
+                                                ) {
+                                                    Icon(Icons.Outlined.Close, contentDescription = "删除这条")
+                                                }
                                             }
                                         }
                                     }
                                 }
                                 BouncyTextButton(onClick = { exprs = exprs + "t" }) { Text("加一条") }
                                 val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-                                if (bad.isNotEmpty()) {
+                                AnimatedVisibility(
+                                    visible = bad.isNotEmpty(),
+                                    enter = expandVertically(animationSpec = bouncyExpand()) +
+                                        fadeIn(animationSpec = bouncyExpand()),
+                                    exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                                        fadeOut(animationSpec = bouncyExpand()),
+                                ) {
                                     Text(
                                         "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
                                         style = MaterialTheme.typography.bodySmall,

@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
-import com.lyricpatch.pages.CustomHighlightPage
+import com.lyricpatch.pages.highlight.CustomHighlightPage
 
 /** 自定义逐字高亮的独立编辑页面 */
 class CustomHighlightActivity : ComponentActivity() {

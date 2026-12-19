@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
-import com.lyricpatch.pages.CustomAnimsPage
+import com.lyricpatch.pages.anim.CustomAnimsPage
 
 /** 动画编辑器独立页面：列表、编辑、叠加和 JSON 都在 [CustomAnimsPage] 里 */
 class CustomAnimsActivity : ComponentActivity() {

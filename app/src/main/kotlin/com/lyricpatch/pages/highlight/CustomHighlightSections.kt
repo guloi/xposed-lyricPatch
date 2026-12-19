@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.highlight
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -43,6 +43,7 @@ import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Expr
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.pages.common.EasingCurveView
 import java.util.Locale
 import org.json.JSONArray
 

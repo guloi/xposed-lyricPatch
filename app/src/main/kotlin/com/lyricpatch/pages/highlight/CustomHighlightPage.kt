@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.highlight
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,7 +60,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.BouncyTextButton
-import com.lyricpatch.lib.ColorPickerDialog
+import com.lyricpatch.pages.dialog.ColorPickerDialog
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
 import com.lyricpatch.lib.RowDivider

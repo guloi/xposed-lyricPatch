@@ -54,6 +54,8 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.lyricpatch.pages.dialog.MotionDialog
+import com.lyricpatch.pages.dialog.NumberInputDialog
 
 /** 带右侧数值气泡的滑杆行；点数值气泡可以直接输入精确值 */
 @Composable
@@ -149,87 +151,6 @@ fun SliderRow(
             onDismiss = { editing = false },
             onConfirm = onChange,
         )
-    }
-}
-
-/** 滑杆的精确值输入框：限制在滑杆范围里，避免滑块显示被夹住 */
-@Composable
-private fun NumberInputDialog(
-    title: String,
-    subtitle: String?,
-    initial: Int,
-    min: Int,
-    max: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit,
-) {
-    var text by remember {
-        mutableStateOf(
-            TextFieldValue(
-                text = initial.toString(),
-                selection = TextRange(0, initial.toString().length),
-            )
-        )
-    }
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-    val parsed = text.text.trim().toIntOrNull()
-    val valid = parsed != null && parsed in min..max
-
-    val motion = rememberDialogMotion(onDismiss)
-    MotionDialog(motion = motion, onDismissRequest = { motion.close() }) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth().touchDebug().focusRequester(focusRequester)
-                .bouncyTextField(),
-            singleLine = true,
-            isError = text.text.isNotBlank() && !valid,
-            shape = MaterialTheme.shapes.medium,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (min < 0) KeyboardType.Text else KeyboardType.Number,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    parsed?.takeIf { it in min..max }?.let { value ->
-                        motion.close { onConfirm(value) }
-                    }
-                },
-            ),
-            supportingText = {
-                Text(
-                    if (valid) "范围 $min–$max" else "请输入 $min–$max 之间的整数",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            },
-        )
-        if (!subtitle.isNullOrBlank()) {
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BouncyTextButton(onClick = { motion.close() }) { Text("取消") }
-            Spacer(Modifier.width(8.dp))
-            BouncyTextButton(
-                enabled = valid,
-                onClick = {
-                    parsed?.let { value -> motion.close { onConfirm(value) } }
-                },
-            ) { Text("确定") }
-        }
     }
 }
 

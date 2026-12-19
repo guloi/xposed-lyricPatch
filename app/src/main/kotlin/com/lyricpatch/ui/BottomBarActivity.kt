@@ -7,7 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
-import com.lyricpatch.pages.BottomBarPage
+import com.lyricpatch.pages.settings.BottomBarPage
 
 /** 底边栏设置页容器；内容在 pages/BottomBarPage.kt */
 class BottomBarActivity : ComponentActivity() {

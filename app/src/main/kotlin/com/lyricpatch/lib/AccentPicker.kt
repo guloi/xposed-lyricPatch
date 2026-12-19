@@ -44,6 +44,7 @@ import com.lyricpatch.lib.color.accentColor
 import com.lyricpatch.lib.list.ACCENT_COLORS
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.seedSwatch
+import com.lyricpatch.pages.dialog.ColorPickerDialog
 
 /**
  * 取色面板，参考 piliruao 的做法：

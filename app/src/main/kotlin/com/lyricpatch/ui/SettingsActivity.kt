@@ -7,7 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
-import com.lyricpatch.pages.SettingsPage
+import com.lyricpatch.pages.settings.SettingsPage
 
 /** 分类设置详情页：由设置入口页带着分类名启动 */
 class SettingsActivity : ComponentActivity() {

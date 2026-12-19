@@ -1,5 +1,6 @@
-package com.lyricpatch.lib
+package com.lyricpatch.pages.dialog
 
+import com.lyricpatch.lib.*
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures

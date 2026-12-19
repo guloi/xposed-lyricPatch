@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.common
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -9,7 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
 import com.lyricpatch.lib.debug.CrashLogger
-import com.lyricpatch.pages.MainPage
+import com.lyricpatch.pages.home.MainPage
 
 /**
  * App 主界面容器：底部导航在 [MainPage] 里，首页与设置分类共用这一个 Activity。

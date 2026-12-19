@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.settings
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +20,7 @@ import com.lyricpatch.lib.list.COLOR_SPEC_OPTIONS
 import com.lyricpatch.lib.list.COLOR_STYLE_OPTIONS
 import com.lyricpatch.ui.dynamicColorActive
 import com.lyricpatch.ui.UiPrefs
+import com.lyricpatch.pages.dialog.ChoiceDialog
 
 /** 底边栏设置：外观、底栏样式和动画 */
 @Composable

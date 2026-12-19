@@ -1,5 +1,6 @@
-package com.lyricpatch.lib
+package com.lyricpatch.pages.dialog
 
+import com.lyricpatch.lib.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.animateScrollBy

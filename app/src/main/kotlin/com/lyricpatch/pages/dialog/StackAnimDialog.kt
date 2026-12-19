@@ -1,5 +1,6 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.dialog
 
+import com.lyricpatch.lib.*
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +17,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
-import com.lyricpatch.lib.MotionDialog
+import com.lyricpatch.pages.dialog.MotionDialog
 import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.rememberDialogMotion

@@ -1,4 +1,4 @@
-package com.lyricpatch.pages
+package com.lyricpatch.pages.home
 
 import android.app.ActivityOptions
 import android.content.BroadcastReceiver
@@ -50,6 +50,9 @@ import com.lyricpatch.ui.SettingsActivity
 import com.lyricpatch.ui.SystemUiCrashStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
+import com.lyricpatch.pages.settings.SettingsIndexPage
+import com.lyricpatch.pages.dialog.UpdateDialog
+import com.lyricpatch.pages.dialog.CrashLogDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,7 +65,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainPage(reloadKey: Int) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -226,28 +228,10 @@ fun MainPage(reloadKey: Int) {
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     crashLog?.let { text ->
-        AlertDialog(
-            onDismissRequest = { crashLog = null },
-            title = { Text("SystemUI 崩溃记录") },
-            text = {
-                Text(
-                    text.take(6000),
-                    style = MaterialTheme.typography.bodySmall
-                        .copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                )
-            },
-            confirmButton = {
-                BouncyTextButton(onClick = { crashLog = null }) { Text("知道了") }
-            },
-            dismissButton = {
-                BouncyTextButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(text))
-                        crashLog = null
-                    },
-                ) { Text("复制") }
-            },
+        CrashLogDialog(
+            title = "SystemUI 崩溃记录",
+            text = text.take(6000),
+            onDismiss = { crashLog = null },
         )
     }
 }
