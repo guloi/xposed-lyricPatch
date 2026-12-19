@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.lyricpatch.R
@@ -37,7 +36,7 @@ class CustomHighlightActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLogger.install(this)
         UiPrefs.load(this)
-        onBackPressedDispatcher.addCallback(this) { finishWithTransition() }
+        applyPredictiveBackTransition()
         setContent {
             LyricPatchTheme {
                 CustomHighlightPage(onBack = { finishWithTransition() })
@@ -45,12 +44,8 @@ class CustomHighlightActivity : ComponentActivity() {
         }
     }
 
-    /** 返回：滑出动画和打开时对称；关掉「页面过渡」就退回系统默认 */
+    /** 返回由系统预测性手势预览；关闭时的过渡在 applyPredictiveBackTransition 中注册。 */
     private fun finishWithTransition() {
         finish()
-        if (UiPrefs.pageTransition) {
-            @Suppress("DEPRECATION")
-            overridePendingTransition(R.anim.page_back_in, R.anim.page_back_out)
-        }
     }
 }

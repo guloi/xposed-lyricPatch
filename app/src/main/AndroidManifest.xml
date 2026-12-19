@@ -13,6 +13,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:hasCode="true">
 
         <!-- 更新包安装：把 cacheDir/update 里的 apk 交给系统安装器 -->

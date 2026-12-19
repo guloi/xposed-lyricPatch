@@ -1,6 +1,8 @@
 package com.lyricpatch.pages.anim
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -21,13 +23,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -111,6 +116,7 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
     // 从列表进编辑器返回列表，从叠加页进编辑器返回叠加页
     var afterEdit by remember { mutableIntStateOf(0) }
     val pageMotion = remember { Animatable(1f) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
     var lastPage by remember { mutableIntStateOf(page) }
     var motionDirection by remember { mutableIntStateOf(1) }
     var firstPage by remember { mutableStateOf(true) }
@@ -163,8 +169,35 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
         if (page == 0) onBack() else leaveSubpage()
     }
 
-    // 编辑 / 叠加 / JSON 页的系统返回先回上一级，列表页再退出页面
-    BackHandler(enabled = page != 0) { leaveSubpage() }
+    // 编辑 / 叠加 / JSON 页的系统返回先回上一级；用进度回调支持预测性返回。
+    val leaveNow = rememberUpdatedState(leaveSubpage)
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    DisposableEffect(backDispatcher, page) {
+        if (page == 0 || backDispatcher == null) {
+            onDispose { }
+        } else {
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackStarted(backEvent: BackEventCompat) {
+                    backProgress = 0f
+                }
+
+                override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+                    backProgress = backEvent.progress.coerceIn(0f, 1f)
+                }
+
+                override fun handleOnBackCancelled() {
+                    backProgress = 0f
+                }
+
+                override fun handleOnBackPressed() {
+                    backProgress = 0f
+                    leaveNow.value()
+                }
+            }
+            backDispatcher.addCallback(callback)
+            onDispose { callback.remove() }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -235,8 +268,9 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
         Box(
             Modifier.fillMaxSize().padding(inner).graphicsLayer {
                 val p = pageMotion.value.coerceIn(0f, 1f)
-                alpha = p
-                translationX = (1f - p) * motionDirection * 20.dp.toPx()
+                val back = if (UiPrefs.pageTransition) backProgress.coerceIn(0f, 1f) else 0f
+                alpha = p * (1f - 0.35f * back)
+                translationX = (1f - p) * motionDirection * 20.dp.toPx() + back * 36.dp.toPx()
             },
         ) {
             when (page) {
