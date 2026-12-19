@@ -133,8 +133,8 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
         runCatching { ConfigStore.isActive(context) }
     }
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
-    var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#5CB67B")) }
-    var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#A8E063")) }
+    var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#88B028")) }
+    var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#C6D85A")) }
     var monet by remember { mutableStateOf(raw(ConfKeys.CH_MONET, "false") == "true") }
     var alpha by remember { mutableStateOf(raw(ConfKeys.CH_ALPHA, "100").toIntOrNull() ?: 100) }
     var pulse by remember { mutableStateOf(raw(ConfKeys.CH_PULSE, "22").toIntOrNull() ?: 22) }
@@ -435,9 +435,8 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 ) {
                     Column {
                         ScriptHelpCard()
-                        val scriptErrorLine = remember(scriptCode) {
-                            if (scriptCode.isBlank()) 0 else Script.errorLine(scriptCode)
-                        }
+                        val scriptCheck = remember(scriptCode) { Script.check(scriptCode) }
+                        val scriptErrorLine = scriptCheck.line
                         ScriptEditor(
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
@@ -448,7 +447,15 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                         )
                         val syntaxStatus = when {
                             scriptCode.isBlank() -> "语法检查：暂无脚本"
-                            scriptErrorLine > 0 -> "语法检查失败：第 $scriptErrorLine 行，会退回普通高亮"
+                            scriptErrorLine > 0 -> buildString {
+                                append("语法检查失败：第 ")
+                                append(scriptErrorLine)
+                                append(" 行")
+                                if (scriptCheck.reason.isNotBlank()) {
+                                    append(" · ")
+                                    append(scriptCheck.reason)
+                                }
+                            }
                             else -> "语法检查通过"
                         }
                         Text(

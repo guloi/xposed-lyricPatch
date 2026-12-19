@@ -37,6 +37,11 @@ public final class Script {
         public float mix = 0f;
         public float hue = 0f;
         public float light = 1f;
+        /** 脚本写了 r / g / b 任意一个时，用这组直接颜色覆盖 mix 混色。 */
+        public boolean hasColor = false;
+        public float r = 0f;
+        public float g = 0f;
+        public float b = 0f;
     }
 
     private static final class Line {
@@ -75,6 +80,7 @@ public final class Script {
     }
 
     private static final ThreadLocal<Integer> sErrorLine = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<String> sErrorReason = ThreadLocal.withInitial(() -> "");
 
     public static final class Plan {
         private final List<Line> lines;
@@ -155,7 +161,21 @@ public final class Script {
             out.mix = read(env, "mix", 0.0, 0.0, 1.0);
             out.hue = read(env, "hue", 0.0, -180.0, 180.0);
             out.light = read(env, "light", 1.0, 0.0, 2.0);
+            Double r = env.get("r");
+            Double g = env.get("g");
+            Double b = env.get("b");
+            if (r != null || g != null || b != null) {
+                out.hasColor = true;
+                out.r = channel(r);
+                out.g = channel(g);
+                out.b = channel(b);
+            }
             return out;
+        }
+
+        private static float channel(Double v) {
+            double d = (v == null || v.isNaN() || v.isInfinite()) ? 0.0 : v;
+            return (float) Math.max(0.0, Math.min(1.0, d));
         }
 
         private static float read(HashMap<String, Double> env, String name, double def,
@@ -179,11 +199,18 @@ public final class Script {
         return line == null ? 0 : line;
     }
 
-    /** 解析失败返回 null；具体行号用 {@link #lastErrorLine()} 取。 */
+    /** 最近一次解析失败的具体原因；成功时为空。 */
+    public static String lastError() {
+        String reason = sErrorReason.get();
+        return reason == null ? "" : reason;
+    }
+
+    /** 解析失败返回 null；行号和原因分别用 {@link #lastErrorLine()} / {@link #lastError()} 取。 */
     public static Plan compile(String code) {
         sErrorLine.set(0);
-        if (code == null) return null;
-        if (code.trim().isEmpty() || code.length() > MAX_CODE_LEN) return fail(1);
+        sErrorReason.set("");
+        if (code == null || code.trim().isEmpty()) return fail(1, "脚本为空");
+        if (code.length() > MAX_CODE_LEN) return fail(1, "脚本总长度超过 " + MAX_CODE_LEN + " 字符");
         code = stripComments(code);
         List<Line> lines = new ArrayList<>();
         List<Block> blocks = new ArrayList<>();
@@ -191,63 +218,69 @@ public final class Script {
         for (SourceLine source : logicalLines(code)) {
             String line = source.text;
             int lineNo = source.line;
-            if (line.length() > MAX_LINE_LEN) return fail(lineNo);
-            if (++sourceLines > MAX_LINES) return fail(lineNo);
+            if (line.length() > MAX_LINE_LEN) return fail(lineNo, "这一行超过 " + MAX_LINE_LEN + " 字符");
+            if (++sourceLines > MAX_LINES) return fail(lineNo, "脚本超过 " + MAX_LINES + " 行");
 
             Fn guard = currentGuard(blocks);
             if (line.startsWith("if") && line.length() > 2
                     && (Character.isWhitespace(line.charAt(2)) || line.charAt(2) == '(')) {
                 IfClause clause = parseIf(line.substring(2).trim());
-                if (clause == null) return fail(lineNo);
+                if (clause == null) return fail(lineNo, "if 写法不正确：应为 if (条件) { ... } 或 if (条件) alpha = 1");
                 if (clause.block) {
-                    if (blocks.size() >= 8) return fail(lineNo);
+                    if (blocks.size() >= 8) return fail(lineNo, "if 嵌套超过 8 层");
                     blocks.add(new Block(and(guard, clause.cond),
                             and(guard, not(clause.cond)), lineNo));
-                } else if (!addAssignment(lines, clause.rest, and(guard, clause.cond))) {
-                    return fail(lineNo);
+                } else {
+                    String error = addAssignment(lines, clause.rest, and(guard, clause.cond));
+                    if (error != null) return fail(lineNo, error);
                 }
                 continue;
             }
             if (line.startsWith("}")) {
                 String after = line.substring(1).trim();
                 if (after.isEmpty()) {
-                    if (blocks.isEmpty()) return fail(lineNo);
+                    if (blocks.isEmpty()) return fail(lineNo, "多余的 }");
                     blocks.remove(blocks.size() - 1);
                     continue;
                 }
                 if (!after.startsWith("else")
                         || (after.length() > 4 && !Character.isWhitespace(after.charAt(4))
                         && after.charAt(4) != '{')) {
-                    return fail(lineNo);
+                    return fail(lineNo, "} 后面只能写 else 或 else if");
                 }
-                if (blocks.isEmpty()) return fail(lineNo);
+                if (blocks.isEmpty()) return fail(lineNo, "else 前没有对应的 if");
                 Block block = blocks.get(blocks.size() - 1);
-                if (block.inElse) return fail(lineNo);
+                if (block.inElse) return fail(lineNo, "同一个 if 不能写多个 else");
                 String rest = after.substring(4).trim();
                 if (rest.startsWith("if")
                         && (rest.length() == 2 || Character.isWhitespace(rest.charAt(2))
                         || rest.charAt(2) == '(')) {
                     IfClause clause = parseIf(rest.substring(2).trim());
-                    if (clause == null || !clause.block) return fail(lineNo);
+                    if (clause == null || !clause.block) {
+                        return fail(lineNo, "else if 条件或 { 的写法不正确");
+                    }
                     block.active = and(block.elseGuard, clause.cond);
                     block.elseGuard = and(block.elseGuard, not(clause.cond));
                     continue;
                 }
-                if (!"{".equals(rest)) return fail(lineNo);
+                if (!"{".equals(rest)) return fail(lineNo, "else 后面必须是 { 或 else if");
                 block.active = block.elseGuard;
                 block.inElse = true;
                 continue;
             }
-            if (!addAssignment(lines, line, guard)) return fail(lineNo);
+            String error = addAssignment(lines, line, guard);
+            if (error != null) return fail(lineNo, error);
         }
-        if (!blocks.isEmpty()) return fail(blocks.get(0).line);
-        if (lines.isEmpty()) return fail(1);
+        if (!blocks.isEmpty()) return fail(blocks.get(0).line, "if 块没有闭合（缺少 }）");
+        if (lines.isEmpty()) return fail(1, "脚本里没有任何赋值语句");
         sErrorLine.set(0);
+        sErrorReason.set("");
         return new Plan(lines);
     }
 
-    private static Plan fail(int line) {
+    private static Plan fail(int line, String reason) {
         sErrorLine.set(Math.max(1, line));
+        sErrorReason.set(reason == null ? "" : reason);
         return null;
     }
 
@@ -363,21 +396,41 @@ public final class Script {
         return -1;
     }
 
-    private static boolean addAssignment(List<Line> lines, String text, Fn guard) {
+    /** 成功返回 null；失败返回原因。 */
+    private static String addAssignment(List<Line> lines, String text, Fn guard) {
         String line = text.trim();
         if (line.startsWith("let ")) line = line.substring(4).trim();
         int eq = line.indexOf('=');
-        if (eq <= 0) return false;
-        if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') return false;
+        if (eq <= 0) return "语句缺少 = 赋值";
+        if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') {
+            return "== 是比较运算符，不能直接赋值；条件请写在 if 里";
+        }
         char prev = line.charAt(eq - 1);
-        if (prev == '>' || prev == '<' || prev == '!' || prev == '=') return false;
+        if (prev == '>' || prev == '<' || prev == '!' || prev == '=') {
+            return "比较结果不能直接用来赋值；请写在 if 里";
+        }
         String name = line.substring(0, eq).trim();
         String expr = line.substring(eq + 1).trim();
-        if (!name.matches("[A-Za-z_][A-Za-z0-9_]*") || expr.isEmpty()) return false;
-        Fn fn = new Parser(expr).parseAll();
-        if (fn == null) return false;
+        if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) {
+            return "变量名不合法：只能用字母、数字、下划线，且不能以数字开头";
+        }
+        if (expr.isEmpty()) return "= 后面缺少表达式";
+        Parser parser = new Parser(expr);
+        Fn fn = parser.parseAll();
+        if (fn == null) {
+            String why = "表达式不合法";
+            if ("arity".equals(parser.errorDetail)) why = "函数参数个数不对";
+            else if ("unknown function".equals(parser.errorDetail)) why = "函数名不认识";
+            else if ("多余字符".equals(parser.errorDetail)) why = "表达式后面有多余字符";
+            else if (parser.errorDetail.startsWith("expected )")) why = "括号没有配对";
+            else if ("unexpected".equals(parser.errorDetail)) why = "这里应该是数字、变量或 (";
+            int exprStart = line.indexOf(expr, eq + 1);
+            if (exprStart < 0) exprStart = eq + 1;
+            int col = exprStart + Math.max(0, parser.errorAt) + 1;
+            return why + "（第 " + col + " 个字符附近）";
+        }
         lines.add(new Line(name, fn, guard));
-        return true;
+        return null;
     }
 
     private static Fn currentGuard(List<Block> blocks) {
@@ -397,18 +450,29 @@ public final class Script {
     private static final class Parser {
         private final String s;
         private int i;
+        int errorAt = -1;
+        String errorDetail = "";
 
         Parser(String s) {
             this.s = s;
         }
 
         Fn parseAll() {
+            errorAt = -1;
+            errorDetail = "";
             try {
                 Fn fn = parseCompare();
                 skipSpace();
-                if (i != s.length()) return null;
+                if (i != s.length()) {
+                    errorAt = i;
+                    errorDetail = "多余字符";
+                    return null;
+                }
                 return fn;
             } catch (Throwable t) {
+                if (errorAt < 0) errorAt = Math.min(i, s.length());
+                String msg = t.getMessage();
+                errorDetail = msg == null ? "" : msg;
                 return null;
             }
         }

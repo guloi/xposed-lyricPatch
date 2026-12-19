@@ -8,7 +8,7 @@ data class AccentColor(val hex: String, val name: String)
  * 色块会按当前配色方案画出 primary / tertiary / primaryContainer。
  */
 val ACCENT_COLORS = listOf(
-    AccentColor("#5CB67B", "默认绿"),
+    AccentColor("#88B028", "默认绿"),
     AccentColor("#FF7299", "粉红色"),
     AccentColor("#F44336", "红色"),
     AccentColor("#FF9800", "橙色"),

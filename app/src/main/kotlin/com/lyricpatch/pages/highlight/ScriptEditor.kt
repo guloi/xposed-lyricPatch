@@ -1,21 +1,22 @@
 package com.lyricpatch.pages.highlight
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -34,8 +35,8 @@ import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.bouncyTextField
 
 /**
- * 脚本编辑器：左侧行号、注释标灰；长行不折行，改为横向滚动，
- * 避免视觉换行和逻辑行号混在一起。
+ * 脚本编辑器：左侧逻辑行号、注释标灰、错误行高亮；超出宽度的部分自动换行。
+ * 换行后的续行不重复显示行号，但行号仍与第一条视觉行对齐。
  */
 @Composable
 internal fun ScriptEditor(
@@ -49,22 +50,50 @@ internal fun ScriptEditor(
         lineHeight = 22.sp,
     )
     val commentColor = MaterialTheme.colorScheme.outline
-    val lineCount = value.count { it == '\n' } + 1
     val errorColor = MaterialTheme.colorScheme.error
-    val lineNumbers = remember(lineCount, errorLine, errorColor) {
+    val lineCount = value.count { it == '\n' } + 1
+    val logicalStarts = remember(value) {
+        val starts = HashMap<Int, Int>()
+        var number = 1
+        starts[0] = number
+        for (i in value.indices) {
+            if (value[i] == '\n') {
+                number++
+                starts[i + 1] = number
+            }
+        }
+        starts
+    }
+    var layoutCode by remember { mutableStateOf<String?>(null) }
+    var visualStarts by remember { mutableStateOf(IntArray(0)) }
+    val currentVisualStarts = if (layoutCode == value) visualStarts else IntArray(0)
+    val lineNumbers = remember(lineCount, currentVisualStarts, logicalStarts, errorLine, errorColor) {
         buildAnnotatedString {
-            for (line in 1..lineCount) {
-                if (line > 1) append('\n')
-                if (line == errorLine) {
-                    withStyle(SpanStyle(color = errorColor)) { append(line.toString()) }
-                } else {
-                    append(line.toString())
+            if (currentVisualStarts.isEmpty()) {
+                for (line in 1..lineCount) {
+                    if (line > 1) append('\n')
+                    if (line == errorLine) {
+                        withStyle(SpanStyle(color = errorColor)) { append(line.toString()) }
+                    } else {
+                        append(line.toString())
+                    }
+                }
+            } else {
+                currentVisualStarts.forEachIndexed { index, start ->
+                    if (index > 0) append('\n')
+                    val logicalLine = logicalStarts[start] ?: return@forEachIndexed
+                    if (logicalLine == errorLine) {
+                        withStyle(SpanStyle(color = errorColor)) { append(logicalLine.toString()) }
+                    } else {
+                        append(logicalLine.toString())
+                    }
                 }
             }
         }
     }
-    val transformation = remember(commentColor) { CommentTransformation(commentColor) }
-    val horizontal = rememberScrollState()
+    val transformation = remember(commentColor, errorColor, errorLine) {
+        CommentTransformation(commentColor, errorColor, errorLine)
+    }
 
     Column(modifier) {
         Text(
@@ -95,18 +124,27 @@ internal fun ScriptEditor(
                 visualTransformation = transformation,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                maxLines = 32,
+                onTextLayout = { result ->
+                    val starts = IntArray(result.lineCount) { result.getLineStart(it) }
+                    if (layoutCode != value || !starts.contentEquals(visualStarts)) {
+                        layoutCode = value
+                        visualStarts = starts
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .horizontalScroll(horizontal)
                     .padding(end = 12.dp),
             )
         }
     }
 }
 
-/** 只给注释上灰；代码本体继续使用编辑器默认文字颜色。 */
-private class CommentTransformation(private val color: Color) : VisualTransformation {
+/** 给注释上灰，并给出错行铺一层很淡的红色底。 */
+private class CommentTransformation(
+    private val color: Color,
+    private val errorColor: Color,
+    private val errorLine: Int,
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val styled = AnnotatedString.Builder()
@@ -142,6 +180,30 @@ private class CommentTransformation(private val color: Color) : VisualTransforma
                 continue
             }
             i++
+        }
+        if (errorLine > 0) {
+            var start = 0
+            var line = 1
+            while (line < errorLine && start < raw.length) {
+                val newline = raw.indexOf('\n', start)
+                if (newline < 0) {
+                    start = raw.length
+                    break
+                }
+                start = newline + 1
+                line++
+            }
+            if (line == errorLine && start < raw.length) {
+                val newline = raw.indexOf('\n', start)
+                val end = if (newline < 0) raw.length else newline
+                if (end > start) {
+                    styled.addStyle(
+                        SpanStyle(background = errorColor.copy(alpha = 0.10f)),
+                        start,
+                        end,
+                    )
+                }
+            }
         }
         return TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
     }

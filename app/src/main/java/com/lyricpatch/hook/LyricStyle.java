@@ -113,10 +113,10 @@ public final class LyricStyle {
     private static float sRangeLeft, sRangeRight;
     private static int sRangeC1, sRangeC2;
     /** 逐字高亮的渐变起止色（可在设置里改） */
-    private static volatile int[] sGradient = {0xFF5CB67B, 0xFFA8E063};
+    private static volatile int[] sGradient = {0xFF88B028, 0xFFC6D85A};
     /** 自定义逐字高亮：颜色 / 不透明度 / 弹动幅度 / 弹动曲线 */
     private static volatile boolean sChGradient = true;
-    private static volatile int[] sChColors = {0xFF5CB67B, 0xFFA8E063};
+    private static volatile int[] sChColors = {0xFF88B028, 0xFFC6D85A};
     private static volatile int sChAlpha = 100;
     private static volatile int sChPulse = 22;
     private static volatile Interpolator sChEasing = new OvershootInterpolator(1.8f);
@@ -175,8 +175,8 @@ public final class LyricStyle {
         boolean appear = Conf.bool(ConfKeys.LYRIC_APPEAR, true);
         String highlight = Conf.get(ConfKeys.WORD_HIGHLIGHT, "off");
         String customAnims = Conf.get(ConfKeys.CUSTOM_ANIMS, "");
-        int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#5CB67B"), 0xFF5CB67B);
-        int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#A8E063"), 0xFFA8E063);
+        int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#88B028"), 0xFF88B028);
+        int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#C6D85A"), 0xFFC6D85A);
         int pulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
         sGradient = new int[]{color1, color2};
         sPulsePercent = pulse;
@@ -184,8 +184,8 @@ public final class LyricStyle {
         // 自定义逐字高亮
         sChGradient = Conf.bool(ConfKeys.CH_GRADIENT, true);
         sChColors = new int[]{
-                parseColor(Conf.get(ConfKeys.CH_COLOR_1, "#5CB67B"), 0xFF5CB67B),
-                parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#A8E063"), 0xFFA8E063),
+                parseColor(Conf.get(ConfKeys.CH_COLOR_1, "#88B028"), 0xFF88B028),
+                parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#C6D85A"), 0xFFC6D85A),
         };
         sChAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.CH_ALPHA, 100)));
         sChScript = Conf.bool(ConfKeys.CH_SCRIPT, false);
@@ -796,9 +796,16 @@ public final class LyricStyle {
                         float w = widths.get(i);
                         float p = used > 0f ? x / used : 0f;
                         Script.Output o = sChScriptPlan.run(t, i, count, p, cover);
-                        int c1 = shade(blend(sChColors[0], sChColors[1], o.mix), o.hue, o.light);
-                        int c2 = shade(blend(sChColors[0], sChColors[1],
-                                Math.min(1f, o.mix + 0.35f)), o.hue, o.light);
+                        int c1;
+                        int c2;
+                        if (o.hasColor) {
+                            c1 = shade(rgb(o.r, o.g, o.b), o.hue, o.light);
+                            c2 = c1;
+                        } else {
+                            c1 = shade(blend(sChColors[0], sChColors[1], o.mix), o.hue, o.light);
+                            c2 = shade(blend(sChColors[0], sChColors[1],
+                                    Math.min(1f, o.mix + 0.35f)), o.hue, o.light);
+                        }
                         int alpha = Math.round(base * o.alpha);
                         if (alpha > 0 && w > 0f) {
                             float left = rtl ? width - x - w : x;
@@ -961,6 +968,14 @@ public final class LyricStyle {
         } catch (Throwable t) {
             return color;
         }
+    }
+
+    /** 0~1 的 RGB 通道转成 ARGB（脚本直接指定颜色用）。 */
+    private static int rgb(float r, float g, float b) {
+        int rr = Math.round(Math.max(0f, Math.min(1f, r)) * 255f);
+        int gg = Math.round(Math.max(0f, Math.min(1f, g)) * 255f);
+        int bb = Math.round(Math.max(0f, Math.min(1f, b)) * 255f);
+        return 0xFF000000 | (rr << 16) | (gg << 8) | bb;
     }
 
     /** 两色线性混合（脚本的颜色混合用） */

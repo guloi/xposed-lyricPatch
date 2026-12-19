@@ -73,12 +73,12 @@ internal fun HighlightPreview(
     val coverSeed = CoverSeedStore.seed
     val cover = remember(coverSeed, dark) { CoverMonet.constantsFor(coverSeed, dark) }
     val c1 by animateColorAsState(
-        targetValue = parseColor(color1, Color(0xFF5CB67B)),
+        targetValue = parseColor(color1, Color(0xFF88B028)),
         animationSpec = bouncy(),
         label = "highlight-color-1",
     )
     val c2 by animateColorAsState(
-        targetValue = parseColor(color2, Color(0xFFA8E063)),
+        targetValue = parseColor(color2, Color(0xFFC6D85A)),
         animationSpec = bouncy(),
         label = "highlight-color-2",
     )
@@ -212,12 +212,17 @@ internal fun HighlightPreview(
                     if (script && plan != null) {
                         val p = if (usedWidth > 0f) starts[i] / usedWidth else 0f
                         val o = plan.run(pulseT, i, sungCount.coerceAtLeast(1), p, cover)
-                        colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
-                        colorB = shadeColor(
-                            lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),
-                            o.hue,
-                            o.light,
-                        )
+                        if (o.hasColor) {
+                            colorA = shadeColor(Color(o.r, o.g, o.b), o.hue, o.light)
+                            colorB = colorA
+                        } else {
+                            colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
+                            colorB = shadeColor(
+                                lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),
+                                o.hue,
+                                o.light,
+                            )
+                        }
                         overlayAlpha = (alpha / 100f) * o.alpha
                     } else {
                         val f1 = if (usedWidth > 0f) {

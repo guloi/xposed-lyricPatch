@@ -13,6 +13,7 @@ object Script {
     private var cachedCode: String? = null
     private var cachedPlan: Plan? = null
     private var cachedErrorLine: Int = 0
+    private var cachedError: String = ""
     private var cacheReady: Boolean = false
 
     @Synchronized
@@ -22,6 +23,7 @@ object Script {
         cachedCode = code
         cachedPlan = core?.let { Plan(it) }
         cachedErrorLine = CoreScript.lastErrorLine()
+        cachedError = CoreScript.lastError()
         cacheReady = true
     }
 
@@ -36,6 +38,21 @@ object Script {
         return cachedErrorLine
     }
 
+    /** 解析失败时的具体原因；成功返回空串。 */
+    fun errorMessage(code: String): String {
+        ensure(code)
+        return cachedError
+    }
+
+    /** 一次拿到行号和原因，供脚本编辑器实时语法检查使用。 */
+    fun check(code: String): Check {
+        if (code.isBlank()) return Check(0, "")
+        ensure(code)
+        return Check(cachedErrorLine, cachedError)
+    }
+
+    data class Check(val line: Int, val reason: String)
+
     class Plan internal constructor(private val plan: CoreScript.Plan) {
         fun run(
             t: Float,
@@ -45,9 +62,18 @@ object Script {
             cover: FloatArray? = null,
         ): Output {
             val out = plan.run(t.toDouble(), i, n, p.toDouble(), cover)
-            return Output(out.alpha, out.mix, out.hue, out.light)
+            return Output(out.alpha, out.mix, out.hue, out.light, out.hasColor, out.r, out.g, out.b)
         }
     }
 
-    data class Output(val alpha: Float, val mix: Float, val hue: Float, val light: Float)
+    data class Output(
+        val alpha: Float,
+        val mix: Float,
+        val hue: Float,
+        val light: Float,
+        val hasColor: Boolean,
+        val r: Float,
+        val g: Float,
+        val b: Float,
+    )
 }
