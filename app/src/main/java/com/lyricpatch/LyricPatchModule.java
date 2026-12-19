@@ -844,9 +844,9 @@ public final class LyricPatchModule extends XposedModule {
                 Object ctx = readField(self, "mContext");
                 if (ctx instanceof Context) {
                     Conf.setContext((Context) ctx);
-                    Object controller = readField(self, "mCurrentMediaController");
-                    if (controller != null) {
-                        CoverMonet.updateIfNeeded((Context) ctx, controller);
+                    Object mediaController = readField(self, "mCurrentMediaController");
+                    if (mediaController != null) {
+                        CoverMonet.updateIfNeeded((Context) ctx, mediaController);
                     }
                 }
 
