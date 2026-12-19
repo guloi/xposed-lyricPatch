@@ -29,6 +29,10 @@ class ConfigProvider : ContentProvider() {
             ConfigStore.METHOD_REPORT -> {
                 lastReportAt = SystemClock.elapsedRealtime()
                 lastReportVersion = extras?.getString("version").orEmpty()
+                val ctx = context
+                if (ctx != null && extras != null && extras.containsKey("cover")) {
+                    CoverSeedStore.update(ctx, extras.getInt("cover", 0))
+                }
                 reply.putBoolean("ok", true)
             }
             ConfigStore.METHOD_STATUS -> {

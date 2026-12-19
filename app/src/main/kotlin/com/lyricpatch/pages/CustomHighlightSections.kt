@@ -2,6 +2,7 @@ package com.lyricpatch.pages
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +21,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.BouncyIconButton
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.bouncyExpand
@@ -46,6 +51,11 @@ internal fun colorHex(color: Color): String =
 
 @Composable
 internal fun ColorRow(label: String, hex: String, onClick: () -> Unit) {
+    val swatch by animateColorAsState(
+        targetValue = parseColor(hex, Color.Gray),
+        animationSpec = bouncy(),
+        label = "color-swatch",
+    )
     Row(
         Modifier.fillMaxWidth().bouncyClick(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -59,7 +69,7 @@ internal fun ColorRow(label: String, hex: String, onClick: () -> Unit) {
             )
         }
         Box(
-            Modifier.size(22.dp).background(parseColor(hex, Color.Gray), CircleShape),
+            Modifier.size(22.dp).background(swatch, CircleShape),
         )
         Spacer(Modifier.width(8.dp))
         Text(hex, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
@@ -111,16 +121,31 @@ internal fun EasingSection(
             fadeOut(animationSpec = bouncyExpand()),
     ) {
         Column {
-            exprs.forEachIndexed { index, expr ->
-                OutlinedTextField(
-                    value = expr,
-                    onValueChange = { value ->
-                        onExprs(exprs.toMutableList().also { it[index] = value })
-                    },
-                    label = { Text("第 ${index + 1} 条") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-                )
+            Column(Modifier.animateContentSize(animationSpec = bouncy())) {
+                exprs.forEachIndexed { index, expr ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = expr,
+                            onValueChange = { value ->
+                                onExprs(exprs.toMutableList().also { it[index] = value })
+                            },
+                            label = { Text("第 ${index + 1} 条") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                        )
+                        if (exprs.size > 1) {
+                            BouncyIconButton(
+                                onClick = {
+                                    onExprs(exprs.filterIndexed { i, _ -> i != index })
+                                },
+                            ) {
+                                Icon(Icons.Outlined.Close, contentDescription = "删除这条")
+                            }
+                        }
+                    }
+                }
             }
             Row {
                 BouncyTextButton(onClick = { onExprs(exprs + "t") }) { Text("加一条") }
@@ -137,7 +162,13 @@ internal fun EasingSection(
                 }
             }
             val bad = exprs.indices.filter { Expr.compile(exprs[it]) == null }
-            if (bad.isNotEmpty()) {
+            AnimatedVisibility(
+                visible = bad.isNotEmpty(),
+                enter = expandVertically(animationSpec = bouncyExpand()) +
+                    fadeIn(animationSpec = bouncyExpand()),
+                exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                    fadeOut(animationSpec = bouncyExpand()),
+            ) {
                 Text(
                     "第 ${bad.joinToString("、") { (it + 1).toString() }} 条解析失败",
                     style = MaterialTheme.typography.bodySmall,

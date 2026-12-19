@@ -71,6 +71,7 @@ import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Script
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.ConfigStore
+import com.lyricpatch.ui.CoverSeedStore
 import com.lyricpatch.ui.dynamicHighlightColors
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -126,6 +127,10 @@ private fun CustomHighlightLoading(onBack: () -> Unit) {
 @Composable
 private fun CustomHighlightContent(onBack: () -> Unit) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        CoverSeedStore.ensureLoaded(context)
+        runCatching { ConfigStore.isActive(context) }
+    }
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
     var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#8A6CFF")) }
     var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#E9A8FF")) }
@@ -429,7 +434,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 ) {
                     Column {
                         Text(
-                            "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。",
+                            "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。支持简单 if：if (条件) { ... } else { ... }、else if、单行 if (条件) alpha = 1（else 与 } 同行）。歌曲封面莫奈常量：pr/pg/pb、ph/pl（主色），sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）；RGB 0~1，色相 0~360，明度 0~1；无封面时用播放器图标。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
@@ -446,7 +451,13 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                             maxLines = 10,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         )
-                        if (scriptCode.isNotBlank() && Script.compile(scriptCode) == null) {
+                        AnimatedVisibility(
+                            visible = scriptCode.isNotBlank() && Script.compile(scriptCode) == null,
+                            enter = expandVertically(animationSpec = bouncyExpand()) +
+                                fadeIn(animationSpec = bouncyExpand()),
+                            exit = shrinkVertically(animationSpec = bouncyExpand()) +
+                                fadeOut(animationSpec = bouncyExpand()),
+                        ) {
                             Text(
                                 "脚本解析失败，会退回普通高亮",
                                 style = MaterialTheme.typography.bodySmall,

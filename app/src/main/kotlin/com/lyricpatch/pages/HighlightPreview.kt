@@ -1,6 +1,8 @@
 package com.lyricpatch.pages
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -37,10 +39,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.core.CoverMonet
+import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.custom.Easing
 import com.lyricpatch.lib.custom.Script
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.ConfigStore
+import com.lyricpatch.ui.CoverSeedStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,8 +69,19 @@ internal fun HighlightPreview(
     scriptCode: String,
 ) {
     val context = LocalContext.current
-    val c1 = parseColor(color1, Color(0xFF8A6CFF))
-    val c2 = parseColor(color2, Color(0xFFE9A8FF))
+    val dark = isSystemInDarkTheme()
+    val coverSeed = CoverSeedStore.seed
+    val cover = remember(coverSeed, dark) { CoverMonet.constantsFor(coverSeed, dark) }
+    val c1 by animateColorAsState(
+        targetValue = parseColor(color1, Color(0xFF8A6CFF)),
+        animationSpec = bouncy(),
+        label = "highlight-color-1",
+    )
+    val c2 by animateColorAsState(
+        targetValue = parseColor(color2, Color(0xFFE9A8FF)),
+        animationSpec = bouncy(),
+        label = "highlight-color-2",
+    )
     val fn = remember(easing, bezier, exprs, exprMode) { Easing.of(easing, bezier, exprs, exprMode) }
     val eased = if (pulseT >= 1f) 1f else fn(pulseT.coerceIn(0f, 1f))
     // 状态栏只有 240ms 弹动期间才压暗；静止时保持原亮度。
@@ -195,7 +211,7 @@ internal fun HighlightPreview(
                 if (sung) {
                     if (script && plan != null) {
                         val p = if (usedWidth > 0f) starts[i] / usedWidth else 0f
-                        val o = plan.run(pulseT, i, sungCount.coerceAtLeast(1), p)
+                        val o = plan.run(pulseT, i, sungCount.coerceAtLeast(1), p, cover)
                         colorA = shadeColor(lerpColor(c1, c2, o.mix), o.hue, o.light)
                         colorB = shadeColor(
                             lerpColor(c1, c2, (o.mix + 0.35f).coerceAtMost(1f)),

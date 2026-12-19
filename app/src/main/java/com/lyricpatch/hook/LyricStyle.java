@@ -1,11 +1,13 @@
 package com.lyricpatch.hook;
 
 import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.CoverMonet;
 import com.lyricpatch.core.Expr;
 import com.lyricpatch.core.Logs;
 import com.lyricpatch.core.Script;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -769,11 +771,14 @@ public final class LyricStyle {
 
                 // 脚本模式：按词求值，alpha / 颜色混合都可以逐词不同
                 if (sChScript && sChScriptPlan != null && count > 0 && widths.size() == count) {
+                    boolean dark = (view.getResources().getConfiguration().uiMode
+                            & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                    float[] cover = CoverMonet.constants(dark);
                     float x = 0f;
                     for (int i = 0; i < count; i++) {
                         float w = widths.get(i);
                         float p = used > 0f ? x / used : 0f;
-                        Script.Output o = sChScriptPlan.run(t, i, count, p);
+                        Script.Output o = sChScriptPlan.run(t, i, count, p, cover);
                         int c1 = shade(blend(sChColors[0], sChColors[1], o.mix), o.hue, o.light);
                         int c2 = shade(blend(sChColors[0], sChColors[1],
                                 Math.min(1f, o.mix + 0.35f)), o.hue, o.light);

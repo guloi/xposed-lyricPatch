@@ -8,7 +8,11 @@ import java.util.List;
  * 逐字高亮脚本（SystemUI 侧）：多行赋值脚本，逐词执行。
  *
  * 每行 name = 表达式（可写 let name = ...），按顺序执行，后面的行能用前面的变量。
- * 内置变量：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e。
+ * 支持简单 if：if (条件) { ... } else { ... }、else if、单行 if (条件) name = 表达式；
+ * else 要和前面的 } 写在同一行。App 预览直接复用这个引擎。
+ * 内置变量：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；
+ * 歌曲封面莫奈取色：pr/pg/pb、ph/pl（主色 RGB/色相/明度），
+ * sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）。RGB 0~1，色相 0~360，明度 0~1。
  * 输出变量：alpha(0~1) / mix(0~1) / hue(度) / light(0~2)。
  *
  * 纯解释执行：不联网、不读写文件、不反射、不执行任意代码；有行数 / 行长上限。
@@ -38,10 +42,23 @@ public final class Script {
     private static final class Line {
         final String name;
         final Fn fn;
+        final Fn guard;
 
-        Line(String name, Fn fn) {
+        Line(String name, Fn fn, Fn guard) {
             this.name = name;
             this.fn = fn;
+            this.guard = guard;
+        }
+    }
+
+    private static final class Block {
+        Fn active;
+        Fn elseGuard;
+        boolean inElse;
+
+        Block(Fn active, Fn elseGuard) {
+            this.active = active;
+            this.elseGuard = elseGuard;
         }
     }
 
@@ -53,6 +70,10 @@ public final class Script {
         }
 
         public Output run(double t, int i, int n, double p) {
+            return run(t, i, n, p, null);
+        }
+
+        public Output run(double t, int i, int n, double p, float[] cover) {
             final HashMap<String, Double> env = new HashMap<>();
             Vars vars = name -> {
                 Double v = env.get(name);
@@ -67,12 +88,47 @@ public final class Script {
                         return n;
                     case "p":
                         return p;
+                    case "pr":
+                        return cv(cover, 0);
+                    case "pg":
+                        return cv(cover, 1);
+                    case "pb":
+                        return cv(cover, 2);
+                    case "ph":
+                        return cv(cover, 3);
+                    case "pl":
+                        return cv(cover, 4);
+                    case "sr":
+                        return cv(cover, 5);
+                    case "sg":
+                        return cv(cover, 6);
+                    case "sb":
+                        return cv(cover, 7);
+                    case "sh":
+                        return cv(cover, 8);
+                    case "sl":
+                        return cv(cover, 9);
+                    case "tr":
+                        return cv(cover, 10);
+                    case "tg":
+                        return cv(cover, 11);
+                    case "tb":
+                        return cv(cover, 12);
+                    case "th":
+                        return cv(cover, 13);
+                    case "tl":
+                        return cv(cover, 14);
                     default:
                         return Double.NaN;
                 }
             };
             for (Line line : lines) {
                 double v;
+                try {
+                    if (line.guard != null && line.guard.eval(vars) == 0.0) continue;
+                } catch (Throwable t2) {
+                    continue;
+                }
                 try {
                     v = line.fn.eval(vars);
                 } catch (Throwable t2) {
@@ -94,6 +150,10 @@ public final class Script {
             double d = (v == null || v.isNaN() || v.isInfinite()) ? def : v;
             return (float) Math.max(lo, Math.min(hi, d));
         }
+
+        private static double cv(float[] cover, int index) {
+            return cover != null && index < cover.length ? cover[index] : Double.NaN;
+        }
     }
 
     private Script() {
@@ -104,6 +164,8 @@ public final class Script {
         if (code == null) return null;
         if (code.trim().isEmpty() || code.length() > MAX_CODE_LEN) return null;
         List<Line> lines = new ArrayList<>();
+        List<Block> blocks = new ArrayList<>();
+        int sourceLines = 0;
         for (String raw : code.split("\n")) {
             String line = raw;
             int cut = line.indexOf("//");
@@ -113,21 +175,124 @@ public final class Script {
             line = line.trim();
             if (line.isEmpty()) continue;
             if (line.length() > MAX_LINE_LEN) return null;
-            if (line.startsWith("let ")) line = line.substring(4).trim();
-            int eq = line.indexOf('=');
-            if (eq <= 0) return null;
-            if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') return null;
-            char prev = line.charAt(eq - 1);
-            if (prev == '>' || prev == '<' || prev == '!' || prev == '=') return null;
-            String name = line.substring(0, eq).trim();
-            String expr = line.substring(eq + 1).trim();
-            if (!name.matches("[A-Za-z_][A-Za-z0-9_]*") || expr.isEmpty()) return null;
-            Fn fn = new Parser(expr).parseAll();
-            if (fn == null) return null;
-            lines.add(new Line(name, fn));
-            if (lines.size() > MAX_LINES) return null;
+            if (++sourceLines > MAX_LINES) return null;
+
+            Fn guard = currentGuard(blocks);
+            if (line.startsWith("if") && line.length() > 2
+                    && (Character.isWhitespace(line.charAt(2)) || line.charAt(2) == '(')) {
+                IfClause clause = parseIf(line.substring(2).trim());
+                if (clause == null) return null;
+                if (clause.block) {
+                    if (blocks.size() >= 8) return null;
+                    blocks.add(new Block(and(guard, clause.cond), and(guard, not(clause.cond))));
+                } else if (!addAssignment(lines, clause.rest, and(guard, clause.cond))) {
+                    return null;
+                }
+                continue;
+            }
+            if (line.startsWith("}")) {
+                String after = line.substring(1).trim();
+                if (after.isEmpty()) {
+                    if (blocks.isEmpty()) return null;
+                    blocks.remove(blocks.size() - 1);
+                    continue;
+                }
+                if (!after.startsWith("else")
+                        || (after.length() > 4 && !Character.isWhitespace(after.charAt(4))
+                        && after.charAt(4) != '{')) {
+                    return null;
+                }
+                if (blocks.isEmpty()) return null;
+                Block block = blocks.get(blocks.size() - 1);
+                if (block.inElse) return null;
+                String rest = after.substring(4).trim();
+                if (rest.startsWith("if")
+                        && (rest.length() == 2 || Character.isWhitespace(rest.charAt(2))
+                        || rest.charAt(2) == '(')) {
+                    IfClause clause = parseIf(rest.substring(2).trim());
+                    if (clause == null || !clause.block) return null;
+                    block.active = and(block.elseGuard, clause.cond);
+                    block.elseGuard = and(block.elseGuard, not(clause.cond));
+                    continue;
+                }
+                if (!"{".equals(rest)) return null;
+                block.active = block.elseGuard;
+                block.inElse = true;
+                continue;
+            }
+            if (!addAssignment(lines, line, guard)) return null;
         }
+        if (!blocks.isEmpty()) return null;
         return lines.isEmpty() ? null : new Plan(lines);
+    }
+
+    private static final class IfClause {
+        final Fn cond;
+        final boolean block;
+        final String rest;
+
+        IfClause(Fn cond, boolean block, String rest) {
+            this.cond = cond;
+            this.block = block;
+            this.rest = rest;
+        }
+    }
+
+    /** 解析 if 后面的 (条件)，以及块开头或同一行的赋值。 */
+    private static IfClause parseIf(String text) {
+        String s = text.trim();
+        if (!s.startsWith("(")) return null;
+        int close = findCloseParen(s, 0);
+        if (close < 0) return null;
+        String condText = s.substring(1, close).trim();
+        if (condText.isEmpty()) return null;
+        Fn cond = new Parser(condText).parseAll();
+        if (cond == null) return null;
+        String rest = s.substring(close + 1).trim();
+        if ("{".equals(rest)) return new IfClause(cond, true, "");
+        if (rest.isEmpty()) return null;
+        return new IfClause(cond, false, rest);
+    }
+
+    private static int findCloseParen(String s, int open) {
+        int depth = 0;
+        for (int i = open; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '(') depth++;
+            else if (c == ')' && --depth == 0) return i;
+        }
+        return -1;
+    }
+
+    private static boolean addAssignment(List<Line> lines, String text, Fn guard) {
+        String line = text.trim();
+        if (line.startsWith("let ")) line = line.substring(4).trim();
+        int eq = line.indexOf('=');
+        if (eq <= 0) return false;
+        if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') return false;
+        char prev = line.charAt(eq - 1);
+        if (prev == '>' || prev == '<' || prev == '!' || prev == '=') return false;
+        String name = line.substring(0, eq).trim();
+        String expr = line.substring(eq + 1).trim();
+        if (!name.matches("[A-Za-z_][A-Za-z0-9_]*") || expr.isEmpty()) return false;
+        Fn fn = new Parser(expr).parseAll();
+        if (fn == null) return false;
+        lines.add(new Line(name, fn, guard));
+        return true;
+    }
+
+    private static Fn currentGuard(List<Block> blocks) {
+        return blocks.isEmpty() ? null : blocks.get(blocks.size() - 1).active;
+    }
+
+    private static Fn and(Fn a, Fn b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return v -> (a.eval(v) != 0.0 && b.eval(v) != 0.0) ? 1.0 : 0.0;
+    }
+
+    private static Fn not(Fn a) {
+        return v -> a.eval(v) == 0.0 ? 1.0 : 0.0;
     }
 
     private static final class Parser {

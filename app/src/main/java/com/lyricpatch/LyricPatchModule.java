@@ -1,6 +1,7 @@
 package com.lyricpatch;
 
 import com.lyricpatch.core.Conf;
+import com.lyricpatch.core.CoverMonet;
 import com.lyricpatch.core.Logs;
 import com.lyricpatch.core.Texts;
 
@@ -841,7 +842,13 @@ public final class LyricPatchModule extends XposedModule {
 
                 // 顺手把 SystemUI 的 Context 递过去：配置就是靠它走 provider 读的
                 Object ctx = readField(self, "mContext");
-                if (ctx instanceof Context) Conf.setContext((Context) ctx);
+                if (ctx instanceof Context) {
+                    Conf.setContext((Context) ctx);
+                    Object controller = readField(self, "mCurrentMediaController");
+                    if (controller != null) {
+                        CoverMonet.updateIfNeeded((Context) ctx, controller);
+                    }
+                }
 
                 boolean noTranslation = translated == null
                         || translated.toString().trim().isEmpty();
