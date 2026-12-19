@@ -197,12 +197,18 @@ private class CommentTransformation(
                     lineEnd,
                 )
             }
-            if (issue.column > 0 && lineEnd > lineStart) {
+            if (issue.column != 0 && lineEnd > lineStart) {
                 val rawLine = raw.substring(lineStart, lineEnd)
-                val leading = rawLine.indexOfFirst { !it.isWhitespace() }
-                    .let { if (it < 0) 0 else it }
-                val contentStart = lineStart + leading
-                val at = (contentStart + issue.column - 1).coerceIn(contentStart, lineEnd - 1)
+                val at = if (issue.column > 0) {
+                    val leading = rawLine.indexOfFirst { !it.isWhitespace() }
+                        .let { if (it < 0) 0 else it }
+                    val contentStart = lineStart + leading
+                    (contentStart + issue.column - 1).coerceIn(contentStart, lineEnd - 1)
+                } else {
+                    val last = rawLine.indexOfLast { !it.isWhitespace() }
+                        .let { if (it < 0) rawLine.lastIndex else it }
+                    (lineStart + last).coerceIn(lineStart, lineEnd - 1)
+                }
                 styled.addStyle(
                     SpanStyle(
                         color = markColor,

@@ -368,23 +368,23 @@ public final class Script {
             String line = source.text;
             int lineNo = source.line;
             if (line.length() > MAX_LINE_LEN) {
-                out.add(new Issue(lineNo, 0, "这一行超过 " + MAX_LINE_LEN + " 字符"));
+                out.add(new Issue(lineNo, 1, "这一行超过 " + MAX_LINE_LEN + " 字符"));
             }
             if (++sourceLines > MAX_LINES) {
-                out.add(new Issue(lineNo, 0, "脚本超过 " + MAX_LINES + " 行"));
+                out.add(new Issue(lineNo, 1, "脚本超过 " + MAX_LINES + " 行"));
             }
             if (line.startsWith("if") && line.length() > 2
                     && (Character.isWhitespace(line.charAt(2)) || line.charAt(2) == '(')) {
                 IfClause clause = parseIf(line.substring(2).trim());
                 if (clause == null) {
-                    out.add(new Issue(lineNo, 0,
+                    out.add(new Issue(lineNo, 1,
                             "if 写法不正确：应为 if (条件) { ... } 或 if (条件) alpha = 1"));
                     if (line.endsWith("{")) blocks.add(new Block(null, null, lineNo));
                     continue;
                 }
                 if (clause.block) {
                     if (blocks.size() >= 8) {
-                        out.add(new Issue(lineNo, 0, "if 嵌套超过 8 层"));
+                        out.add(new Issue(lineNo, 1, "if 嵌套超过 8 层"));
                     }
                     blocks.add(new Block(null, null, lineNo));
                 } else {
@@ -401,7 +401,7 @@ public final class Script {
                 String after = line.substring(1).trim();
                 if (after.isEmpty()) {
                     if (blocks.isEmpty()) {
-                        out.add(new Issue(lineNo, 0, "多余的 }"));
+                        out.add(new Issue(lineNo, -1, "多余的 }"));
                     } else {
                         blocks.remove(blocks.size() - 1);
                     }
@@ -410,16 +410,16 @@ public final class Script {
                 if (!after.startsWith("else")
                         || (after.length() > 4 && !Character.isWhitespace(after.charAt(4))
                         && after.charAt(4) != '{')) {
-                    out.add(new Issue(lineNo, 0, "} 后面只能写 else 或 else if"));
+                    out.add(new Issue(lineNo, 1, "} 后面只能写 else 或 else if"));
                     continue;
                 }
                 if (blocks.isEmpty()) {
-                    out.add(new Issue(lineNo, 0, "else 前没有对应的 if"));
+                    out.add(new Issue(lineNo, 1, "else 前没有对应的 if"));
                     continue;
                 }
                 Block block = blocks.get(blocks.size() - 1);
                 if (block.inElse) {
-                    out.add(new Issue(lineNo, 0, "同一个 if 不能写多个 else"));
+                    out.add(new Issue(lineNo, 1, "同一个 if 不能写多个 else"));
                 }
                 String rest = after.substring(4).trim();
                 if (rest.startsWith("if")
@@ -427,19 +427,19 @@ public final class Script {
                         || rest.charAt(2) == '(')) {
                     IfClause clause = parseIf(rest.substring(2).trim());
                     if (clause == null || !clause.block) {
-                        out.add(new Issue(lineNo, 0, "else if 条件或 { 的写法不正确"));
+                        out.add(new Issue(lineNo, 1, "else if 条件或 { 的写法不正确"));
                     }
                     continue;
                 }
                 if (!"{".equals(rest)) {
-                    out.add(new Issue(lineNo, 0, "else 后面必须是 { 或 else if"));
+                    out.add(new Issue(lineNo, 1, "else 后面必须是 { 或 else if"));
                     continue;
                 }
                 block.inElse = true;
                 continue;
             }
             if (line.startsWith("else")) {
-                out.add(new Issue(lineNo, 0, "else 前没有对应的 }"));
+                out.add(new Issue(lineNo, 1, "else 前没有对应的 }"));
                 continue;
             }
             String error = addAssignment(dummy, line, null);
@@ -450,10 +450,10 @@ public final class Script {
             }
         }
         if (!blocks.isEmpty()) {
-            out.add(new Issue(blocks.get(0).line, 0, "if 块没有闭合（缺少 }）"));
+            out.add(new Issue(blocks.get(0).line, -1, "if 块没有闭合（缺少 }）"));
         }
         if (!anyAssignment && out.isEmpty()) {
-            out.add(new Issue(1, 0, "脚本里没有任何赋值语句"));
+            out.add(new Issue(1, 1, "脚本里没有任何赋值语句"));
         }
         out.sort((a, b) -> a.line != b.line ? Integer.compare(a.line, b.line)
                 : Integer.compare(a.column, b.column));
