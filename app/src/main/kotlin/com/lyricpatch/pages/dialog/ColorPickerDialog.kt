@@ -1,6 +1,9 @@
 package com.lyricpatch.pages.dialog
 
-import com.lyricpatch.lib.*
+import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.SliderRow
+import com.lyricpatch.lib.bouncyTextField
+import com.lyricpatch.lib.rememberDialogMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row

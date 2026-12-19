@@ -1,6 +1,7 @@
 package com.lyricpatch.pages.dialog
 
-import com.lyricpatch.lib.*
+import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.rememberDialogMotion
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -28,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.lyricpatch.lib.BouncyTextButton
-import com.lyricpatch.pages.dialog.MotionDialog
 import com.lyricpatch.lib.rememberDialogMotion
 import com.lyricpatch.ui.UpdateChecker
 import com.lyricpatch.ui.UpdateDownloader

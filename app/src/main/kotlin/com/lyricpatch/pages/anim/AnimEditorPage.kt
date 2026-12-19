@@ -4,9 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -432,7 +434,15 @@ fun AnimEditorPage(
                                                     .bouncyTextField(),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                             )
-                                            if (exprs.size > 1) {
+                                            AnimatedVisibility(
+                                                visible = exprs.size > 1,
+                                                enter = expandHorizontally(
+                                                    animationSpec = bouncyExpand(),
+                                                ) + fadeIn(animationSpec = bouncyExpand()),
+                                                exit = shrinkHorizontally(
+                                                    animationSpec = bouncyExpand(),
+                                                ) + fadeOut(animationSpec = bouncyExpand()),
+                                            ) {
                                                 BouncyIconButton(
                                                     onClick = {
                                                         exprs = exprs.filterIndexed { i, _ -> i != index }

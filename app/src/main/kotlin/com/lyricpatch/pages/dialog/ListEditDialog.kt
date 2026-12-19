@@ -1,6 +1,12 @@
 package com.lyricpatch.pages.dialog
 
-import com.lyricpatch.lib.*
+import com.lyricpatch.lib.BouncyIconButton
+import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.bouncy
+import com.lyricpatch.lib.bouncyExpand
+import com.lyricpatch.lib.bouncyTextField
+import com.lyricpatch.lib.rememberDialogMotion
+import com.lyricpatch.lib.touchDebug
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.animateScrollBy

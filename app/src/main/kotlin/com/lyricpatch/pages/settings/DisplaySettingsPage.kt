@@ -12,7 +12,15 @@ import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.lyricpatch.lib.*
+import com.lyricpatch.lib.ActionRow
+import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.SettingsSection
+import com.lyricpatch.lib.SettingsSectionsLayout
+import com.lyricpatch.lib.SliderRow
+import com.lyricpatch.lib.SwitchRow
+import com.lyricpatch.lib.ValueRow
+import com.lyricpatch.lib.bouncyExpand
 import com.lyricpatch.ui.ConfigSession
 
 @Composable

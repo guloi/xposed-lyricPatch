@@ -4,9 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
@@ -138,7 +140,15 @@ internal fun EasingSection(
                                 .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
                                 .bouncyTextField(),
                         )
-                        if (exprs.size > 1) {
+                        AnimatedVisibility(
+                            visible = exprs.size > 1,
+                            enter = expandHorizontally(
+                                animationSpec = bouncyExpand(),
+                            ) + fadeIn(animationSpec = bouncyExpand()),
+                            exit = shrinkHorizontally(
+                                animationSpec = bouncyExpand(),
+                            ) + fadeOut(animationSpec = bouncyExpand()),
+                        ) {
                             BouncyIconButton(
                                 onClick = {
                                     onExprs(exprs.filterIndexed { i, _ -> i != index })
