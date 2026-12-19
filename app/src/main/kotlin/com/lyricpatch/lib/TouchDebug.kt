@@ -35,7 +35,7 @@ fun Modifier.touchDebug(
     cornerRadius: Dp = 12.dp,
 ): Modifier {
     if (!LocalTouchDebug.current) return this
-    // 用 error 色，避免和控件自己的紫色描边混在一起看不清
+    // 用 error 色，避免和控件自己的描边混在一起看不清
     val color = MaterialTheme.colorScheme.error
     
     return this.drawWithContent {

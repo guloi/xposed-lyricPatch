@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
+import com.lyricpatch.lib.longPressOnly
 import com.lyricpatch.lib.DialogWindowSync
 import com.lyricpatch.lib.rememberDialogMotion
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -51,6 +52,7 @@ import com.lyricpatch.ui.SystemUiCrashStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
 import com.lyricpatch.pages.settings.SettingsIndexPage
+import com.lyricpatch.pages.settings.SettingsSearchDialog
 import com.lyricpatch.pages.dialog.UpdateDialog
 import com.lyricpatch.pages.dialog.CrashLogDialog
 import kotlinx.coroutines.delay
@@ -68,6 +70,7 @@ fun MainPage(reloadKey: Int) {
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var searchOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 首次进入 / 从分类设置页返回：重新读一次磁盘
@@ -146,7 +149,11 @@ fun MainPage(reloadKey: Int) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(hostState = snackbar) },
         bottomBar = {
-            AppBottomBar(selected = tab, onSelect = { tab = it })
+            AppBottomBar(
+                selected = tab,
+                onSelect = { tab = it },
+                onSearch = { searchOpen = true },
+            )
         },
     ) { inner ->
         if (!session.loaded) {
@@ -165,6 +172,7 @@ fun MainPage(reloadKey: Int) {
                 else -> SettingsIndexPage(
                     modifier = Modifier.padding(inner),
                     onOpenCategory = { openCategory(it) },
+                    onSearch = { searchOpen = true },
                 )
             }
         }
@@ -198,6 +206,16 @@ fun MainPage(reloadKey: Int) {
                 content(tab)
             }
         }
+    }
+
+    if (searchOpen) {
+        SettingsSearchDialog(
+            onDismiss = { searchOpen = false },
+            onOpenCategory = { category ->
+                searchOpen = false
+                openCategory(category)
+            },
+        )
     }
 
     startupUpdate?.let { release ->
@@ -237,7 +255,11 @@ fun MainPage(reloadKey: Int) {
 }
 
 @Composable
-private fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun AppBottomBar(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onSearch: () -> Unit,
+) {
     val md3 = UiPrefs.bottomBarMd3
     val floating = UiPrefs.floatingBottomBar
     val labels = UiPrefs.bottomBarLabels
@@ -275,6 +297,7 @@ private fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                         label = "设置",
                         showLabel = labels,
                         onClick = { onSelect(1) },
+                        onLongClick = onSearch,
                     )
                 }
             }
@@ -297,6 +320,7 @@ private fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 onClick = { onSelect(1) },
                 icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
                 label = settingsLabel,
+                modifier = Modifier.longPressOnly(onSearch),
             )
         }
     } else {
@@ -324,6 +348,7 @@ private fun AppBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                     label = "设置",
                     showLabel = labels,
                     onClick = { onSelect(1) },
+                    onLongClick = onSearch,
                 )
             }
         }
@@ -339,6 +364,7 @@ private fun FloatingItem(
     label: String,
     showLabel: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val pill by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
@@ -357,7 +383,7 @@ private fun FloatingItem(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .bouncyClick(onClick = onClick)
+            .bouncyClick(onLongClick = onLongClick, onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -393,6 +419,7 @@ private fun ClassicItem(
     label: String,
     showLabel: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val color by animateColorAsState(
         targetValue = if (selected) {
@@ -416,7 +443,7 @@ private fun ClassicItem(
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
-            .bouncyClick(onClick = onClick)
+            .bouncyClick(onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

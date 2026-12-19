@@ -2,6 +2,7 @@ package com.lyricpatch.pages.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,17 +14,21 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.ActionRow
+import com.lyricpatch.lib.BouncyIconButton
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.StaggeredReveal
@@ -36,6 +41,7 @@ import com.lyricpatch.lib.StaggeredReveal
 fun SettingsIndexPage(
     modifier: Modifier = Modifier,
     onOpenCategory: (String) -> Unit,
+    onSearch: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
@@ -43,18 +49,26 @@ fun SettingsIndexPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) {
-                Text(
-                    "设置",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "选择要修改的部分",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "设置",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "选择要修改的部分；长按底栏「设置」可搜索",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                BouncyIconButton(onClick = onSearch) {
+                    Icon(Icons.Outlined.Search, contentDescription = "搜索设置")
+                }
             }
         }
         SETTINGS_INDEX_GROUPS.forEachIndexed { groupIndex, group ->

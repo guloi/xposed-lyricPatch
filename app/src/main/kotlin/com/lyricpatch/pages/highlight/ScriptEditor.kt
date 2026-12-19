@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.bouncyTextField
@@ -41,6 +42,7 @@ internal fun ScriptEditor(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    errorLine: Int = 0,
 ) {
     val codeStyle = MaterialTheme.typography.bodyMedium.copy(
         fontFamily = FontFamily.Monospace,
@@ -48,7 +50,19 @@ internal fun ScriptEditor(
     )
     val commentColor = MaterialTheme.colorScheme.outline
     val lineCount = value.count { it == '\n' } + 1
-    val lineNumbers = remember(lineCount) { (1..lineCount).joinToString("\n") }
+    val errorColor = MaterialTheme.colorScheme.error
+    val lineNumbers = remember(lineCount, errorLine, errorColor) {
+        buildAnnotatedString {
+            for (line in 1..lineCount) {
+                if (line > 1) append('\n')
+                if (line == errorLine) {
+                    withStyle(SpanStyle(color = errorColor)) { append(line.toString()) }
+                } else {
+                    append(line.toString())
+                }
+            }
+        }
+    }
     val transformation = remember(commentColor) { CommentTransformation(commentColor) }
     val horizontal = rememberScrollState()
 

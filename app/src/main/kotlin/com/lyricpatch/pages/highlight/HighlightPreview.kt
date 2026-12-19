@@ -73,12 +73,12 @@ internal fun HighlightPreview(
     val coverSeed = CoverSeedStore.seed
     val cover = remember(coverSeed, dark) { CoverMonet.constantsFor(coverSeed, dark) }
     val c1 by animateColorAsState(
-        targetValue = parseColor(color1, Color(0xFF8A6CFF)),
+        targetValue = parseColor(color1, Color(0xFF5CB67B)),
         animationSpec = bouncy(),
         label = "highlight-color-1",
     )
     val c2 by animateColorAsState(
-        targetValue = parseColor(color2, Color(0xFFE9A8FF)),
+        targetValue = parseColor(color2, Color(0xFFA8E063)),
         animationSpec = bouncy(),
         label = "highlight-color-2",
     )

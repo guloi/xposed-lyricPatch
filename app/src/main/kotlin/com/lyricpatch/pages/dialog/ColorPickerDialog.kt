@@ -90,7 +90,7 @@ fun ColorPickerDialog(
                     }
                 },
                 label = { Text("十六进制") },
-                placeholder = { Text("#8A6CFF") },
+                placeholder = { Text("#5CB67B") },
                 singleLine = true,
                 isError = hexError,
                 supportingText = {
@@ -132,9 +132,9 @@ private fun hsvToArgb(hue: Float, sat: Float, value: Float): Int {
     return android.graphics.Color.HSVToColor(hsv)
 }
 
-/** "#RRGGBB" / "#AARRGGBB" → [h, s, v]，解析失败退回紫色渐变起点 */
+/** "#RRGGBB" / "#AARRGGBB" → [h, s, v]，解析失败退回默认绿色 */
 private fun hexToHsv(hex: String): FloatArray {
-    val argb = runCatching { android.graphics.Color.parseColor(hex.trim()) }.getOrDefault(0xFF8A6CFF.toInt())
+    val argb = runCatching { android.graphics.Color.parseColor(hex.trim()) }.getOrDefault(0xFF5CB67B.toInt())
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(argb, hsv)
     return floatArrayOf(hsv[0], hsv[1] * 100f, hsv[2] * 100f)

@@ -133,8 +133,8 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
         runCatching { ConfigStore.isActive(context) }
     }
     var gradient by remember { mutableStateOf(raw(ConfKeys.CH_GRADIENT, "true") != "false") }
-    var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#8A6CFF")) }
-    var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#E9A8FF")) }
+    var color1 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_1, "#5CB67B")) }
+    var color2 by remember { mutableStateOf(raw(ConfKeys.CH_COLOR_2, "#A8E063")) }
     var monet by remember { mutableStateOf(raw(ConfKeys.CH_MONET, "false") == "true") }
     var alpha by remember { mutableStateOf(raw(ConfKeys.CH_ALPHA, "100").toIntOrNull() ?: 100) }
     var pulse by remember { mutableStateOf(raw(ConfKeys.CH_PULSE, "22").toIntOrNull() ?: 22) }
@@ -435,30 +435,32 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 ) {
                     Column {
                         ScriptHelpCard()
+                        val scriptErrorLine = remember(scriptCode) {
+                            if (scriptCode.isBlank()) 0 else Script.errorLine(scriptCode)
+                        }
                         ScriptEditor(
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
+                            errorLine = scriptErrorLine,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 2.dp),
                         )
-                        val scriptErrorLine = remember(scriptCode) {
-                            if (scriptCode.isBlank()) 0 else Script.errorLine(scriptCode)
+                        val syntaxStatus = when {
+                            scriptCode.isBlank() -> "语法检查：暂无脚本"
+                            scriptErrorLine > 0 -> "语法检查失败：第 $scriptErrorLine 行，会退回普通高亮"
+                            else -> "语法检查通过"
                         }
-                        AnimatedVisibility(
-                            visible = scriptErrorLine > 0,
-                            enter = expandVertically(animationSpec = bouncyExpand()) +
-                                fadeIn(animationSpec = bouncyExpand()),
-                            exit = shrinkVertically(animationSpec = bouncyExpand()) +
-                                fadeOut(animationSpec = bouncyExpand()),
-                        ) {
-                            Text(
-                                "第 $scriptErrorLine 行脚本解析失败，会退回普通高亮",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
-                        }
+                        Text(
+                            syntaxStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (scriptErrorLine > 0) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.tertiary
+                            },
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                        )
                         Text(
                             "安全说明：脚本由内置解释器执行，只支持数学表达式和变量赋值，不联网、不读写文件、不反射、不执行任意代码；解析失败自动退回普通高亮。",
                             style = MaterialTheme.typography.bodySmall,

@@ -13,9 +13,11 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +49,7 @@ import com.lyricpatch.ui.UiPrefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 页面里所有动画都从这一个文件取缓动：
@@ -134,27 +137,65 @@ fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
  * 可点区域的统一封装：按下缩放 + 触摸调试描边。
  * 弹窗按钮、行、卡片都用它，按压弹动由外观设置统一调整。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Modifier.bouncyClick(
     enabled: Boolean = true,
     noRipple: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale = rememberPressScale(pressed, enabled)
+    val click = if (onLongClick == null) {
+        Modifier.clickable(
+            interactionSource = interaction,
+            indication = if (noRipple) null else LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = if (noRipple) null else LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    }
     return this
         .touchDebug()
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
         }
-        .clickable(
-            interactionSource = interaction,
-            indication = if (noRipple) null else LocalIndication.current,
-            enabled = enabled,
-            onClick = onClick,
-        )
+        .then(click)
+}
+
+/** 只旁路监听长按，不消费触摸；给自带点击的控件（如 NavigationBarItem）用。 */
+@Composable
+fun Modifier.longPressOnly(onLongClick: () -> Unit): Modifier {
+    val current by rememberUpdatedState(onLongClick)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            var released = false
+            withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (!released) {
+                    val event = awaitPointerEvent()
+                    released = event.changes.none { it.pressed }
+                }
+            }
+            if (!released) {
+                current()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) break
+                }
+            }
+        }
+    }
 }
 
 /**

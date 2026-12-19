@@ -38,7 +38,7 @@ internal fun ScriptHelpCard() {
             )
             Spacer(Modifier.height(6.dp))
             HelpRow("注释", "# / // 行内注释；/* ... */ 块注释")
-            HelpRow("编辑器", "左侧行号；注释标灰；长行横向滚动；括号未闭合时自动续行")
+            HelpRow("编辑器", "左侧行号；注释标灰；长行横向滚动；括号未闭合时自动续行；下方实时语法检查")
             HelpRow("变量", "t 当前词进度 · i 词序号 · n 总词数 · p 整行进度 · pi / e")
             HelpRow("输出", "alpha 透明度 · mix 混色 · hue 色相 · light 明度")
             HelpRow("条件", "if (条件) { ... } else { ... }、else if；也可以单行 if (条件) alpha = 1")

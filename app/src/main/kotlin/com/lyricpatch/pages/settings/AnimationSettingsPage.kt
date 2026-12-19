@@ -132,8 +132,8 @@ private fun LyricAnimSection() {
     }
     BouncyVisibility(visible = highlight == "gradient" || highlight == "pulse") {
         Column {
-        val color1 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" }
-        val color2 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" }
+        val color1 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#5CB67B" }
+        val color2 = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#A8E063" }
         RowDivider()
         ValueRow(
             title = "高亮颜色 1",
@@ -233,7 +233,7 @@ private fun LyricAnimSection() {
     if (pickColor1) {
         ColorPickerDialog(
             title = "高亮颜色 1",
-            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#8A6CFF" },
+            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_1).ifBlank { "#5CB67B" },
             onDismiss = { pickColor1 = false },
             onConfirm = { ConfigSession.set(ConfKeys.HIGHLIGHT_COLOR_1, it) },
         )
@@ -241,7 +241,7 @@ private fun LyricAnimSection() {
     if (pickColor2) {
         ColorPickerDialog(
             title = "高亮颜色 2",
-            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#E9A8FF" },
+            initial = ConfigSession.raw(ConfKeys.HIGHLIGHT_COLOR_2).ifBlank { "#A8E063" },
             onDismiss = { pickColor2 = false },
             onConfirm = { ConfigSession.set(ConfKeys.HIGHLIGHT_COLOR_2, it) },
         )

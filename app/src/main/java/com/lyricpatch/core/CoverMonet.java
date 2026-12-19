@@ -27,7 +27,7 @@ import dev.sasikanth.material.color.utilities.scheme.SchemeTonalSpot;
  */
 public final class CoverMonet {
 
-    public static final int DEFAULT_SEED = 0xFF5B4BC6;
+    public static final int DEFAULT_SEED = 0xFF5CB67B;
     private static final int SAMPLE_SIZE = 64;
 
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor(runnable -> {

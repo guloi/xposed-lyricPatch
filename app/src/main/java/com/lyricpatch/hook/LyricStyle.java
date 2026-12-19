@@ -98,10 +98,10 @@ public final class LyricStyle {
 
     private static final Paint OVERLAY = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** 逐字高亮的渐变起止色（可在设置里改） */
-    private static volatile int[] sGradient = {0xFF8A6CFF, 0xFFE9A8FF};
+    private static volatile int[] sGradient = {0xFF5CB67B, 0xFFA8E063};
     /** 自定义逐字高亮：颜色 / 不透明度 / 弹动幅度 / 弹动曲线 */
     private static volatile boolean sChGradient = true;
-    private static volatile int[] sChColors = {0xFF8A6CFF, 0xFFE9A8FF};
+    private static volatile int[] sChColors = {0xFF5CB67B, 0xFFA8E063};
     private static volatile int sChAlpha = 100;
     private static volatile int sChPulse = 22;
     private static volatile Interpolator sChEasing = new OvershootInterpolator(1.8f);
@@ -160,8 +160,8 @@ public final class LyricStyle {
         boolean appear = Conf.bool(ConfKeys.LYRIC_APPEAR, true);
         String highlight = Conf.get(ConfKeys.WORD_HIGHLIGHT, "off");
         String customAnims = Conf.get(ConfKeys.CUSTOM_ANIMS, "");
-        int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#8A6CFF"), 0xFF8A6CFF);
-        int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#E9A8FF"), 0xFFE9A8FF);
+        int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#5CB67B"), 0xFF5CB67B);
+        int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#A8E063"), 0xFFA8E063);
         int pulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
         sGradient = new int[]{color1, color2};
         sPulsePercent = pulse;
@@ -169,8 +169,8 @@ public final class LyricStyle {
         // 自定义逐字高亮
         sChGradient = Conf.bool(ConfKeys.CH_GRADIENT, true);
         sChColors = new int[]{
-                parseColor(Conf.get(ConfKeys.CH_COLOR_1, "#8A6CFF"), 0xFF8A6CFF),
-                parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#E9A8FF"), 0xFFE9A8FF),
+                parseColor(Conf.get(ConfKeys.CH_COLOR_1, "#5CB67B"), 0xFF5CB67B),
+                parseColor(Conf.get(ConfKeys.CH_COLOR_2, "#A8E063"), 0xFFA8E063),
         };
         sChAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.CH_ALPHA, 100)));
         sChScript = Conf.bool(ConfKeys.CH_SCRIPT, false);

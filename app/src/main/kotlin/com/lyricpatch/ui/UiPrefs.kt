@@ -17,7 +17,7 @@ object UiPrefs {
 
     private const val FILE = "ui_prefs"
 
-    const val DEFAULT_ACCENT = "#5B4BC6"
+    const val DEFAULT_ACCENT = "#5CB67B"
     const val DEFAULT_BOUNCE = 18
     const val DEFAULT_PRESS = 5
 
