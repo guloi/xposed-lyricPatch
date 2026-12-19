@@ -124,7 +124,7 @@ fun LogsPage(onBack: () -> Unit) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(logs, key = { it.id }) { entry ->
+                    items(logs, key = { it.id to it.time }) { entry ->
                         SettingsCard(horizontalPadding = 0.dp) {
                             LogEntryRow(
                                 entry = entry,
@@ -158,7 +158,7 @@ private fun LogEntryRow(
     time: String,
     onCopy: (String) -> Unit,
 ) {
-    var expanded by remember(entry.id) { mutableStateOf(false) }
+    var expanded by remember(entry.id, entry.time) { mutableStateOf(false) }
     val level = levelLabel(entry.level)
     val color = when (entry.level) {
         "warn" -> MaterialTheme.colorScheme.tertiary

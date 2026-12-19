@@ -56,11 +56,18 @@ object AppLog {
                 if (last != null && isRepeatedHook(last, entry)) continue
                 kept.add(entry)
             }
-            fileCount = kept.size
+            val limited = kept.takeLast(MAX_ENTRIES)
+            // 日志 id 只保留 1..80，不随运行时间无限递增；载入旧文件时顺手重排。
+            val reindexed = limited.mapIndexed { index, entry ->
+                if (entry.id == index + 1L) entry else entry.copy(id = index + 1L)
+            }
+            val idsChanged = kept.size != limited.size ||
+                limited.zip(reindexed).any { (old, new) -> old.id != new.id }
+            fileCount = reindexed.size
             entries.clear()
-            entries.addAll(kept.takeLast(MAX_ENTRIES))
-            nextId = (entries.maxOfOrNull { it.id } ?: 0L) + 1L
-            if (kept.size != parsed.size || kept.size > MAX_ENTRIES) rewriteLocked()
+            entries.addAll(reindexed)
+            nextId = if (entries.size >= MAX_ENTRIES) 1L else entries.size.toLong() + 1L
+            if (kept.size != parsed.size || idsChanged) rewriteLocked()
         }
     }
 
@@ -101,12 +108,13 @@ object AppLog {
                 return
             }
             val entry = AppLogEntry(
-                id = nextId++,
+                id = nextId,
                 time = time,
                 level = level,
                 message = text,
                 source = source,
             )
+            nextId = (nextId % MAX_ENTRIES) + 1L
             entries.add(entry)
             while (entries.size > MAX_ENTRIES) entries.removeAt(0)
             appendLocked(entry)
