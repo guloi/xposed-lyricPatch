@@ -505,9 +505,17 @@ public final class LyricSourceProxy implements InvocationHandler {
                 if (hasWords(original)) return fillTranslation(original, track);
 
                 Object ours = fetch(track, enhanced);
+                if (ours == null && enhanced) {
+                    // 有些 ROM 的逐字轮拿到 null 后不会再来问行级轮，命中也会整首不出词。
+                    // 增强轮没有逐字时，直接退回行级歌词，至少先让状态栏有词。
+                    ours = fetch(track, false);
+                    if (ours != null) {
+                        Logs.i("fetchEnhanced: 无逐字，回退行级歌词 " + str(track, "title"));
+                    }
+                }
                 if (ours != null) {
-                    Logs.d("wrap(" + name + "): 用我们的逐字结果替换"
-                            + (original == null ? "（原源 null）" : "（原源无逐字）"));
+                    Logs.d("wrap(" + name + "): 用我们的歌词结果替换"
+                            + (original == null ? "（原源 null）" : "（原源无逐字/无词）"));
                     return ours;
                 }
                 // 我们没匹配到（比如播放器自带的歌词源命中了），但 ROM 那份没有翻译：
