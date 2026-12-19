@@ -17,14 +17,14 @@ data class AppLogEntry(
 /**
  * App 内运行日志。
  *
- * 只保留最近 200 条，JSON Lines 追加写入私有目录；日志量很低，不会拖慢界面。
+ * 只保留最近 80 条，JSON Lines 追加写入私有目录；超过 80 条时自动裁剪旧日志。
  * hook 报活、崩溃和配置错误都会记进去；SystemUI 的详细调试日志仍在 logcat。
  */
 object AppLog {
 
     private const val FILE_NAME = "app_logs.jsonl"
-    private const val MAX_ENTRIES = 200
-    private const val TRIM_SLACK = 60
+    private const val MAX_ENTRIES = 80
+    private const val TRIM_SLACK = 0
     private const val MAX_MESSAGE = 16_000
     private val lock = Any()
 
@@ -53,7 +53,7 @@ object AppLog {
             entries.clear()
             entries.addAll(kept.takeLast(MAX_ENTRIES))
             nextId = (entries.maxOfOrNull { it.id } ?: 0L) + 1L
-            if (kept.size != parsed.size) rewriteLocked()
+            if (kept.size != parsed.size || kept.size > MAX_ENTRIES) rewriteLocked()
         }
     }
 

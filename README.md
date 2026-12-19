@@ -44,7 +44,7 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 
 ### 运行日志
 
-设置 → 模块 → 调试 → 运行日志。
+设置 → 模块 → 调试 → 运行日志。日志只保留最近 80 条，超过后自动删除旧记录。
 
 - 每条默认折叠，点开看完整内容；每条可单独复制，右上角可复制全部或清空（需要确认）。
 - 包含 App 事件、hook 随报活回传的日志、SystemUI / App 崩溃记录；hook 的详细调试日志仍在 logcat。
