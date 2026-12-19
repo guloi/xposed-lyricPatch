@@ -46,11 +46,21 @@ object Script {
         return cachedError
     }
 
-    /** 一次拿到行号、列号和原因，供脚本编辑器实时语法检查使用。 */
+    /** 一次拿到行号、列号和原因，供单点语法提示使用。 */
     fun check(code: String): Check {
         if (code.isBlank()) return Check(0, "", 0)
         ensure(code)
         return Check(cachedErrorLine, cachedError, cachedErrorColumn)
+    }
+
+    /** 整段脚本检查：返回所有行上的语法问题；通过时返回空列表。 */
+    fun checkAll(code: String): List<Check> {
+        if (code.isBlank()) return emptyList()
+        ensure(code)
+        if (cachedPlan != null) return emptyList()
+        val issues = CoreScript.check(code).map { Check(it.line, it.reason, it.column) }
+        if (issues.isNotEmpty()) return issues
+        return listOf(Check(cachedErrorLine, cachedError, cachedErrorColumn))
     }
 
     data class Check(val line: Int, val reason: String, val column: Int = 0)

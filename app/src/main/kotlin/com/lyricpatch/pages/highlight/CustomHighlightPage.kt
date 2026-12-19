@@ -435,34 +435,38 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 ) {
                     Column {
                         ScriptHelpCard()
-                        val scriptCheck = remember(scriptCode) { Script.check(scriptCode) }
-                        val scriptErrorLine = scriptCheck.line
+                        val scriptIssues = remember(scriptCode) { Script.checkAll(scriptCode) }
                         ScriptEditor(
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
-                            errorLine = scriptErrorLine,
-                            errorColumn = scriptCheck.column,
+                            errors = scriptIssues,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 2.dp),
                         )
                         val syntaxStatus = when {
                             scriptCode.isBlank() -> "语法检查：暂无脚本"
-                            scriptErrorLine > 0 -> buildString {
-                                append("语法检查失败：第 ")
-                                append(scriptErrorLine)
-                                append(" 行")
-                                if (scriptCheck.reason.isNotBlank()) {
-                                    append(" · ")
-                                    append(scriptCheck.reason)
+                            scriptIssues.isEmpty() -> "语法检查通过"
+                            else -> buildString {
+                                append("语法检查失败：")
+                                append(scriptIssues.size)
+                                append(" 处")
+                                scriptIssues.forEach { issue ->
+                                    append('\n')
+                                    append("第 ")
+                                    append(issue.line)
+                                    append(" 行")
+                                    if (issue.reason.isNotBlank()) {
+                                        append(" · ")
+                                        append(issue.reason)
+                                    }
                                 }
                             }
-                            else -> "语法检查通过"
                         }
                         Text(
                             syntaxStatus,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (scriptErrorLine > 0) {
+                            color = if (scriptIssues.isNotEmpty()) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.tertiary

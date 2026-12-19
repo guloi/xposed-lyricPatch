@@ -33,6 +33,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.bouncyTextField
+import com.lyricpatch.lib.custom.Script
 
 /**
  * 脚本编辑器：左侧逻辑行号、注释标灰、错误行高亮；超出宽度的部分自动换行。
@@ -43,8 +44,7 @@ internal fun ScriptEditor(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    errorLine: Int = 0,
-    errorColumn: Int = 0,
+    errors: List<Script.Check> = emptyList(),
 ) {
     val codeStyle = MaterialTheme.typography.bodyMedium.copy(
         fontFamily = FontFamily.Monospace,
@@ -53,6 +53,7 @@ internal fun ScriptEditor(
     val commentColor = MaterialTheme.colorScheme.outline
     val errorColor = MaterialTheme.colorScheme.error
     val markColor = MaterialTheme.colorScheme.primary
+    val errorLines = remember(errors) { errors.map { it.line }.toSet() }
     val logicalStarts = remember(value) {
         val starts = HashMap<Int, Int>()
         var number = 1
@@ -66,12 +67,12 @@ internal fun ScriptEditor(
         starts
     }
     var visualStarts by remember { mutableStateOf(IntArray(0)) }
-    val lineNumbers = remember(visualStarts, logicalStarts, errorLine, errorColor) {
+    val lineNumbers = remember(visualStarts, logicalStarts, errorLines, errorColor) {
         buildAnnotatedString {
             visualStarts.forEachIndexed { index, start ->
                 if (index > 0) append('\n')
                 val logicalLine = logicalStarts[start] ?: return@forEachIndexed
-                if (logicalLine == errorLine) {
+                if (logicalLine in errorLines) {
                     withStyle(SpanStyle(color = errorColor)) { append(logicalLine.toString()) }
                 } else {
                     append(logicalLine.toString())
@@ -79,8 +80,8 @@ internal fun ScriptEditor(
             }
         }
     }
-    val transformation = remember(commentColor, errorColor, errorLine, errorColumn, markColor) {
-        CommentTransformation(commentColor, errorColor, errorLine, errorColumn, markColor)
+    val transformation = remember(commentColor, errorColor, errors, markColor) {
+        CommentTransformation(commentColor, errorColor, errors, markColor)
     }
 
     Column(modifier) {
@@ -130,10 +131,24 @@ internal fun ScriptEditor(
 private class CommentTransformation(
     private val color: Color,
     private val errorColor: Color,
-    private val errorLine: Int,
-    private val errorColumn: Int,
+    private val errors: List<Script.Check>,
     private val markColor: Color,
 ) : VisualTransformation {
+
+    private fun lineRange(raw: String, lineNumber: Int): IntArray? {
+        var start = 0
+        var line = 1
+        while (line < lineNumber && start < raw.length) {
+            val newline = raw.indexOf('\n', start)
+            if (newline < 0) return null
+            start = newline + 1
+            line++
+        }
+        if (line != lineNumber || start >= raw.length) return null
+        val newline = raw.indexOf('\n', start)
+        return intArrayOf(start, if (newline < 0) raw.length else newline)
+    }
+
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
         val styled = AnnotatedString.Builder()
@@ -170,43 +185,32 @@ private class CommentTransformation(
             }
             i++
         }
-        if (errorLine > 0) {
-            var lineStart = 0
-            var line = 1
-            while (line < errorLine && lineStart < raw.length) {
-                val newline = raw.indexOf('\n', lineStart)
-                if (newline < 0) {
-                    lineStart = raw.length
-                    break
-                }
-                lineStart = newline + 1
-                line++
+        val highlightedLines = HashSet<Int>()
+        for (issue in errors) {
+            val range = lineRange(raw, issue.line) ?: continue
+            val lineStart = range[0]
+            val lineEnd = range[1]
+            if (highlightedLines.add(issue.line) && lineEnd > lineStart) {
+                styled.addStyle(
+                    SpanStyle(background = errorColor.copy(alpha = 0.10f)),
+                    lineStart,
+                    lineEnd,
+                )
             }
-            if (line == errorLine && lineStart < raw.length) {
-                val newline = raw.indexOf('\n', lineStart)
-                val lineEnd = if (newline < 0) raw.length else newline
-                if (lineEnd > lineStart) {
-                    styled.addStyle(
-                        SpanStyle(background = errorColor.copy(alpha = 0.10f)),
-                        lineStart,
-                        lineEnd,
-                    )
-                }
-                if (errorColumn > 0 && lineEnd > lineStart) {
-                    val rawLine = raw.substring(lineStart, lineEnd)
-                    val leading = rawLine.indexOfFirst { !it.isWhitespace() }
-                        .let { if (it < 0) 0 else it }
-                    val contentStart = lineStart + leading
-                    val at = (contentStart + errorColumn - 1).coerceIn(contentStart, lineEnd - 1)
-                    styled.addStyle(
-                        SpanStyle(
-                            color = markColor,
-                            background = markColor.copy(alpha = 0.18f),
-                        ),
-                        at,
-                        (at + 1).coerceAtMost(lineEnd),
-                    )
-                }
+            if (issue.column > 0 && lineEnd > lineStart) {
+                val rawLine = raw.substring(lineStart, lineEnd)
+                val leading = rawLine.indexOfFirst { !it.isWhitespace() }
+                    .let { if (it < 0) 0 else it }
+                val contentStart = lineStart + leading
+                val at = (contentStart + issue.column - 1).coerceIn(contentStart, lineEnd - 1)
+                styled.addStyle(
+                    SpanStyle(
+                        color = markColor,
+                        background = markColor.copy(alpha = 0.18f),
+                    ),
+                    at,
+                    (at + 1).coerceAtMost(lineEnd),
+                )
             }
         }
         return TransformedText(styled.toAnnotatedString(), OffsetMapping.Identity)
