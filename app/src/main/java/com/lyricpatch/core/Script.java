@@ -80,10 +80,22 @@ public final class Script {
     private static final class SourceLine {
         final String text;
         final int line;
+        final int column;
 
-        SourceLine(String text, int line) {
+        SourceLine(String text, int line, int column) {
             this.text = text;
             this.line = line;
+            this.column = column;
+        }
+    }
+
+    private static final class Segment {
+        final String text;
+        final int start;
+
+        Segment(String text, int start) {
+            this.text = text;
+            this.start = start;
         }
     }
 
@@ -346,25 +358,26 @@ public final class Script {
      * if (a){a = 1} -> if (a){ / a = 1 / }
      * 也保留 } else { 的写法，方便单行 if / else。
      */
-    private static List<String> splitBraces(String raw) {
-        List<String> out = new ArrayList<>();
+    private static List<Segment> splitBraces(String raw) {
+        List<Segment> out = new ArrayList<>();
         StringBuilder buf = new StringBuilder();
+        int start = 0;
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
             if (c == '{') {
                 buf.append(c);
-                out.add(buf.toString());
-                buf.setLength(0);
+                addSegment(out, buf, start);
+                start = i + 1;
             } else if (c == ';') {
                 if (buf.toString().trim().length() > 0) {
-                    out.add(buf.toString());
-                    buf.setLength(0);
+                    addSegment(out, buf, start);
                 }
+                start = i + 1;
             } else if (c == '}') {
                 if (buf.toString().trim().length() > 0) {
-                    out.add(buf.toString());
-                    buf.setLength(0);
+                    addSegment(out, buf, start);
                 }
+                start = i;
                 buf.append(c);
                 int j = i + 1;
                 while (j < raw.length() && Character.isWhitespace(raw.charAt(j))) j++;
@@ -372,15 +385,21 @@ public final class Script {
                         && (j + 4 >= raw.length()
                         || !Character.isLetterOrDigit(raw.charAt(j + 4)));
                 if (!followedByElse) {
-                    out.add(buf.toString());
-                    buf.setLength(0);
+                    addSegment(out, buf, start);
+                    start = i + 1;
                 }
             } else {
                 buf.append(c);
             }
         }
-        if (buf.length() > 0) out.add(buf.toString());
+        if (buf.length() > 0) addSegment(out, buf, start);
         return out;
+    }
+
+    private static void addSegment(List<Segment> out, StringBuilder buf, int start) {
+        if (buf.length() == 0) return;
+        out.add(new Segment(buf.toString(), start));
+        buf.setLength(0);
     }
 
     /** 一条语法检查结果。 */
@@ -394,6 +413,11 @@ public final class Script {
             this.column = column;
             this.reason = reason;
         }
+    }
+
+    private static void addIssue(List<Issue> out, SourceLine source, int localColumn, String reason) {
+        int column = localColumn > 0 ? source.column + localColumn - 1 : localColumn;
+        out.add(new Issue(source.line, column, reason));
     }
 
     /**
@@ -416,29 +440,29 @@ public final class Script {
             String line = source.text;
             int lineNo = source.line;
             if (line.length() > MAX_LINE_LEN) {
-                out.add(new Issue(lineNo, 1, "这一行超过 " + MAX_LINE_LEN + " 字符"));
+                addIssue(out, source, 1, "这一行超过 " + MAX_LINE_LEN + " 字符");
             }
             if (++sourceLines > MAX_LINES) {
-                out.add(new Issue(lineNo, 1, "脚本超过 " + MAX_LINES + " 行"));
+                addIssue(out, source, 1, "脚本超过 " + MAX_LINES + " 行");
             }
             if (line.startsWith("if") && line.length() > 2
                     && (Character.isWhitespace(line.charAt(2)) || line.charAt(2) == '(')) {
                 IfClause clause = parseIf(line.substring(2).trim());
                 if (clause == null) {
-                    out.add(new Issue(lineNo, 1,
-                            "if 写法不正确：应为 if (条件) { ... } 或 if (条件) alpha = 1"));
+                    addIssue(out, source, 1,
+                            "if 写法不正确：应为 if (条件) { ... } 或 if (条件) alpha = 1");
                     if (line.endsWith("{")) blocks.add(new Block(null, null, lineNo));
                     continue;
                 }
                 if (clause.block) {
                     if (blocks.size() >= 8) {
-                        out.add(new Issue(lineNo, 1, "if 嵌套超过 8 层"));
+                        addIssue(out, source, 1, "if 嵌套超过 8 层");
                     }
                     blocks.add(new Block(null, null, lineNo));
                 } else {
                     String error = addAssignment(dummy, clause.rest, null);
                     if (error != null) {
-                        out.add(new Issue(lineNo, sErrorColumn.get(), error));
+                        addIssue(out, source, sErrorColumn.get(), error);
                     } else {
                         anyAssignment = true;
                     }
@@ -449,7 +473,7 @@ public final class Script {
                 String after = line.substring(1).trim();
                 if (after.isEmpty()) {
                     if (blocks.isEmpty()) {
-                        out.add(new Issue(lineNo, -1, "多余的 }"));
+                        addIssue(out, source, -1, "多余的 }");
                     } else {
                         blocks.remove(blocks.size() - 1);
                     }
@@ -458,16 +482,16 @@ public final class Script {
                 if (!after.startsWith("else")
                         || (after.length() > 4 && !Character.isWhitespace(after.charAt(4))
                         && after.charAt(4) != '{')) {
-                    out.add(new Issue(lineNo, 1, "} 后面只能写 else 或 else if"));
+                    addIssue(out, source, 1, "} 后面只能写 else 或 else if");
                     continue;
                 }
                 if (blocks.isEmpty()) {
-                    out.add(new Issue(lineNo, 1, "else 前没有对应的 if"));
+                    addIssue(out, source, 1, "else 前没有对应的 if");
                     continue;
                 }
                 Block block = blocks.get(blocks.size() - 1);
                 if (block.inElse) {
-                    out.add(new Issue(lineNo, 1, "同一个 if 不能写多个 else"));
+                    addIssue(out, source, 1, "同一个 if 不能写多个 else");
                 }
                 String rest = after.substring(4).trim();
                 if (rest.startsWith("if")
@@ -475,24 +499,24 @@ public final class Script {
                         || rest.charAt(2) == '(')) {
                     IfClause clause = parseIf(rest.substring(2).trim());
                     if (clause == null || !clause.block) {
-                        out.add(new Issue(lineNo, 1, "else if 条件或 { 的写法不正确"));
+                        addIssue(out, source, 1, "else if 条件或 { 的写法不正确");
                     }
                     continue;
                 }
                 if (!"{".equals(rest)) {
-                    out.add(new Issue(lineNo, 1, "else 后面必须是 { 或 else if"));
+                    addIssue(out, source, 1, "else 后面必须是 { 或 else if");
                     continue;
                 }
                 block.inElse = true;
                 continue;
             }
             if (line.startsWith("else")) {
-                out.add(new Issue(lineNo, 1, "else 前没有对应的 }"));
+                addIssue(out, source, 1, "else 前没有对应的 }");
                 continue;
             }
             String error = addAssignment(dummy, line, null);
             if (error != null) {
-                out.add(new Issue(lineNo, sErrorColumn.get(), error));
+                addIssue(out, source, sErrorColumn.get(), error);
             } else {
                 anyAssignment = true;
             }
@@ -517,14 +541,19 @@ public final class Script {
         StringBuilder buffer = new StringBuilder();
         int depth = 0;
         int startLine = 0;
+        int startColumn = 1;
         int lineNo = 0;
         for (String raw : code.split("\n", -1)) {
             lineNo++;
-            for (String segment : splitBraces(raw)) {
-                String part = segment.trim();
+            for (Segment segment : splitBraces(raw)) {
+                String part = segment.text.trim();
                 if (buffer.length() == 0) {
                     if (part.isEmpty()) continue;
                     startLine = lineNo;
+                    int lead = 0;
+                    while (lead < segment.text.length()
+                            && Character.isWhitespace(segment.text.charAt(lead))) lead++;
+                    startColumn = segment.start + lead + 1;
                 } else if (!part.isEmpty()) {
                     buffer.append(' ');
                 }
@@ -537,13 +566,13 @@ public final class Script {
                     }
                 }
                 if (buffer.length() > 0 && depth == 0) {
-                    out.add(new SourceLine(buffer.toString(), startLine));
+                    out.add(new SourceLine(buffer.toString(), startLine, startColumn));
                     buffer.setLength(0);
                 }
             }
         }
         if (buffer.length() > 0) {
-            out.add(new SourceLine(buffer.toString(), startLine));
+            out.add(new SourceLine(buffer.toString(), startLine, startColumn));
         }
         // 允许 } 和下一行的 else / else if 组合，和把 else 写在同一行等价。
         List<SourceLine> merged = new ArrayList<>();
@@ -555,7 +584,8 @@ public final class Script {
                         && (next.length() == 4 || Character.isWhitespace(next.charAt(4))
                         || next.charAt(4) == '{');
                 if (elseLine) {
-                    merged.add(new SourceLine("} " + next, out.get(i + 1).line));
+                    merged.add(new SourceLine("} " + next, out.get(i + 1).line,
+                            Math.max(1, out.get(i + 1).column - 2)));
                     i++;
                     continue;
                 }
@@ -653,7 +683,10 @@ public final class Script {
         String line = text.trim();
         if (line.startsWith("let ")) line = line.substring(4).trim();
         int eq = line.indexOf('=');
-        if (eq <= 0) return "语句缺少 = 赋值";
+        if (eq <= 0) {
+            sErrorColumn.set(1);
+            return "语句缺少 = 赋值";
+        }
         if (eq + 1 < line.length() && line.charAt(eq + 1) == '=') {
             sErrorColumn.set(eq + 1);
             return "== 是比较运算符，不能直接赋值；条件请写在 if 里";
@@ -670,7 +703,7 @@ public final class Script {
             return "变量名不合法：只能用字母、数字、下划线，且不能以数字开头";
         }
         if (expr.isEmpty()) {
-            sErrorColumn.set(eq + 2);
+            sErrorColumn.set(eq + 1);
             return "= 后面缺少表达式";
         }
         Parser parser = new Parser(expr);

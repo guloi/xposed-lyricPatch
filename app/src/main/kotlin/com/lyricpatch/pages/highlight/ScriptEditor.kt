@@ -200,10 +200,19 @@ private class CommentTransformation(
             if (issue.column != 0 && lineEnd > lineStart) {
                 val rawLine = raw.substring(lineStart, lineEnd)
                 val at = if (issue.column > 0) {
-                    val leading = rawLine.indexOfFirst { !it.isWhitespace() }
-                        .let { if (it < 0) 0 else it }
-                    val contentStart = lineStart + leading
-                    (contentStart + issue.column - 1).coerceIn(contentStart, lineEnd - 1)
+                    var pos = (lineStart + issue.column - 1).coerceIn(lineStart, lineEnd - 1)
+                    if (raw[pos - lineStart].isWhitespace()) {
+                        var next = pos
+                        while (next < lineEnd && raw[next - lineStart].isWhitespace()) next++
+                        if (next < lineEnd) {
+                            pos = next
+                        } else {
+                            var prev = pos
+                            while (prev > lineStart && raw[prev - lineStart].isWhitespace()) prev--
+                            pos = prev
+                        }
+                    }
+                    pos
                 } else {
                     val last = rawLine.indexOfLast { !it.isWhitespace() }
                         .let { if (it < 0) rawLine.lastIndex else it }
