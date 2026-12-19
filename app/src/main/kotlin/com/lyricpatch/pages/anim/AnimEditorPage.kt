@@ -56,6 +56,7 @@ import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.bouncyExpand
+import com.lyricpatch.lib.bouncyTextField
 import com.lyricpatch.lib.custom.CustomAnim
 import com.lyricpatch.lib.custom.EASING_OPTIONS
 import com.lyricpatch.lib.custom.Expr
@@ -236,7 +237,7 @@ fun AnimEditorPage(
                 onValueChange = { previewText = it },
                 label = { Text("预览文字") },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).bouncyTextField(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
             OutlinedTextField(
@@ -244,7 +245,7 @@ fun AnimEditorPage(
                 onValueChange = { name = it },
                 label = { Text("名字") },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).bouncyTextField(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
             )
         }
@@ -427,7 +428,8 @@ fun AnimEditorPage(
                                                 },
                                                 label = { Text("第 ${index + 1} 条") },
                                                 singleLine = true,
-                                                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+                                                modifier = Modifier.weight(1f).padding(horizontal = 16.dp)
+                                                    .bouncyTextField(),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                             )
                                             if (exprs.size > 1) {
@@ -495,7 +497,8 @@ fun AnimEditorPage(
                             },
                             label = { Text("动画 JSON") },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp)
-                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .bouncyTextField(),
                             textStyle = TextStyle(fontFamily = FontFamily.Monospace),
                             isError = jsonError != null,
                             supportingText = {

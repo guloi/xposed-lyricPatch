@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.PageAction
 import com.lyricpatch.lib.PageActionRow
+import com.lyricpatch.lib.bouncyTextField
 import com.lyricpatch.lib.custom.CustomAnim
 import org.json.JSONObject
 
@@ -41,7 +42,8 @@ internal fun JsonPage(
         OutlinedTextField(
             value = text,
             onValueChange = onChange,
-            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 20.dp)
+                .bouncyTextField(),
             textStyle = TextStyle(fontFamily = FontFamily.Monospace),
         )
         if (error != null) {

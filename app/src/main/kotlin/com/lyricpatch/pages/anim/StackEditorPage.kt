@@ -34,6 +34,7 @@ import com.lyricpatch.lib.PlaybackBar
 import com.lyricpatch.lib.RowDivider
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.StaggeredReveal
+import com.lyricpatch.lib.bouncyTextField
 import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.custom.CustomAnim
 import kotlin.math.max
@@ -110,7 +111,7 @@ fun StackEditorPage(
             onValueChange = { previewText = it },
             label = { Text("预览文字") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).bouncyTextField(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         )
         Spacer(Modifier.height(8.dp))

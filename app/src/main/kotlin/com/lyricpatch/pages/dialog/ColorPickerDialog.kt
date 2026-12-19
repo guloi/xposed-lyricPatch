@@ -95,7 +95,7 @@ fun ColorPickerDialog(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().bouncyTextField(),
             )
         }
         Spacer(Modifier.height(12.dp))

@@ -9,7 +9,7 @@ import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.pages.settings.BottomBarPage
 
-/** 底边栏设置页容器；内容在 pages/BottomBarPage.kt */
+/** 底边栏设置页容器；内容在 pages/settings/BottomBarPage.kt */
 class BottomBarActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

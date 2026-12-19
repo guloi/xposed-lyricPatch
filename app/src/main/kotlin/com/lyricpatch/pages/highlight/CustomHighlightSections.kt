@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.BouncyIconButton
+import com.lyricpatch.lib.bouncyTextField
 import com.lyricpatch.lib.bouncy
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.bouncyExpand
@@ -134,7 +135,8 @@ internal fun EasingSection(
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                                .bouncyTextField(),
                         )
                         if (exprs.size > 1) {
                             BouncyIconButton(

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lyricpatch.lib.BouncyTextButton
+import com.lyricpatch.lib.bouncyTextField
 import com.lyricpatch.pages.dialog.ColorPickerDialog
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.PageTopBar
@@ -344,7 +345,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 value = progress,
                 onValueChange = { progress = it },
                 valueRange = 0f..1f,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().bouncyTextField(),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BouncyTextButton(onClick = { pulsing = !pulsing }) {
@@ -433,12 +434,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                         fadeOut(animationSpec = bouncyExpand()),
                 ) {
                     Column {
-                        Text(
-                            "脚本按词执行，每行 name = 表达式（可写 let）。内置：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；输出：alpha(0~1)、mix(0~1)、hue(度)、light(0~2)。支持 sin/cos、min/max/clamp、select(cond,a,b) 等。支持简单 if：if (条件) { ... } else { ... }、else if、单行 if (条件) alpha = 1（else 与 } 同行）。歌曲封面莫奈常量：pr/pg/pb、ph/pl（主色），sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）；RGB 0~1，色相 0~360，明度 0~1；无封面时用播放器图标。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        )
+                        ScriptHelpCard()
                         OutlinedTextField(
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
@@ -446,7 +442,8 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 130.dp)
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                                .padding(horizontal = 16.dp, vertical = 2.dp)
+                                .bouncyTextField(),
                             textStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
                             maxLines = 10,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
