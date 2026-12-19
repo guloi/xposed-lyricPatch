@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import com.lyricpatch.lib.debug.AppLog
 import java.io.File
 
 /**
@@ -27,11 +28,29 @@ class ConfigProvider : ContentProvider() {
         when (method) {
             ConfigStore.METHOD_READ -> read(reply)
             ConfigStore.METHOD_REPORT -> {
+                val ctx = context
+                val previousVersion = lastReportVersion
+                val previousAt = lastReportAt
                 lastReportAt = SystemClock.elapsedRealtime()
                 lastReportVersion = extras?.getString("version").orEmpty()
-                val ctx = context
                 if (ctx != null && extras != null && extras.containsKey("cover")) {
                     CoverSeedStore.update(ctx, extras.getInt("cover", 0))
+                }
+                if (ctx != null) {
+                    AppLog.ensureLoaded(ctx)
+                    if (previousAt == 0L || previousVersion != lastReportVersion) {
+                        AppLog.info("SystemUI hook 已连接 v" + lastReportVersion.ifBlank { "?" })
+                    }
+                    extras?.getStringArray("logs")?.forEach { line ->
+                        val parts = line.split('|', limit = 3)
+                        if (parts.size == 3) {
+                            AppLog.hook(
+                                level = parts[0],
+                                time = parts[1].toLongOrNull() ?: 0L,
+                                message = parts[2],
+                            )
+                        }
+                    }
                 }
                 reply.putBoolean("ok", true)
             }

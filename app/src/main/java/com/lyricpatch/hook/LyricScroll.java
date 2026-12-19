@@ -52,7 +52,7 @@ public final class LyricScroll {
     private static Field sTextWidth;
     private static Field sRtl;
     private static Field sWordPos;
-    private static boolean sResolved;
+    private static volatile boolean sResolved;
 
     /** Word 的时间字段，第一次用到才解 */
     private static Field sWordBegin;
@@ -92,6 +92,14 @@ public final class LyricScroll {
         Object words;
         String text;
         long startAt;
+        /** 这行的时长 / 第一个词的时间，换行才重新算 */
+        long span = -1L;
+        long first = -2L;
+        /** 每个词的宽度与开始时间，跟随滚动时不再每帧 measureText */
+        float[] wordWidths;
+        long[] wordBegins;
+        float wordTotal = -1f;
+        boolean metricsReady;
     }
 
     private LyricScroll() {
@@ -137,7 +145,6 @@ public final class LyricScroll {
         long now = SystemClock.uptimeMillis();
         Object posObj = read(sWordPos, view);
         long pos = posObj instanceof Long ? (Long) posObj : -1L;
-        long first = firstBeginMs(words);
         State st;
         synchronized (STATES) {
             st = STATES.get(view);
@@ -145,9 +152,12 @@ public final class LyricScroll {
                 st = new State();
                 st.words = words;
                 st.text = text;
+                st.span = spanMs(words);
+                st.first = firstBeginMs(words);
+                prepareMetrics(view, words, st);
                 // 从半路 seek 进来时别再从头滚一遍：把已经唱过的那段先补进 startAt
                 long already = 0L;
-                if (pos >= 0 && first >= 0) already = Math.max(0L, pos - first);
+                if (pos >= 0 && st.first >= 0) already = Math.max(0L, pos - st.first);
                 st.startAt = now - already;
                 STATES.put(view, st);
                 if (Logs.isDebug() && Logs.allow("scroll-line:" + text, 1000L)) {
@@ -158,8 +168,9 @@ public final class LyricScroll {
             }
         }
 
+        long first = st.first;
+        long span = st.span;
         float maxScroll = textWidth - width;
-        long span = spanMs(words);
 
         Object rtlObj = read(sRtl, view);
         boolean rtl = rtlObj instanceof Boolean && (Boolean) rtlObj;
@@ -174,7 +185,9 @@ public final class LyricScroll {
         // 跟随模式默认按「当前歌曲位置」直接算已唱宽度：
         // 这样暂停/seek 不会让墙钟和播放位置漂移，高亮也不会跑到屏幕外才滚。
         if (sConfFollow && sConfSpeed <= 0 && pos >= 0 && first >= 0) {
-            float highlight = highlightedWidth(view, words, textWidth, pos, first, span);
+            float highlight = st.metricsReady
+                    ? cachedHighlight(st, textWidth, pos)
+                    : highlightedWidth(view, words, textWidth, pos, first, span);
             if (sConfStartPct > 0
                     && highlight < textWidth * (sConfStartPct / 100f)) {
                 return new Scroll(0f, false, FRAME_MS);
@@ -239,19 +252,22 @@ public final class LyricScroll {
         sConfDelay = Math.max(0, Conf.getInt(ConfKeys.WORD_SCROLL_DELAY, 500));
     }
 
-    private static synchronized boolean resolve(Class<?> type) {
+    private static boolean resolve(Class<?> type) {
         if (sResolved) return sText != null && sWords != null && sTextWidth != null && sRtl != null;
-        sResolved = true;
+        synchronized (LyricScroll.class) {
+            if (sResolved) return sText != null && sWords != null && sTextWidth != null && sRtl != null;
+            sResolved = true;
 
-        sText = find(type, "mText");
-        sWords = find(type, "mWordTiming");
-        sTextWidth = find(type, "mTextWidth");
-        sRtl = find(type, "mTextRtl");
-        sWordPos = find(type, "mWordPositionMs");   // 可选的：拿不到就当 0
+            sText = find(type, "mText");
+            sWords = find(type, "mWordTiming");
+            sTextWidth = find(type, "mTextWidth");
+            sRtl = find(type, "mTextRtl");
+            sWordPos = find(type, "mWordPositionMs");   // 可选的：拿不到就当 0
 
-        boolean ok = sText != null && sWords != null && sTextWidth != null && sRtl != null;
-        if (!ok) Logs.w("LyricTextView 字段缺失，逐字长句滚动不可用");
-        return ok;
+            boolean ok = sText != null && sWords != null && sTextWidth != null && sRtl != null;
+            if (!ok) Logs.w("LyricTextView 字段缺失，逐字长句滚动不可用");
+            return ok;
+        }
     }
 
     private static Field find(Class<?> type, String name) {
@@ -323,6 +339,46 @@ public final class LyricScroll {
             // 拿不到就返回 -1
         }
         return -1L;
+    }
+
+    /** 词宽 / 开始时间只在一行第一次出现时量，之后每帧只查表。 */
+    private static void prepareMetrics(View view, Object words, State st) {
+        if (!(view instanceof TextView)) return;
+        try {
+            List<?> list = (List<?>) words;
+            int n = list.size();
+            float[] widths = new float[n];
+            long[] begins = new long[n];
+            Paint paint = ((TextView) view).getPaint();
+            float total = 0f;
+            for (int i = 0; i < n; i++) {
+                Object word = list.get(i);
+                resolveWord(word);
+                String text = wordText(word);
+                long begin = asLong(read(sWordBegin, word), -1L);
+                if (text == null || begin < 0) return;
+                float w = paint.measureText(text);
+                widths[i] = w;
+                begins[i] = begin;
+                total += w;
+            }
+            if (total > 0f) {
+                st.wordWidths = widths;
+                st.wordBegins = begins;
+                st.wordTotal = total;
+                st.metricsReady = true;
+            }
+        } catch (Throwable ignored) {
+            // 量不出来就继续走每帧测量 / 比例估算的旧路径
+        }
+    }
+
+    private static float cachedHighlight(State st, float textWidth, long pos) {
+        float sung = 0f;
+        for (int i = 0; i < st.wordWidths.length; i++) {
+            if (st.wordBegins[i] <= pos) sung += st.wordWidths[i];
+        }
+        return Math.min(textWidth, textWidth * (sung / st.wordTotal));
     }
 
     /**

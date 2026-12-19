@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.lyricpatch.lib.debug.AppLog
 
 /**
  * 页面与 lyricpatch.json 之间唯一的读写入口。
@@ -94,6 +95,7 @@ object ConfigSession {
      */
     fun load(): Boolean {
         val context = appContext ?: return false
+        AppLog.ensureLoaded(context)
         // 内存里还有没落盘的改动时不要回读：否则刚按下的开关会被旧文件覆盖
         if (loaded && lastPersisted != null && values.toMap() != lastPersisted) return false
         io.launch {
@@ -107,6 +109,7 @@ object ConfigSession {
                 error = null
                 notice = result.notice
                 lastPersisted = result.values
+                if (result.notice != null) AppLog.warn("配置读取提示：" + result.notice)
             }
             // 第一次打开 App：磁盘上还没有配置文件，立刻生成一份默认 JSON
             if (!result.exists) {
@@ -115,8 +118,10 @@ object ConfigSession {
                     if (created.ok) {
                         savedAt = created.updatedAt
                         lastPersisted = result.values
+                        AppLog.info("已创建默认配置")
                     } else {
                         error = created.message.ifBlank { "无法创建配置文件" }
+                        AppLog.error("创建配置文件失败：" + error)
                     }
                 }
             }
@@ -127,10 +132,12 @@ object ConfigSession {
                 if (migrated.ok) {
                     ConfigStore.deleteLegacy(context)
                     withContext(main) { savedAt = migrated.updatedAt }
+                    AppLog.info("旧配置已迁移")
                 } else {
                     withContext(main) {
                         error = migrated.message.ifBlank { "旧配置迁移失败" }
                     }
+                    AppLog.error("旧配置迁移失败：" + error)
                 }
             }
         }
@@ -154,6 +161,7 @@ object ConfigSession {
         values.putAll(imported)
         notice = null
         error = null
+        AppLog.info("已导入配置")
         saveSignal.trySend(Unit)
     }
 
@@ -163,6 +171,7 @@ object ConfigSession {
         values.putAll(ConfigStore.DEFAULTS)
         notice = null
         error = null
+        AppLog.info("已恢复默认设置")
         saveSignal.trySend(Unit)
     }
 
@@ -214,6 +223,7 @@ object ConfigSession {
                 error = null
             } else {
                 error = result.message.ifBlank { "未知错误" }
+                AppLog.error("配置保存失败：" + error)
             }
         }
     }

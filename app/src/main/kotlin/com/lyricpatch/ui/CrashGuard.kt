@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.lyricpatch.R
 import com.lyricpatch.lib.ConfKeys
+import com.lyricpatch.lib.debug.AppLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,7 +61,10 @@ class CrashGuardReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                SystemUiCrashStore.save(context, "时间：$at\n线程：$thread\n\n$stack")
+                val text = "时间：$at\n线程：$thread\n\n$stack"
+                SystemUiCrashStore.save(context, text)
+                AppLog.ensureLoaded(context)
+                AppLog.error("SystemUI 崩溃\n$text")
                 disableModule(context)
                 notifyCrash(context, stack)
                 // 已经在 App 里的话立刻弹出来，不用等切后台再回来

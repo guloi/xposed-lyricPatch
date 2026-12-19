@@ -10,15 +10,30 @@ import com.lyricpatch.core.Script as CoreScript
  */
 object Script {
 
+    private var cachedCode: String? = null
+    private var cachedPlan: Plan? = null
+    private var cachedErrorLine: Int = 0
+    private var cacheReady: Boolean = false
+
+    @Synchronized
+    private fun ensure(code: String) {
+        if (cacheReady && cachedCode == code) return
+        val core = CoreScript.compile(code)
+        cachedCode = code
+        cachedPlan = core?.let { Plan(it) }
+        cachedErrorLine = CoreScript.lastErrorLine()
+        cacheReady = true
+    }
+
     fun compile(code: String): Plan? {
-        val plan = CoreScript.compile(code) ?: return null
-        return Plan(plan)
+        ensure(code)
+        return cachedPlan
     }
 
     /** 解析失败时返回从 1 开始的行号；成功返回 0。 */
     fun errorLine(code: String): Int {
-        CoreScript.compile(code)
-        return CoreScript.lastErrorLine()
+        ensure(code)
+        return cachedErrorLine
     }
 
     class Plan internal constructor(private val plan: CoreScript.Plan) {

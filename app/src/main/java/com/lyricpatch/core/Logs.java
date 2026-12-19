@@ -3,6 +3,7 @@ package com.lyricpatch.core;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,6 +39,9 @@ public final class Logs {
     /** 配置读失败会反过来打日志，靠这个标记防递归 */
     private static final ThreadLocal<Boolean> WRITING = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<String, Long> RATE = new ConcurrentHashMap<>();
+    private static final ArrayDeque<String> REPORT = new ArrayDeque<>();
+    private static final int REPORT_MAX = 60;
+    private static final int REPORT_CHARS = 1800;
 
     private Logs() {
     }
@@ -149,6 +153,7 @@ public final class Logs {
         WRITING.set(Boolean.TRUE);
         try {
             if (level > level()) return;
+            captureReport(level, msg, t);
             switch (level) {
                 case VERBOSE:
                     Log.v(TAG, nz(msg));
@@ -170,6 +175,34 @@ public final class Logs {
             // 日志不能把业务流程搞挂
         } finally {
             WRITING.set(Boolean.FALSE);
+        }
+    }
+
+    /** 随 hook 报活一起送给 App 的最近日志；只在内存里留少量，失败不影响日志本身。 */
+    private static void captureReport(int level, String msg, Throwable t) {
+        try {
+            String text = withCause(msg, t);
+            if (t != null && sLevel >= DEBUG) {
+                text = text + "\n" + Log.getStackTraceString(t);
+            }
+            if (text.length() > REPORT_CHARS) text = text.substring(0, REPORT_CHARS) + "…";
+            String line = name(level) + "|" + System.currentTimeMillis() + "|" + text;
+            synchronized (REPORT) {
+                REPORT.addLast(line);
+                while (REPORT.size() > REPORT_MAX) REPORT.removeFirst();
+            }
+        } catch (Throwable ignored) {
+            // 只影响 App 内日志，不影响本次日志本身
+        }
+    }
+
+    /** 取出并清空待上报的日志；没有时返回空数组。 */
+    public static String[] drainReportLogs() {
+        synchronized (REPORT) {
+            if (REPORT.isEmpty()) return new String[0];
+            String[] out = REPORT.toArray(new String[0]);
+            REPORT.clear();
+            return out;
         }
     }
 

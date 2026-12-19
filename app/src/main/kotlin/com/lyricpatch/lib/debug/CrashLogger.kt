@@ -24,12 +24,14 @@ object CrashLogger {
         installed = true
 
         val app = context.applicationContext
+        AppLog.ensureLoaded(app)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching {
                 val buffer = StringWriter()
                 throwable.printStackTrace(PrintWriter(buffer))
                 File(app.filesDir, FILE_NAME).writeText(buffer.toString())
+                AppLog.crash("App 崩溃\n" + buffer.toString())
                 Log.e(TAG, "crash captured", throwable)
             }
             previous?.uncaughtException(thread, throwable)

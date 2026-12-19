@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
@@ -116,6 +117,13 @@ internal fun moduleSettingsSections(
     },
     SettingsSection("调试") {
 
+                ActionRow(
+                    title = "运行日志",
+                    subtitle = "App / hook 日志和崩溃；每条可展开、复制",
+                    icon = Icons.Outlined.BugReport,
+                    onClick = { actions.showLogs() },
+                )
+                RowDivider()
                 // 没写过 log_level 的老配置：按 debug_log 推一个当前值显示
                 val currentLevel = session.raw(ConfKeys.LOG_LEVEL).ifBlank {
                     if (session.flag(ConfKeys.DEBUG_LOG)) "debug" else "info"

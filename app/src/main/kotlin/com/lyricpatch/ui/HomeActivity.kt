@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
 import com.lyricpatch.lib.debug.CrashLogger
+import com.lyricpatch.lib.debug.AppLog
 import com.lyricpatch.pages.home.MainPage
 
 /**
@@ -29,6 +30,10 @@ class HomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         CrashLogger.install(this)
+        runCatching {
+            val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+            AppLog.info("App 启动 v$version")
+        }
         askNotificationPermission()
         UiPrefs.load(this)
         setContent {

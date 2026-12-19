@@ -112,6 +112,7 @@ private val SETTING_SEARCH_INDEX = listOf(
     SearchEntry("导出配置", "模块", "配置 + 外观，存成 zip"),
     SearchEntry("配置文件", "模块", "当前 lyricpatch.json 的内容"),
     SearchEntry("恢复默认设置", "模块", "配置和界面偏好都会重置"),
+    SearchEntry("运行日志", "模块", "App / hook 日志和崩溃；每条可展开、复制"),
     SearchEntry("日志级别", "模块", "info 只看关键事件；debug 含取词细节"),
     SearchEntry("显示可触摸区域", "模块", "调试用：把所有可点区域描一圈线"),
     SearchEntry("崩溃保护", "模块", "SystemUI 崩溃时记录日志、关掉总开关并发通知"),

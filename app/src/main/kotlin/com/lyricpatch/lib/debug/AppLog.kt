@@ -1,0 +1,125 @@
+package com.lyricpatch.lib.debug
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateListOf
+import org.json.JSONObject
+import java.io.File
+
+/** 一条运行日志；UI 默认折叠，点开后显示完整文本。 */
+data class AppLogEntry(
+    val id: Long,
+    val time: Long,
+    val level: String,
+    val message: String,
+    val source: String = "app",
+)
+
+/**
+ * App 内运行日志。
+ *
+ * 只保留最近 200 条，JSON Lines 追加写入私有目录；日志量很低，不会拖慢界面。
+ * hook 报活、崩溃和配置错误都会记进去；SystemUI 的详细调试日志仍在 logcat。
+ */
+object AppLog {
+
+    private const val FILE_NAME = "app_logs.jsonl"
+    private const val MAX_ENTRIES = 200
+    private const val TRIM_SLACK = 60
+    private const val MAX_MESSAGE = 16_000
+    private val lock = Any()
+
+    private var file: File? = null
+    private var loaded = false
+    private var nextId = 1L
+    private var fileCount = 0
+
+    val entries = mutableStateListOf<AppLogEntry>()
+
+    fun ensureLoaded(context: Context) {
+        synchronized(lock) {
+            if (loaded) return
+            loaded = true
+            val target = File(context.applicationContext.filesDir, FILE_NAME)
+            file = target
+            if (!target.isFile) return
+            val parsed = runCatching {
+                target.readLines().mapNotNull { parseEntry(it) }
+            }.getOrDefault(emptyList())
+            fileCount = parsed.size
+            entries.clear()
+            entries.addAll(parsed.takeLast(MAX_ENTRIES))
+            nextId = (entries.maxOfOrNull { it.id } ?: 0L) + 1L
+        }
+    }
+
+    fun info(message: String) = record("info", "app", message, System.currentTimeMillis())
+
+    fun warn(message: String) = record("warn", "app", message, System.currentTimeMillis())
+
+    fun error(message: String) = record("error", "app", message, System.currentTimeMillis())
+
+    fun crash(message: String) = record("crash", "app", message, System.currentTimeMillis())
+
+    /** SystemUI hook 随报活一起送来的日志。 */
+    fun hook(level: String, time: Long, message: String) {
+        record(level.ifBlank { "info" }, "hook", message, if (time > 0L) time else System.currentTimeMillis())
+    }
+
+    private fun record(level: String, source: String, message: String, time: Long) {
+        synchronized(lock) {
+            val entry = AppLogEntry(
+                id = nextId++,
+                time = time,
+                level = level,
+                message = message.take(MAX_MESSAGE),
+                source = source,
+            )
+            entries.add(entry)
+            while (entries.size > MAX_ENTRIES) entries.removeAt(0)
+            appendLocked(entry)
+            if (fileCount > MAX_ENTRIES + TRIM_SLACK) rewriteLocked()
+        }
+    }
+
+    private fun appendLocked(entry: AppLogEntry) {
+        val target = file ?: return
+        runCatching {
+            target.parentFile?.mkdirs()
+            target.appendText(entry.toJson().toString() + "\n", Charsets.UTF_8)
+            fileCount++
+        }
+    }
+
+    private fun rewriteLocked() {
+        val target = file ?: return
+        runCatching {
+            target.parentFile?.mkdirs()
+            target.bufferedWriter(Charsets.UTF_8).use { writer ->
+                entries.forEach { writer.write(it.toJson().toString()); writer.newLine() }
+            }
+            fileCount = entries.size
+        }
+    }
+
+    private fun parseEntry(line: String): AppLogEntry? = runCatching {
+        if (line.isBlank()) return@runCatching null
+        val o = JSONObject(line)
+        val message = o.optString("msg", "")
+        if (message.isEmpty()) return@runCatching null
+        AppLogEntry(
+            id = o.optLong("id", 0L),
+            time = o.optLong("at", 0L),
+            level = o.optString("level", "info"),
+            message = message,
+            source = o.optString("source", "app"),
+        )
+    }.getOrNull()
+
+    private fun AppLogEntry.toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("at", time)
+        put("level", level)
+        put("msg", message)
+        put("source", source)
+    }
+}

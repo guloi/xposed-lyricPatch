@@ -65,6 +65,15 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
 
+        <!-- 运行日志：从模块设置进入的独立页面 -->
+        <activity
+            android:name=".ui.LogsActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName=".ui.SettingsActivity"
+            android:theme="@style/Theme.LyricPatch"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 底边栏设置：外观、底栏样式与页面动画 -->
         <activity
             android:name=".ui.BottomBarActivity"

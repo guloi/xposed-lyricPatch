@@ -35,6 +35,7 @@ import com.lyricpatch.lib.*
 import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.ui.ConfigPack
 import com.lyricpatch.ui.ConfigSession
+import com.lyricpatch.ui.LogsActivity
 import com.lyricpatch.ui.CustomAnimsActivity
 import com.lyricpatch.ui.CustomHighlightActivity
 import com.lyricpatch.lib.custom.CustomAnim
@@ -61,6 +62,7 @@ internal data class SettingsPageActions(
     val exportConfig: () -> Unit,
     val checkUpdate: () -> Unit,
     val reset: () -> Unit,
+    val showLogs: () -> Unit,
 )
 
 internal fun saveLabel(saving: Boolean, savedAt: Long, error: String?): String = when {
@@ -315,6 +317,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
             exportConfig = { launchExport() },
             checkUpdate = { checkUpdate() },
             reset = { showReset = true },
+            showLogs = { LogsActivity.start(context) },
         )
         val contentModifier = Modifier.fillMaxSize().padding(inner)
         when (catalog.title) {

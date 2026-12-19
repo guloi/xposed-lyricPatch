@@ -97,6 +97,21 @@ public final class LyricStyle {
     private static final Map<View, long[]> WORD_STATE = new WeakHashMap<>();
 
     private static final Paint OVERLAY = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final PorterDuffXfermode SRC_ATOP =
+            new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP);
+    private static final ThreadLocal<float[]> HSV = ThreadLocal.withInitial(() -> new float[3]);
+    private static Shader sTintShader;
+    private static float sTintLeft, sTintRight;
+    private static int sTintC1, sTintC2;
+    private static Shader sCustomShader;
+    private static float sCustomLeft, sCustomRight;
+    private static int sCustomC1, sCustomC2;
+    private static Shader sBaseShader;
+    private static float sBaseWidth;
+    private static int sBaseC1, sBaseC2;
+    private static Shader sRangeShader;
+    private static float sRangeLeft, sRangeRight;
+    private static int sRangeC1, sRangeC2;
     /** 逐字高亮的渐变起止色（可在设置里改） */
     private static volatile int[] sGradient = {0xFF5CB67B, 0xFFA8E063};
     /** 自定义逐字高亮：颜色 / 不透明度 / 弹动幅度 / 弹动曲线 */
@@ -125,7 +140,7 @@ public final class LyricStyle {
     private static Field sWords;
     private static Field sWordPos;
     private static Field sRtl;
-    private static boolean sFieldsResolved;
+    private static volatile boolean sFieldsResolved;
 
     private static Field sWordText;
     private static Field sWordBegin;
@@ -717,24 +732,25 @@ public final class LyricStyle {
             if (width <= 0 || height <= 0) return;
 
             boolean rtl = readBool(sRtl, view);
-            boolean hasWords = resolve(view.getClass())
-                    && read(sWords, view) instanceof List
-                    && !((List<?>) read(sWords, view)).isEmpty();
+            Object wordsRaw = resolve(view.getClass()) ? read(sWords, view) : null;
+            boolean hasWords = wordsRaw instanceof List && !((List<?>) wordsRaw).isEmpty();
+            boolean scriptNeedsWidths = "custom".equals(mode) && sChScript && sChScriptPlan != null;
 
             float used = 0f;
             int count = 0;
-            java.util.List<Float> widths = new java.util.ArrayList<>();
+            java.util.List<Float> widths = null;
             if (hasWords) {
                 long pos = readLong(sWordPos, view);
                 if (pos > 0) {
                     Paint paint = tv.getPaint();
-                    for (Object word : (List<?>) read(sWords, view)) {
+                    if (scriptNeedsWidths) widths = new java.util.ArrayList<>();
+                    for (Object word : (List<?>) wordsRaw) {
                         String text = wordText(word);
                         if (text == null || text.isEmpty()) return;
                         if (wordBegin(word) > pos) break;
                         float w = paint.measureText(text);
                         used += w;
-                        widths.add(w);
+                        if (scriptNeedsWidths) widths.add(w);
                         count++;
                     }
                 }
@@ -770,7 +786,8 @@ public final class LyricStyle {
                 if (pulsing) t = 1f - dt / 240f;
 
                 // 脚本模式：按词求值，alpha / 颜色混合都可以逐词不同
-                if (sChScript && sChScriptPlan != null && count > 0 && widths.size() == count) {
+                if (sChScript && sChScriptPlan != null && count > 0
+                        && widths != null && widths.size() == count) {
                     boolean dark = (view.getResources().getConfiguration().uiMode
                             & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
                     float[] cover = CoverMonet.constants(dark);
@@ -846,9 +863,17 @@ public final class LyricStyle {
         paint.reset();
         paint.setAntiAlias(true);
         paint.setAlpha(alpha);
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        paint.setXfermode(SRC_ATOP);
         if ("gradient".equals(mode)) {
-            paint.setShader(new LinearGradient(0f, 0f, w, 0f, sBgColors[0], sBgColors[1], Shader.TileMode.CLAMP));
+            int c1 = sBgColors[0];
+            int c2 = sBgColors[1];
+            if (sBaseShader == null || sBaseWidth != w || sBaseC1 != c1 || sBaseC2 != c2) {
+                sBaseShader = new LinearGradient(0f, 0f, w, 0f, c1, c2, Shader.TileMode.CLAMP);
+                sBaseWidth = w;
+                sBaseC1 = c1;
+                sBaseC2 = c2;
+            }
+            paint.setShader(sBaseShader);
         } else {
             paint.setColor(sBgColors[0]);
             paint.setAlpha(alpha);
@@ -875,9 +900,19 @@ public final class LyricStyle {
     /** SRC_ATOP 只改已经画出来的字，水平渐变；调用方负责 clip 之前的坐标系 */
     private static void tint(Canvas canvas, float left, float right, int height, int alpha) {
         if (right - left < 1f) return;
+        int c1 = sGradient[0];
+        int c2 = sGradient[1];
         OVERLAY.reset();
-        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sGradient, null, Shader.TileMode.CLAMP));
+        OVERLAY.setXfermode(SRC_ATOP);
+        if (sTintShader == null || sTintLeft != left || sTintRight != right
+                || sTintC1 != c1 || sTintC2 != c2) {
+            sTintShader = new LinearGradient(left, 0f, right, 0f, c1, c2, Shader.TileMode.CLAMP);
+            sTintLeft = left;
+            sTintRight = right;
+            sTintC1 = c1;
+            sTintC2 = c2;
+        }
+        OVERLAY.setShader(sTintShader);
         OVERLAY.setAlpha(alpha);
         canvas.save();
         try {
@@ -918,7 +953,7 @@ public final class LyricStyle {
     private static int shade(int color, float hue, float light) {
         if (Math.abs(hue) < 0.01f && Math.abs(light - 1f) < 0.01f) return color;
         try {
-            float[] hsv = new float[3];
+            float[] hsv = HSV.get();
             android.graphics.Color.colorToHSV(color, hsv);
             hsv[0] = (hsv[0] + hue + 360f) % 360f;
             hsv[2] = Math.max(0f, Math.min(1f, hsv[2] * light));
@@ -947,10 +982,17 @@ public final class LyricStyle {
                                   int c1, int c2, boolean gradient) {
         if (right - left < 1f || alpha <= 0) return;
         OVERLAY.reset();
-        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        OVERLAY.setXfermode(SRC_ATOP);
         if (gradient && c1 != c2) {
-            OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, new int[]{c1, c2},
-                    null, Shader.TileMode.CLAMP));
+            if (sRangeShader == null || sRangeLeft != left || sRangeRight != right
+                    || sRangeC1 != c1 || sRangeC2 != c2) {
+                sRangeShader = new LinearGradient(left, 0f, right, 0f, c1, c2, Shader.TileMode.CLAMP);
+                sRangeLeft = left;
+                sRangeRight = right;
+                sRangeC1 = c1;
+                sRangeC2 = c2;
+            }
+            OVERLAY.setShader(sRangeShader);
         } else {
             OVERLAY.setColor(c1);
         }
@@ -968,10 +1010,19 @@ public final class LyricStyle {
     private static void tintCustom(Canvas canvas, float left, float right, int height, int alpha) {
         if (right - left < 1f || alpha <= 0) return;
         OVERLAY.reset();
-        OVERLAY.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        OVERLAY.setXfermode(SRC_ATOP);
         if (sChGradient) {
-            OVERLAY.setShader(new LinearGradient(left, 0f, right, 0f, sChColors, null,
-                    Shader.TileMode.CLAMP));
+            int c1 = sChColors[0];
+            int c2 = sChColors[1];
+            if (sCustomShader == null || sCustomLeft != left || sCustomRight != right
+                    || sCustomC1 != c1 || sCustomC2 != c2) {
+                sCustomShader = new LinearGradient(left, 0f, right, 0f, c1, c2, Shader.TileMode.CLAMP);
+                sCustomLeft = left;
+                sCustomRight = right;
+                sCustomC1 = c1;
+                sCustomC2 = c2;
+            }
+            OVERLAY.setShader(sCustomShader);
         } else {
             OVERLAY.setColor(sChColors[0]);
         }
@@ -985,13 +1036,16 @@ public final class LyricStyle {
         }
     }
 
-    private static synchronized boolean resolve(Class<?> type) {
+    private static boolean resolve(Class<?> type) {
         if (sFieldsResolved) return sWords != null;
-        sFieldsResolved = true;
-        sWords = find(type, "mWordTiming");
-        sWordPos = find(type, "mWordPositionMs");
-        sRtl = find(type, "mTextRtl");
-        return sWords != null;
+        synchronized (LyricStyle.class) {
+            if (sFieldsResolved) return sWords != null;
+            sFieldsResolved = true;
+            sWords = find(type, "mWordTiming");
+            sWordPos = find(type, "mWordPositionMs");
+            sRtl = find(type, "mTextRtl");
+            return sWords != null;
+        }
     }
 
     private static void resolveWord(Object word) {

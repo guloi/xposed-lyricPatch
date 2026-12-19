@@ -193,6 +193,8 @@ public final class Conf {
             Bundle extras = new Bundle();
             extras.putString("version", sVersion);
             extras.putInt("cover", CoverMonet.seed());
+            String[] logs = Logs.drainReportLogs();
+            if (logs.length > 0) extras.putStringArray("logs", logs);
             ctx.getContentResolver().call(URI, "report", null, extras);
         } catch (Throwable ignored) {
             // 界面收不到最多显示未启用，不影响出词
