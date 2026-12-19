@@ -52,7 +52,6 @@ import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
 import java.io.File
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -91,17 +90,10 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
     var updateText by remember { mutableStateOf("点击检查最新版本") }
     var updateFound by remember { mutableStateOf<UpdateChecker.Release?>(null) }
 
-    // 正常从 MainPage 进来时已经加载过；直接启动详情页时兜底读一次
+    // 正常从 MainPage 进来时已经加载过；直接启动详情页时兜底读一次，同时只检查一次 hook 状态
     LaunchedEffect(Unit) {
         if (!session.loaded) session.load()
-    }
-
-    // 每 10 秒探一次：在 LSPosed 里刚启用、或重启过 SystemUI，界面会自动变过来
-    LaunchedEffect(Unit) {
-        while (true) {
-            session.refreshStatus()
-            delay(10_000L)
-        }
+        session.refreshStatus()
     }
 
     LaunchedEffect(session.notice) {

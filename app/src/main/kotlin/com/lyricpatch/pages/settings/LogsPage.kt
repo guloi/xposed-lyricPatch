@@ -42,8 +42,8 @@ import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.bouncyClick
 import com.lyricpatch.lib.debug.AppLog
 import com.lyricpatch.lib.debug.AppLogEntry
+import com.lyricpatch.pages.dialog.ClearLogsDialog
 import com.lyricpatch.ui.ConfigStore
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,16 +55,15 @@ fun LogsPage(onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val timeFormat = remember { SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()) }
     val logs = AppLog.entries.asReversed().toList()
+    var confirmClear by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         AppLog.ensureLoaded(context)
-        while (true) {
-            try {
-                ConfigStore.isActive(context)
-            } catch (_: Throwable) {
-                // 拉不到 hook 日志也不影响查看已有日志
-            }
-            delay(10_000L)
+        try {
+            // 打开日志页时检查一次，顺便把 hook 最近缓存的日志拉过来
+            ConfigStore.isActive(context)
+        } catch (_: Throwable) {
+            // 拉不到 hook 日志也不影响查看已有日志
         }
     }
 
@@ -91,6 +90,7 @@ fun LogsPage(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 if (logs.isNotEmpty()) {
+                    BouncyTextButton(onClick = { confirmClear = true }) { Text("清空") }
                     BouncyTextButton(
                         onClick = {
                             clipboard.setText(
@@ -139,6 +139,16 @@ fun LogsPage(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (confirmClear) {
+        ClearLogsDialog(
+            onDismiss = { confirmClear = false },
+            onConfirm = {
+                AppLog.clear()
+                confirmClear = false
+            },
+        )
     }
 }
 

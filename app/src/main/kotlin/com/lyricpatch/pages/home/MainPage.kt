@@ -73,8 +73,11 @@ fun MainPage(reloadKey: Int) {
     var searchOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    // 首次进入 / 从分类设置页返回：重新读一次磁盘
-    LaunchedEffect(reloadKey) { session.load() }
+    // 首次进入 / 从分类设置页返回 / 回前台：读一次磁盘并检查一次 hook 状态
+    LaunchedEffect(reloadKey) {
+        session.load()
+        session.refreshStatus()
+    }
 
     // 每次启动检查一次更新；「检测更新」关掉就不查
     var startupUpdate by remember { mutableStateOf<UpdateChecker.Release?>(null) }
@@ -96,13 +99,6 @@ fun MainPage(reloadKey: Int) {
         if (release != null) startupUpdate = release
     }
 
-    // 每 10 秒探一次 hook 是否活着
-    LaunchedEffect(Unit) {
-        while (true) {
-            session.refreshStatus()
-            delay(10_000L)
-        }
-    }
 
     LaunchedEffect(session.notice) {
         val text = session.notice ?: return@LaunchedEffect

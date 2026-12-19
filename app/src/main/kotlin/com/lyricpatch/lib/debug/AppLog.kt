@@ -45,10 +45,15 @@ object AppLog {
             val parsed = runCatching {
                 target.readLines().mapNotNull { parseEntry(it) }
             }.getOrDefault(emptyList())
-            fileCount = parsed.size
+            // 旧版本每次报活都会写一条“已连接”，升级时顺手清掉这堆噪声。
+            val kept = parsed.filterNot {
+                it.source == "app" && it.message.startsWith("SystemUI hook 已连接")
+            }
+            fileCount = kept.size
             entries.clear()
-            entries.addAll(parsed.takeLast(MAX_ENTRIES))
+            entries.addAll(kept.takeLast(MAX_ENTRIES))
             nextId = (entries.maxOfOrNull { it.id } ?: 0L) + 1L
+            if (kept.size != parsed.size) rewriteLocked()
         }
     }
 
@@ -59,6 +64,20 @@ object AppLog {
     fun error(message: String) = record("error", "app", message, System.currentTimeMillis())
 
     fun crash(message: String) = record("crash", "app", message, System.currentTimeMillis())
+
+    /** 清空全部运行日志（内存和磁盘）。 */
+    fun clear() {
+        synchronized(lock) {
+            entries.clear()
+            nextId = 1L
+            fileCount = 0
+            val target = file ?: return
+            runCatching {
+                target.parentFile?.mkdirs()
+                target.writeText("")
+            }
+        }
+    }
 
     /** SystemUI hook 随报活一起送来的日志。 */
     fun hook(level: String, time: Long, message: String) {

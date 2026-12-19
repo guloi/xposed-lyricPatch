@@ -29,8 +29,6 @@ class ConfigProvider : ContentProvider() {
             ConfigStore.METHOD_READ -> read(reply)
             ConfigStore.METHOD_REPORT -> {
                 val ctx = context
-                val previousVersion = lastReportVersion
-                val previousAt = lastReportAt
                 lastReportAt = SystemClock.elapsedRealtime()
                 lastReportVersion = extras?.getString("version").orEmpty()
                 if (ctx != null && extras != null && extras.containsKey("cover")) {
@@ -38,9 +36,6 @@ class ConfigProvider : ContentProvider() {
                 }
                 if (ctx != null) {
                     AppLog.ensureLoaded(ctx)
-                    if (previousAt == 0L || previousVersion != lastReportVersion) {
-                        AppLog.info("SystemUI hook 已连接 v" + lastReportVersion.ifBlank { "?" })
-                    }
                     extras?.getStringArray("logs")?.forEach { line ->
                         val parts = line.split('|', limit = 3)
                         if (parts.size == 3) {
