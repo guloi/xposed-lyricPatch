@@ -46,8 +46,15 @@ object AppLog {
                 target.readLines().mapNotNull { parseEntry(it) }
             }.getOrDefault(emptyList())
             // 旧版本每次报活都会写一条“已连接”，升级时顺手清掉这堆噪声。
-            val kept = parsed.filterNot {
+            val filtered = parsed.filterNot {
                 it.source == "app" && it.message.startsWith("SystemUI hook 已连接")
+            }
+            // provider 短暂不可用时 hook 会连续发相同警告，只留第一条。
+            val kept = ArrayList<AppLogEntry>(filtered.size)
+            for (entry in filtered) {
+                val last = kept.lastOrNull()
+                if (last != null && isRepeatedHook(last, entry)) continue
+                kept.add(entry)
             }
             fileCount = kept.size
             entries.clear()
@@ -86,11 +93,18 @@ object AppLog {
 
     private fun record(level: String, source: String, message: String, time: Long) {
         synchronized(lock) {
+            val text = message.take(MAX_MESSAGE)
+            val previous = entries.lastOrNull()
+            if (source == "hook" && previous != null &&
+                isRepeatedHook(previous, AppLogEntry(0L, time, level, text, source))
+            ) {
+                return
+            }
             val entry = AppLogEntry(
                 id = nextId++,
                 time = time,
                 level = level,
-                message = message.take(MAX_MESSAGE),
+                message = text,
                 source = source,
             )
             entries.add(entry)
@@ -118,6 +132,12 @@ object AppLog {
             }
             fileCount = entries.size
         }
+    }
+
+    private fun isRepeatedHook(a: AppLogEntry, b: AppLogEntry): Boolean {
+        if (a.source != "hook" || b.source != "hook") return false
+        if (a.level != b.level || a.message != b.message) return false
+        return kotlin.math.abs(a.time - b.time) <= 10_000L
     }
 
     private fun parseEntry(line: String): AppLogEntry? = runCatching {

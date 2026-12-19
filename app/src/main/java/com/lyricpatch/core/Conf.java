@@ -70,6 +70,10 @@ public final class Conf {
     private static volatile boolean sWatching;
     private static volatile BroadcastReceiver sWatcher;
     private static volatile String sVersion = "";
+    /** provider 暂时不可用时的退避，避免每个线程都去读并刷日志 */
+    private static final long PROVIDER_FAIL_BACKOFF_MS = 5000L;
+    private static volatile long sProviderFailAt;
+    private static volatile boolean sProviderFailLogged;
 
     /** 总开关快照：在后台/广播里刷新，enabled() 本身不读配置 */
     private static volatile boolean sEnabled = true;
@@ -126,6 +130,8 @@ public final class Conf {
         sListener = null;
         sConf = null;
         sConfAt = 0L;
+        sProviderFailAt = 0L;
+        sProviderFailLogged = false;
         Context ctx = sContext;
         if (receiver == null || ctx == null) return;
         try {
@@ -156,6 +162,8 @@ public final class Conf {
                             reportAlive();
                         }
                         sConfAt = 0L;
+                        sProviderFailAt = 0L;
+                        sProviderFailLogged = false;
                         scheduleFetch();
 
                         if (intent != null && ACTION_CONF_CHANGED.equals(intent.getAction())) {
@@ -233,6 +241,9 @@ public final class Conf {
         long now = SystemClock.uptimeMillis();
         if (snapshot != null && sConfAt != 0L && now - sConfAt < TTL_MS) return snapshot;
 
+        // provider 暂时不可用时先退避，别把同一秒撞成几十条警告。
+        if (inProviderBackoff(now)) return snapshot != null ? snapshot : EMPTY;
+
         // 后台线程（取词那一条）还没快照：同步取一次，不卡 UI
         if (snapshot == null && Looper.myLooper() != Looper.getMainLooper()) {
             Properties loaded = fetch(null);
@@ -244,7 +255,13 @@ public final class Conf {
         return snapshot != null ? snapshot : EMPTY;
     }
 
+    private static boolean inProviderBackoff(long now) {
+        long at = sProviderFailAt;
+        return at != 0L && now - at < PROVIDER_FAIL_BACKOFF_MS;
+    }
+
     private static void scheduleFetch() {
+        if (inProviderBackoff(SystemClock.uptimeMillis())) return;
         if (!FETCHING.compareAndSet(false, true)) return;
         try {
             FETCH_EXEC.execute(() -> {
@@ -266,9 +283,12 @@ public final class Conf {
             long now = SystemClock.uptimeMillis();
             Properties current = sConf;
             if (current != null && sConfAt != 0L && now - sConfAt < TTL_MS) return current;
+            if (inProviderBackoff(now)) return fallback != null ? fallback : current;
 
             Properties loaded = read();
             if (loaded != null) {
+                sProviderFailAt = 0L;
+                sProviderFailLogged = false;
                 sConf = loaded;
                 sConfAt = now;
                 if (!sConfLogged) {
@@ -281,6 +301,7 @@ public final class Conf {
                 }
                 return loaded;
             }
+            sProviderFailAt = now;
             return fallback != null ? fallback : current;
         }
     }
@@ -296,7 +317,11 @@ public final class Conf {
             if (text == null || text.trim().isEmpty()) return EMPTY;
             return parse(text);
         } catch (Throwable t) {
-            Logs.logw("read conf from provider failed", t);
+            // 一次 provider 不可用只提醒一次；恢复后才重新允许记录。
+            if (!sProviderFailLogged) {
+                sProviderFailLogged = true;
+                Logs.logw("read conf from provider failed", t);
+            }
             return null;
         }
     }
