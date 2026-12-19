@@ -56,6 +56,16 @@
             </intent-filter>
         </activity>
 
+        <!-- 设置搜索：全屏独立页面 -->
+        <activity
+            android:name=".ui.SettingsSearchActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:parentActivityName=".ui.HomeActivity"
+            android:theme="@style/Theme.LyricPatch.Predictive"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
+
         <!-- 模块自己的设置界面（Compose + Material3），从首页进入 -->
         <activity
             android:name=".ui.SettingsActivity"

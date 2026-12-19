@@ -48,11 +48,11 @@ import com.lyricpatch.ui.BottomBarActivity
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.CrashGuardReceiver
 import com.lyricpatch.ui.SettingsActivity
+import com.lyricpatch.ui.SettingsSearchActivity
 import com.lyricpatch.ui.SystemUiCrashStore
 import com.lyricpatch.ui.UiPrefs
 import com.lyricpatch.ui.UpdateChecker
 import com.lyricpatch.pages.settings.SettingsIndexPage
-import com.lyricpatch.pages.settings.SettingsSearchDialog
 import com.lyricpatch.pages.dialog.UpdateDialog
 import com.lyricpatch.pages.dialog.CrashLogDialog
 import kotlinx.coroutines.delay
@@ -70,7 +70,6 @@ fun MainPage(reloadKey: Int) {
     val session = remember { ConfigSession.also { it.attach(context) } }
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var searchOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // 首次进入 / 从分类设置页返回 / 回前台：读一次磁盘并检查一次 hook 状态
@@ -148,7 +147,7 @@ fun MainPage(reloadKey: Int) {
             AppBottomBar(
                 selected = tab,
                 onSelect = { tab = it },
-                onSearch = { searchOpen = true },
+                onSearch = { SettingsSearchActivity.start(context) },
             )
         },
     ) { inner ->
@@ -168,7 +167,7 @@ fun MainPage(reloadKey: Int) {
                 else -> SettingsIndexPage(
                     modifier = Modifier.padding(inner),
                     onOpenCategory = { openCategory(it) },
-                    onSearch = { searchOpen = true },
+                    onSearch = { SettingsSearchActivity.start(context) },
                 )
             }
         }
@@ -202,16 +201,6 @@ fun MainPage(reloadKey: Int) {
                 content(tab)
             }
         }
-    }
-
-    if (searchOpen) {
-        SettingsSearchDialog(
-            onDismiss = { searchOpen = false },
-            onOpenCategory = { category ->
-                searchOpen = false
-                openCategory(category)
-            },
-        )
     }
 
     startupUpdate?.let { release ->
