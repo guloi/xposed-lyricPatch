@@ -64,6 +64,16 @@ public final class Script {
         }
     }
 
+    private static final class SourceLine {
+        final String text;
+        final int line;
+
+        SourceLine(String text, int line) {
+            this.text = text;
+            this.line = line;
+        }
+    }
+
     private static final ThreadLocal<Integer> sErrorLine = ThreadLocal.withInitial(() -> 0);
 
     public static final class Plan {
@@ -178,11 +188,9 @@ public final class Script {
         List<Line> lines = new ArrayList<>();
         List<Block> blocks = new ArrayList<>();
         int sourceLines = 0;
-        int lineNo = 0;
-        for (String raw : code.split("\n")) {
-            lineNo++;
-            String line = raw.trim();
-            if (line.isEmpty()) continue;
+        for (SourceLine source : logicalLines(code)) {
+            String line = source.text;
+            int lineNo = source.line;
             if (line.length() > MAX_LINE_LEN) return fail(lineNo);
             if (++sourceLines > MAX_LINES) return fail(lineNo);
 
@@ -241,6 +249,44 @@ public final class Script {
     private static Plan fail(int line) {
         sErrorLine.set(Math.max(1, line));
         return null;
+    }
+
+    /**
+     * 括号没闭合时把后续行接到当前表达式，手动换行不破坏逻辑；
+     * 续行保留第一行的行号用于错误提示。
+     */
+    private static List<SourceLine> logicalLines(String code) {
+        List<SourceLine> out = new ArrayList<>();
+        StringBuilder buffer = new StringBuilder();
+        int depth = 0;
+        int startLine = 0;
+        int lineNo = 0;
+        for (String raw : code.split("\n", -1)) {
+            lineNo++;
+            String part = raw.trim();
+            if (buffer.length() == 0) {
+                if (part.isEmpty()) continue;
+                startLine = lineNo;
+            } else if (!part.isEmpty()) {
+                buffer.append(' ');
+            }
+            if (!part.isEmpty()) {
+                buffer.append(part);
+                for (int i = 0; i < part.length(); i++) {
+                    char c = part.charAt(i);
+                    if (c == '(') depth++;
+                    else if (c == ')') depth = Math.max(0, depth - 1);
+                }
+            }
+            if (buffer.length() > 0 && depth == 0) {
+                out.add(new SourceLine(buffer.toString(), startLine));
+                buffer.setLength(0);
+            }
+        }
+        if (buffer.length() > 0) {
+            out.add(new SourceLine(buffer.toString(), startLine));
+        }
+        return out;
     }
 
     /** 先移除 # / // 行注释和块注释，保留换行，块注释当作空白。 */

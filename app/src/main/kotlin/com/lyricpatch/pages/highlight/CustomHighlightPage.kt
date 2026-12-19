@@ -435,18 +435,12 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                 ) {
                     Column {
                         ScriptHelpCard()
-                        OutlinedTextField(
+                        ScriptEditor(
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
-                            label = { Text("脚本") },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 130.dp)
-                                .padding(horizontal = 16.dp, vertical = 2.dp)
-                                .bouncyTextField(),
-                            textStyle = TextStyle(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
-                            maxLines = 10,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
                         )
                         val scriptErrorLine = remember(scriptCode) {
                             if (scriptCode.isBlank()) 0 else Script.errorLine(scriptCode)
