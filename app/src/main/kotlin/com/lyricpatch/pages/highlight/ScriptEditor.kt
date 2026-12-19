@@ -109,7 +109,8 @@ internal fun ScriptEditor(
 private class CommentTransformation(private val color: Color) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
-        val styled = buildAnnotatedString { append(raw) }
+        val styled = AnnotatedString.Builder()
+        styled.append(raw)
         var i = 0
         val n = raw.length
         while (i < n) {
