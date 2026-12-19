@@ -13,6 +13,7 @@ object Script {
     private var cachedCode: String? = null
     private var cachedPlan: Plan? = null
     private var cachedErrorLine: Int = 0
+    private var cachedErrorColumn: Int = 0
     private var cachedError: String = ""
     private var cacheReady: Boolean = false
 
@@ -23,6 +24,7 @@ object Script {
         cachedCode = code
         cachedPlan = core?.let { Plan(it) }
         cachedErrorLine = CoreScript.lastErrorLine()
+        cachedErrorColumn = CoreScript.lastErrorColumn()
         cachedError = CoreScript.lastError()
         cacheReady = true
     }
@@ -44,14 +46,14 @@ object Script {
         return cachedError
     }
 
-    /** 一次拿到行号和原因，供脚本编辑器实时语法检查使用。 */
+    /** 一次拿到行号、列号和原因，供脚本编辑器实时语法检查使用。 */
     fun check(code: String): Check {
-        if (code.isBlank()) return Check(0, "")
+        if (code.isBlank()) return Check(0, "", 0)
         ensure(code)
-        return Check(cachedErrorLine, cachedError)
+        return Check(cachedErrorLine, cachedError, cachedErrorColumn)
     }
 
-    data class Check(val line: Int, val reason: String)
+    data class Check(val line: Int, val reason: String, val column: Int = 0)
 
     class Plan internal constructor(private val plan: CoreScript.Plan) {
         fun run(

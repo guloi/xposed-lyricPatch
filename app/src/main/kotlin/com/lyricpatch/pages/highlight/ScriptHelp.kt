@@ -48,7 +48,7 @@ internal fun ScriptHelpCard() {
             )
             HelpRow("函数", "sin/cos、min/max/clamp、select(cond,a,b) 等")
             Text(
-                "无封面时用播放器图标取色；else 要和前面的 } 写在同一行。语法检查失败会标出错误行和原因；表达式错误还会给出大致字符位置。",
+                "无封面时用播放器图标取色；else 要和前面的 } 写在同一行。语法检查失败会标出错误行和原因；表达式错误还会给出大致字符位置，具体字符位置用当前主题的莫奈强调色标出。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(top = 6.dp),

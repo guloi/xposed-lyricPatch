@@ -44,6 +44,7 @@ internal fun ScriptEditor(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     errorLine: Int = 0,
+    errorColumn: Int = 0,
 ) {
     val codeStyle = MaterialTheme.typography.bodyMedium.copy(
         fontFamily = FontFamily.Monospace,
@@ -51,7 +52,7 @@ internal fun ScriptEditor(
     )
     val commentColor = MaterialTheme.colorScheme.outline
     val errorColor = MaterialTheme.colorScheme.error
-    val lineCount = value.count { it == '\n' } + 1
+    val markColor = MaterialTheme.colorScheme.primary
     val logicalStarts = remember(value) {
         val starts = HashMap<Int, Int>()
         var number = 1
@@ -64,35 +65,22 @@ internal fun ScriptEditor(
         }
         starts
     }
-    var layoutCode by remember { mutableStateOf<String?>(null) }
     var visualStarts by remember { mutableStateOf(IntArray(0)) }
-    val currentVisualStarts = if (layoutCode == value) visualStarts else IntArray(0)
-    val lineNumbers = remember(lineCount, currentVisualStarts, logicalStarts, errorLine, errorColor) {
+    val lineNumbers = remember(visualStarts, logicalStarts, errorLine, errorColor) {
         buildAnnotatedString {
-            if (currentVisualStarts.isEmpty()) {
-                for (line in 1..lineCount) {
-                    if (line > 1) append('\n')
-                    if (line == errorLine) {
-                        withStyle(SpanStyle(color = errorColor)) { append(line.toString()) }
-                    } else {
-                        append(line.toString())
-                    }
-                }
-            } else {
-                currentVisualStarts.forEachIndexed { index, start ->
-                    if (index > 0) append('\n')
-                    val logicalLine = logicalStarts[start] ?: return@forEachIndexed
-                    if (logicalLine == errorLine) {
-                        withStyle(SpanStyle(color = errorColor)) { append(logicalLine.toString()) }
-                    } else {
-                        append(logicalLine.toString())
-                    }
+            visualStarts.forEachIndexed { index, start ->
+                if (index > 0) append('\n')
+                val logicalLine = logicalStarts[start] ?: return@forEachIndexed
+                if (logicalLine == errorLine) {
+                    withStyle(SpanStyle(color = errorColor)) { append(logicalLine.toString()) }
+                } else {
+                    append(logicalLine.toString())
                 }
             }
         }
     }
-    val transformation = remember(commentColor, errorColor, errorLine) {
-        CommentTransformation(commentColor, errorColor, errorLine)
+    val transformation = remember(commentColor, errorColor, errorLine, errorColumn, markColor) {
+        CommentTransformation(commentColor, errorColor, errorLine, errorColumn, markColor)
     }
 
     Column(modifier) {
@@ -126,8 +114,7 @@ internal fun ScriptEditor(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                 onTextLayout = { result ->
                     val starts = IntArray(result.lineCount) { result.getLineStart(it) }
-                    if (layoutCode != value || !starts.contentEquals(visualStarts)) {
-                        layoutCode = value
+                    if (!starts.contentEquals(visualStarts)) {
                         visualStarts = starts
                     }
                 },
@@ -144,6 +131,8 @@ private class CommentTransformation(
     private val color: Color,
     private val errorColor: Color,
     private val errorLine: Int,
+    private val errorColumn: Int,
+    private val markColor: Color,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val raw = text.text
@@ -182,25 +171,37 @@ private class CommentTransformation(
             i++
         }
         if (errorLine > 0) {
-            var start = 0
+            var lineStart = 0
             var line = 1
-            while (line < errorLine && start < raw.length) {
-                val newline = raw.indexOf('\n', start)
+            while (line < errorLine && lineStart < raw.length) {
+                val newline = raw.indexOf('\n', lineStart)
                 if (newline < 0) {
-                    start = raw.length
+                    lineStart = raw.length
                     break
                 }
-                start = newline + 1
+                lineStart = newline + 1
                 line++
             }
-            if (line == errorLine && start < raw.length) {
-                val newline = raw.indexOf('\n', start)
-                val end = if (newline < 0) raw.length else newline
-                if (end > start) {
+            if (line == errorLine && lineStart < raw.length) {
+                val newline = raw.indexOf('\n', lineStart)
+                val lineEnd = if (newline < 0) raw.length else newline
+                if (lineEnd > lineStart) {
                     styled.addStyle(
                         SpanStyle(background = errorColor.copy(alpha = 0.10f)),
-                        start,
-                        end,
+                        lineStart,
+                        lineEnd,
+                    )
+                }
+                if (errorColumn > 0 && lineEnd > lineStart) {
+                    val rawLine = raw.substring(lineStart, lineEnd)
+                    val leading = rawLine.indexOfFirst { !it.isWhitespace() }
+                        .let { if (it < 0) 0 else it }
+                    val contentStart = lineStart + leading
+                    val at = (contentStart + errorColumn - 1).coerceIn(contentStart, lineEnd - 1)
+                    styled.addStyle(
+                        SpanStyle(background = markColor.copy(alpha = 0.35f)),
+                        at,
+                        (at + 1).coerceAtMost(lineEnd),
                     )
                 }
             }

@@ -441,6 +441,7 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                             value = scriptCode,
                             onValueChange = { scriptCode = it; persist() },
                             errorLine = scriptErrorLine,
+                            errorColumn = scriptCheck.column,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 2.dp),
