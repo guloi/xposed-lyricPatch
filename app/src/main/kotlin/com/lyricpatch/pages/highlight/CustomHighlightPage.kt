@@ -448,15 +448,18 @@ private fun CustomHighlightContent(onBack: () -> Unit) {
                             maxLines = 10,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                         )
+                        val scriptErrorLine = remember(scriptCode) {
+                            if (scriptCode.isBlank()) 0 else Script.errorLine(scriptCode)
+                        }
                         AnimatedVisibility(
-                            visible = scriptCode.isNotBlank() && Script.compile(scriptCode) == null,
+                            visible = scriptErrorLine > 0,
                             enter = expandVertically(animationSpec = bouncyExpand()) +
                                 fadeIn(animationSpec = bouncyExpand()),
                             exit = shrinkVertically(animationSpec = bouncyExpand()) +
                                 fadeOut(animationSpec = bouncyExpand()),
                         ) {
                             Text(
-                                "脚本解析失败，会退回普通高亮",
+                                "第 $scriptErrorLine 行脚本解析失败，会退回普通高亮",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(horizontal = 20.dp),

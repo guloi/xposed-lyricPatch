@@ -15,6 +15,12 @@ object Script {
         return Plan(plan)
     }
 
+    /** 解析失败时返回从 1 开始的行号；成功返回 0。 */
+    fun errorLine(code: String): Int {
+        CoreScript.compile(code)
+        return CoreScript.lastErrorLine()
+    }
+
     class Plan internal constructor(private val plan: CoreScript.Plan) {
         fun run(
             t: Float,

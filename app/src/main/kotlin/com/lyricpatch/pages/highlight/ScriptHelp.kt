@@ -37,6 +37,7 @@ internal fun ScriptHelpCard() {
                 modifier = Modifier.padding(top = 2.dp),
             )
             Spacer(Modifier.height(6.dp))
+            HelpRow("注释", "# / // 行内注释；/* ... */ 块注释")
             HelpRow("变量", "t 当前词进度 · i 词序号 · n 总词数 · p 整行进度 · pi / e")
             HelpRow("输出", "alpha 透明度 · mix 混色 · hue 色相 · light 明度")
             HelpRow("条件", "if (条件) { ... } else { ... }、else if；也可以单行 if (条件) alpha = 1")
@@ -46,7 +47,7 @@ internal fun ScriptHelpCard() {
             )
             HelpRow("函数", "sin/cos、min/max/clamp、select(cond,a,b) 等")
             Text(
-                "无封面时用播放器图标取色；else 要和前面的 } 写在同一行。",
+                "无封面时用播放器图标取色；else 要和前面的 } 写在同一行。解析失败会标出行号。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(top = 6.dp),

@@ -10,13 +10,13 @@ import java.util.List;
  * 每行 name = 表达式（可写 let name = ...），按顺序执行，后面的行能用前面的变量。
  * 支持简单 if：if (条件) { ... } else { ... }、else if、单行 if (条件) name = 表达式；
  * else 要和前面的 } 写在同一行。App 预览直接复用这个引擎。
+ * 支持 #、// 行注释，以及 C 风格块注释。
  * 内置变量：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；
  * 歌曲封面莫奈取色：pr/pg/pb、ph/pl（主色 RGB/色相/明度），
  * sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）。RGB 0~1，色相 0~360，明度 0~1。
  * 输出变量：alpha(0~1) / mix(0~1) / hue(度) / light(0~2)。
  *
  * 纯解释执行：不联网、不读写文件、不反射、不执行任意代码；有行数 / 行长上限。
- * 和 App 里的 lib/custom/Script.kt 保持同一套文法。
  */
 public final class Script {
 
@@ -55,12 +55,16 @@ public final class Script {
         Fn active;
         Fn elseGuard;
         boolean inElse;
+        final int line;
 
-        Block(Fn active, Fn elseGuard) {
+        Block(Fn active, Fn elseGuard, int line) {
             this.active = active;
             this.elseGuard = elseGuard;
+            this.line = line;
         }
     }
+
+    private static final ThreadLocal<Integer> sErrorLine = ThreadLocal.withInitial(() -> 0);
 
     public static final class Plan {
         private final List<Line> lines;
@@ -159,71 +163,120 @@ public final class Script {
     private Script() {
     }
 
-    /** 解析失败返回 null */
+    /** 最近一次 compile 失败的行号（1 开始）；成功时为 0。 */
+    public static int lastErrorLine() {
+        Integer line = sErrorLine.get();
+        return line == null ? 0 : line;
+    }
+
+    /** 解析失败返回 null；具体行号用 {@link #lastErrorLine()} 取。 */
     public static Plan compile(String code) {
+        sErrorLine.set(0);
         if (code == null) return null;
-        if (code.trim().isEmpty() || code.length() > MAX_CODE_LEN) return null;
+        if (code.trim().isEmpty() || code.length() > MAX_CODE_LEN) return fail(1);
+        code = stripComments(code);
         List<Line> lines = new ArrayList<>();
         List<Block> blocks = new ArrayList<>();
         int sourceLines = 0;
+        int lineNo = 0;
         for (String raw : code.split("\n")) {
-            String line = raw;
-            int cut = line.indexOf("//");
-            if (cut >= 0) line = line.substring(0, cut);
-            cut = line.indexOf('#');
-            if (cut >= 0) line = line.substring(0, cut);
-            line = line.trim();
+            lineNo++;
+            String line = raw.trim();
             if (line.isEmpty()) continue;
-            if (line.length() > MAX_LINE_LEN) return null;
-            if (++sourceLines > MAX_LINES) return null;
+            if (line.length() > MAX_LINE_LEN) return fail(lineNo);
+            if (++sourceLines > MAX_LINES) return fail(lineNo);
 
             Fn guard = currentGuard(blocks);
             if (line.startsWith("if") && line.length() > 2
                     && (Character.isWhitespace(line.charAt(2)) || line.charAt(2) == '(')) {
                 IfClause clause = parseIf(line.substring(2).trim());
-                if (clause == null) return null;
+                if (clause == null) return fail(lineNo);
                 if (clause.block) {
-                    if (blocks.size() >= 8) return null;
-                    blocks.add(new Block(and(guard, clause.cond), and(guard, not(clause.cond))));
+                    if (blocks.size() >= 8) return fail(lineNo);
+                    blocks.add(new Block(and(guard, clause.cond),
+                            and(guard, not(clause.cond)), lineNo));
                 } else if (!addAssignment(lines, clause.rest, and(guard, clause.cond))) {
-                    return null;
+                    return fail(lineNo);
                 }
                 continue;
             }
             if (line.startsWith("}")) {
                 String after = line.substring(1).trim();
                 if (after.isEmpty()) {
-                    if (blocks.isEmpty()) return null;
+                    if (blocks.isEmpty()) return fail(lineNo);
                     blocks.remove(blocks.size() - 1);
                     continue;
                 }
                 if (!after.startsWith("else")
                         || (after.length() > 4 && !Character.isWhitespace(after.charAt(4))
                         && after.charAt(4) != '{')) {
-                    return null;
+                    return fail(lineNo);
                 }
-                if (blocks.isEmpty()) return null;
+                if (blocks.isEmpty()) return fail(lineNo);
                 Block block = blocks.get(blocks.size() - 1);
-                if (block.inElse) return null;
+                if (block.inElse) return fail(lineNo);
                 String rest = after.substring(4).trim();
                 if (rest.startsWith("if")
                         && (rest.length() == 2 || Character.isWhitespace(rest.charAt(2))
                         || rest.charAt(2) == '(')) {
                     IfClause clause = parseIf(rest.substring(2).trim());
-                    if (clause == null || !clause.block) return null;
+                    if (clause == null || !clause.block) return fail(lineNo);
                     block.active = and(block.elseGuard, clause.cond);
                     block.elseGuard = and(block.elseGuard, not(clause.cond));
                     continue;
                 }
-                if (!"{".equals(rest)) return null;
+                if (!"{".equals(rest)) return fail(lineNo);
                 block.active = block.elseGuard;
                 block.inElse = true;
                 continue;
             }
-            if (!addAssignment(lines, line, guard)) return null;
+            if (!addAssignment(lines, line, guard)) return fail(lineNo);
         }
-        if (!blocks.isEmpty()) return null;
-        return lines.isEmpty() ? null : new Plan(lines);
+        if (!blocks.isEmpty()) return fail(blocks.get(0).line);
+        if (lines.isEmpty()) return fail(1);
+        sErrorLine.set(0);
+        return new Plan(lines);
+    }
+
+    private static Plan fail(int line) {
+        sErrorLine.set(Math.max(1, line));
+        return null;
+    }
+
+    /** 先移除 # / // 行注释和块注释，保留换行，块注释当作空白。 */
+    private static String stripComments(String code) {
+        StringBuilder out = new StringBuilder(code.length());
+        int i = 0;
+        int n = code.length();
+        while (i < n) {
+            char c = code.charAt(i);
+            if (c == '#') {
+                i++;
+                while (i < n && code.charAt(i) != '\n') i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < n && code.charAt(i + 1) == '/') {
+                i += 2;
+                while (i < n && code.charAt(i) != '\n') i++;
+                continue;
+            }
+            if (c == '/' && i + 1 < n && code.charAt(i + 1) == '*') {
+                i += 2;
+                out.append(' ');
+                while (i < n) {
+                    if (code.charAt(i) == '*' && i + 1 < n && code.charAt(i + 1) == '/') {
+                        i += 2;
+                        break;
+                    }
+                    if (code.charAt(i) == '\n') out.append('\n');
+                    i++;
+                }
+                continue;
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
     }
 
     private static final class IfClause {
