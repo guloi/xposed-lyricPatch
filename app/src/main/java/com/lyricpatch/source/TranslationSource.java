@@ -51,12 +51,11 @@ public final class TranslationSource {
                                  String pkg, String mediaId, String lrcForAlign) {
         if (!Conf.bool(ConfKeys.TRANSLATION, true)) return null;
 
-        String order = Conf.get(ConfKeys.TRANSLATION_PROVIDERS, "netease");
-        if (Texts.isEmpty(order)) return null;
+        List<String> configured = Conf.getList(ConfKeys.TRANSLATION_PROVIDERS, "netease");
+        if (configured.isEmpty()) return null;
 
         List<String> providers = new ArrayList<>();
-        for (String raw : order.split(",")) {
-            String provider = raw.trim();
+        for (String provider : configured) {
             if (!provider.isEmpty() && !providers.contains(provider)) providers.add(provider);
         }
         // 配置里没写、但手里还有的内置源：配的源全都取不到时再试，避免一整类歌没翻译。

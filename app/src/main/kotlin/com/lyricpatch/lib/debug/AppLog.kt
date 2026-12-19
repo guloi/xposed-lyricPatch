@@ -45,13 +45,9 @@ object AppLog {
             val parsed = runCatching {
                 target.readLines().mapNotNull { parseEntry(it) }
             }.getOrDefault(emptyList())
-            // 旧版本每次报活都会写一条“已连接”，升级时顺手清掉这堆噪声。
-            val filtered = parsed.filterNot {
-                it.source == "app" && it.message.startsWith("SystemUI hook 已连接")
-            }
             // provider 短暂不可用时 hook 会连续发相同警告，只留第一条。
-            val kept = ArrayList<AppLogEntry>(filtered.size)
-            for (entry in filtered) {
+            val kept = ArrayList<AppLogEntry>(parsed.size)
+            for (entry in parsed) {
                 val last = kept.lastOrNull()
                 if (last != null && isRepeatedHook(last, entry)) continue
                 kept.add(entry)

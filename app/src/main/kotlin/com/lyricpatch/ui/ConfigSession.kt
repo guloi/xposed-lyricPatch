@@ -126,20 +126,6 @@ object ConfigSession {
                 }
             }
 
-            // 旧版 key=value 配置：读出来后写一份 JSON，再删掉旧文件
-            if (result.migratedFrom != null) {
-                val migrated = ConfigStore.save(context, result.values)
-                if (migrated.ok) {
-                    ConfigStore.deleteLegacy(context)
-                    withContext(main) { savedAt = migrated.updatedAt }
-                    AppLog.info("旧配置已迁移")
-                } else {
-                    withContext(main) {
-                        error = migrated.message.ifBlank { "旧配置迁移失败" }
-                    }
-                    AppLog.error("旧配置迁移失败：" + error)
-                }
-            }
         }
         return true
     }

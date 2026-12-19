@@ -14,9 +14,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,7 +49,7 @@ public final class Conf {
     private static final class MainHandler {
         static final Handler INSTANCE = new Handler(Looper.getMainLooper());
     }
-    private static final Properties EMPTY = new Properties();
+    private static final JSONObject EMPTY = new JSONObject();
     private static final AtomicBoolean FETCHING = new AtomicBoolean();
     private static final ExecutorService FETCH_EXEC = Executors.newSingleThreadExecutor(runnable -> {
         Thread t = new Thread(runnable, "LyricPatch-conf");
@@ -62,7 +63,7 @@ public final class Conf {
     }
 
     private static volatile ChangedListener sListener;
-    private static volatile Properties sConf;
+    private static volatile JSONObject sConf;
     /** 0 = 没拿到过 / 已被作废 */
     private static volatile long sConfAt;
     private static volatile boolean sConfLogged;
@@ -213,8 +214,11 @@ public final class Conf {
     // ────────────────────────── 读配置 ──────────────────────────
 
     public static String get(String key, String def) {
-        String v = conf().getProperty(key);
-        if (v == null) return def;
+        JSONObject snapshot = conf();
+        Object value = snapshot.opt(key);
+        if (value == null || value == JSONObject.NULL) return def;
+        if (value instanceof JSONArray) return def;
+        String v = scalarText(value);
         v = v.trim();
         return v.isEmpty() ? def : v;
     }
@@ -228,29 +232,59 @@ public final class Conf {
     }
 
     public static boolean bool(String key, boolean def) {
-        String v = conf().getProperty(key);
+        String v = get(key, null);
         if (v == null) return def;
         String s = v.trim().toLowerCase(Locale.ROOT);
         return "1".equals(s) || "true".equals(s) || "yes".equals(s) || "on".equals(s);
     }
 
+    /** 列表型配置：直接读 JSONArray，不再拼成中间字符串再 split */
+    public static List<String> getList(String key, String... defaults) {
+        Object value = conf().opt(key);
+        List<String> out = new ArrayList<>();
+        if (value instanceof JSONArray) {
+            JSONArray arr = (JSONArray) value;
+            for (int i = 0; i < arr.length(); i++) {
+                Object item = arr.opt(i);
+                if (item == null || item == JSONObject.NULL) continue;
+                String text = scalarText(item).trim();
+                if (!text.isEmpty()) out.add(text);
+            }
+        } else if (defaults != null) {
+            out.addAll(Arrays.asList(defaults));
+        }
+        return out;
+    }
+
+    /** JSON 数组配置（自定义动画、贝塞尔、表达式）：直接交给 JSONArray */
+    public static JSONArray getJSONArray(String key, JSONArray def) {
+        Object value = conf().opt(key);
+        if (value instanceof JSONArray) return (JSONArray) value;
+        if (value instanceof String) {
+            // 旧配置把这个字段写成 JSON 字符串，读一次后下次保存就会变成真数组。
+            try {
+                return new JSONArray((String) value);
+            } catch (Throwable ignored) {
+                // fall through
+            }
+        }
+        return def;
+    }
+
     /** 当前配置快照 */
-    private static Properties conf() {
+    private static JSONObject conf() {
         ensureWatcher();
-        Properties snapshot = sConf;
+        JSONObject snapshot = sConf;
         long now = SystemClock.uptimeMillis();
         if (snapshot != null && sConfAt != 0L && now - sConfAt < TTL_MS) return snapshot;
 
-        // provider 暂时不可用时先退避，别把同一秒撞成几十条警告。
         if (inProviderBackoff(now)) return snapshot != null ? snapshot : EMPTY;
 
-        // 后台线程（取词那一条）还没快照：同步取一次，不卡 UI
         if (snapshot == null && Looper.myLooper() != Looper.getMainLooper()) {
-            Properties loaded = fetch(null);
+            JSONObject loaded = fetch(null);
             return loaded != null ? loaded : EMPTY;
         }
 
-        // 主线程：先用旧快照，排一个后台刷新
         scheduleFetch();
         return snapshot != null ? snapshot : EMPTY;
     }
@@ -278,14 +312,14 @@ public final class Conf {
         }
     }
 
-    private static Properties fetch(Properties fallback) {
+    private static JSONObject fetch(JSONObject fallback) {
         synchronized (LOCK) {
             long now = SystemClock.uptimeMillis();
-            Properties current = sConf;
+            JSONObject current = sConf;
             if (current != null && sConfAt != 0L && now - sConfAt < TTL_MS) return current;
             if (inProviderBackoff(now)) return fallback != null ? fallback : current;
 
-            Properties loaded = read();
+            JSONObject loaded = read();
             if (loaded != null) {
                 sProviderFailAt = 0L;
                 sProviderFailLogged = false;
@@ -293,11 +327,10 @@ public final class Conf {
                 sConfAt = now;
                 if (!sConfLogged) {
                     sConfLogged = true;
-                    // 把关键键打出来：能直接判断“读到了”还是“读到的是默认/旧值”
-                    Logs.log("conf: " + loaded.size() + " keys, log_level="
-                            + loaded.getProperty(ConfKeys.LOG_LEVEL, "-")
-                            + ", providers=" + loaded.getProperty(ConfKeys.PROVIDERS, "-")
-                            + ", translation=" + loaded.getProperty(ConfKeys.TRANSLATION, "-"));
+                    Logs.log("conf: " + loaded.length() + " keys, log_level="
+                            + get(ConfKeys.LOG_LEVEL, "-")
+                            + ", providers=" + getList(ConfKeys.PROVIDERS, "netease", "lrclib")
+                            + ", translation=" + bool(ConfKeys.TRANSLATION, true));
                 }
                 return loaded;
             }
@@ -306,8 +339,8 @@ public final class Conf {
         }
     }
 
-    /** 向模块 App 的 ConfigProvider 要一份原始文本（空文本 = 还没写过，按默认值） */
-    private static Properties read() {
+    /** 向模块 App 的 ConfigProvider 要一份 JSON 对象 */
+    private static JSONObject read() {
         Context ctx = appContext();
         if (ctx == null) return null;
         try {
@@ -315,7 +348,7 @@ public final class Conf {
             if (reply == null) return EMPTY;
             String text = reply.getString("text");
             if (text == null || text.trim().isEmpty()) return EMPTY;
-            return parse(text);
+            return new JSONObject(text);
         } catch (Throwable t) {
             // 一次 provider 不可用只提醒一次；恢复后才重新允许记录。
             if (!sProviderFailLogged) {
@@ -326,73 +359,12 @@ public final class Conf {
         }
     }
 
-    /**
-     * 配置文本：新版是扁平 JSON，旧的 {"values":{...}} 和 key=value 都还认，
-     * App 升级 / 热更新期间不会出现“读不到配置”的空窗。
-     */
-    private static Properties parse(String text) {
-        String body = text == null ? "" : text.trim();
-        if (body.startsWith("{")) {
-            Properties json = parseJson(body);
-            if (json != null) return json;
-        }
-        // 旧版 key=value：不用 Properties.load，省得值里的反斜杠/冒号被当转义
-        Properties p = new Properties();
-        for (String raw : Texts.lines(body)) {
-            String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) continue;
-            int eq = line.indexOf('=');
-            if (eq <= 0) continue;
-            p.setProperty(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
-        }
-        return p;
-    }
-
-    /** 解析 App 写出的 JSON；顶层没有 values 时也兼容直接铺开的键 */
-    private static Properties parseJson(String text) {
-        try {
-            JSONObject root = new JSONObject(text);
-            JSONObject values = root.optJSONObject("values");
-            boolean flat = values == null;
-            JSONObject source = flat ? root : values;
-            Properties p = new Properties();
-            Iterator<String> keys = source.keys();
-            while (keys.hasNext()) {
-                String key = keys.next();
-                if (flat && ("schema".equals(key) || "appVersion".equals(key)
-                        || "updatedAt".equals(key) || "values".equals(key))) {
-                    continue;
-                }
-                Object value = source.opt(key);
-                if (value == null || value == JSONObject.NULL) continue;
-                p.setProperty(key, jsonText(value).trim());
-            }
-            return p;
-        } catch (Throwable t) {
-            Logs.logw("parse json conf failed", t);
-            return null;
-        }
-    }
-
-    /** JSON 里的 bool / number / array 统一成字符串，后面照旧按字符串读 */
-    private static String jsonText(Object value) {
+    private static String scalarText(Object value) {
         if (value instanceof Boolean) return ((Boolean) value) ? "true" : "false";
         if (value instanceof Number) {
             double d = ((Number) value).doubleValue();
             if (d == (long) d) return Long.toString((long) d);
             return value.toString();
-        }
-        // 列表统一拼回逗号分隔，和界面里的字符串形式一致
-        if (value instanceof JSONArray) {
-            JSONArray arr = (JSONArray) value;
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < arr.length(); i++) {
-                String item = jsonText(arr.opt(i)).trim();
-                if (item.isEmpty()) continue;
-                if (sb.length() > 0) sb.append(',');
-                sb.append(item);
-            }
-            return sb.toString();
         }
         return String.valueOf(value);
     }

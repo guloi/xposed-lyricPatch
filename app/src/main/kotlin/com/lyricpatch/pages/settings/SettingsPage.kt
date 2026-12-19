@@ -181,7 +181,7 @@ fun SettingsPage(category: String, onBack: () -> Unit) {
         }
     }
 
-    // 导入：支持新版 zip（配置 + 外观）与旧的纯 JSON
+    // 导入：支持 zip（配置 + 外观）与纯 JSON
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->

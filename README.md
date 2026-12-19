@@ -98,10 +98,10 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 
 - 扁平 JSON：键直接放顶层，没有 `schema` / `values` 这层私有包装
 - 值用原生类型：列表写数组，开关写 `true` / `false`，数字写数字，其余写字符串
-- 旧的嵌套 `{"values": {...}}`、全字符串写法仍能读，下次保存时自动改写
 - 缺的键自动补默认值，手写的未知键会保留
 - 先写 `.tmp` 再 `rename`，SystemUI 不会读到半截文件
-- 第一次打开 App 时自动生成；旧 `lyricpatch.conf` 会自动迁移
+- 只读扁平 JSON；不再兼容旧 `lyricpatch.conf` 或嵌套 `values` 格式
+- 第一次打开 App 时自动生成
 
 ## 翻译与自定义源
 

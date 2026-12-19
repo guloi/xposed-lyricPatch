@@ -106,11 +106,7 @@ object UiPrefs {
         accent = p.getString(UiKeys.ACCENT, DEFAULT_ACCENT) ?: DEFAULT_ACCENT
         bouncePercent = p.getInt(UiKeys.BOUNCE, DEFAULT_BOUNCE).coerceIn(0, 30)
         pressPercent = p.getInt(UiKeys.PRESS, DEFAULT_PRESS).coerceIn(0, 10)
-        // 旧版是布尔开关，迁移成百分比（true = 默认 10%，false = 关闭）
-        switchBouncePercent = p.getInt(
-            UiKeys.SWITCH_BOUNCE_PERCENT,
-            if (p.getBoolean(UiKeys.SWITCH_BOUNCE, true)) 10 else 0,
-        ).coerceIn(0, 20)
+        switchBouncePercent = p.getInt(UiKeys.SWITCH_BOUNCE_PERCENT, 10).coerceIn(0, 20)
         animSpeedPercent = p.getInt(UiKeys.ANIM_SPEED, 100).coerceIn(50, 200)
         colorStyle = ColorStyle.of(p.getString(UiKeys.COLOR_STYLE, null))
         colorSpec = ColorSpec.of(p.getString(UiKeys.COLOR_SPEC, null))

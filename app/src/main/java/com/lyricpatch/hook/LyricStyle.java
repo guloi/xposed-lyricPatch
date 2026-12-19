@@ -86,7 +86,7 @@ public final class LyricStyle {
     private static volatile boolean sAppear = true;
     private static volatile String sHighlight = "off";
     /** 自定义行动画（JSON 数组），和行动画选择 custom:<id> 配合用 */
-    private static volatile String sCustomAnims = "";
+    private static volatile JSONArray sCustomAnims = new JSONArray();
     private static volatile Typeface sFont;
     private static volatile String sFontKey = "";
 
@@ -184,7 +184,7 @@ public final class LyricStyle {
         int animMs = Math.max(80, Math.min(1200, Conf.getInt(ConfKeys.LYRIC_ANIM_MS, 260)));
         boolean appear = Conf.bool(ConfKeys.LYRIC_APPEAR, true);
         String highlight = Conf.get(ConfKeys.WORD_HIGHLIGHT, "off");
-        String customAnims = Conf.get(ConfKeys.CUSTOM_ANIMS, "");
+        JSONArray customAnims = Conf.getJSONArray(ConfKeys.CUSTOM_ANIMS, new JSONArray());
         int color1 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_1, "#88B028"), 0xFF88B028);
         int color2 = parseColor(Conf.get(ConfKeys.HIGHLIGHT_COLOR_2, "#C6D85A"), 0xFFC6D85A);
         int pulse = Math.max(0, Math.min(60, Conf.getInt(ConfKeys.HIGHLIGHT_PULSE, 22)));
@@ -215,8 +215,8 @@ public final class LyricStyle {
         try {
             JSONObject ch = new JSONObject();
             ch.put("easing", Conf.get(ConfKeys.CH_EASING, "bounce"));
-            ch.put("bezier", new JSONArray(Conf.get(ConfKeys.CH_BEZIER, "[]")));
-            ch.put("exprs", new JSONArray(Conf.get(ConfKeys.CH_EXPRS, "[]")));
+            ch.put("bezier", Conf.getJSONArray(ConfKeys.CH_BEZIER, new JSONArray()));
+            ch.put("exprs", Conf.getJSONArray(ConfKeys.CH_EXPRS, new JSONArray()));
             ch.put("exprMode", Conf.get(ConfKeys.CH_EXPR_MODE, "avg"));
             sChEasing = easingInterpolator(ch, true);
         } catch (Throwable ignored) {
@@ -361,7 +361,7 @@ public final class LyricStyle {
         String key = style + "#" + ms + "#" + appear;
         if (style.startsWith("custom:")) {
             // 自定义动画的参数会改：把整份 JSON 的指纹放进 key，改完能立刻重建
-            key += "#" + sCustomAnims.hashCode();
+            key += "#" + sCustomAnims.toString().hashCode();
         }
         Animation in = SWITCHER_IN.get(ts);
         Animation out = SWITCHER_OUT.get(ts);
@@ -434,9 +434,8 @@ public final class LyricStyle {
      */
     private static Animation buildCustomAnim(boolean in, String style) {
         try {
-            String raw = sCustomAnims;
-            if (raw == null || raw.isEmpty()) return null;
-            JSONArray array = new JSONArray(raw);
+            JSONArray array = sCustomAnims;
+            if (array == null || array.length() == 0) return null;
             List<JSONObject> layers = new java.util.ArrayList<>();
             for (String part : style.substring("custom:".length()).split(",")) {
                 int id;

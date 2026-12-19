@@ -2,6 +2,7 @@ package com.lyricpatch.core;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -101,22 +102,22 @@ public final class Texts {
      *  - 拿不到包名：没配白名单才放行（否则等于绕过白名单）
      */
     public static boolean pkgAllowed(String pkg) {
-        String white = Conf.get(ConfKeys.APP_WHITELIST, "");
-        String black = Conf.get(ConfKeys.APP_BLACKLIST, "");
+        List<String> white = Conf.getList(ConfKeys.APP_WHITELIST);
+        List<String> black = Conf.getList(ConfKeys.APP_BLACKLIST);
 
         if (isEmpty(pkg)) {
             // 拿不到包名：只配了黑名单时没法比对，放行；配了白名单就按“不在名单”处理
-            return isEmpty(white);
+            return white.isEmpty();
         }
         // 黑名单优先：命中就跳过，和白名单有没有配无关
-        if (!isEmpty(black) && pkgMatches(black, pkg)) return false;
-        if (!isEmpty(white)) return pkgMatches(white, pkg);
+        if (!black.isEmpty() && pkgMatches(black, pkg)) return false;
+        if (!white.isEmpty()) return pkgMatches(white, pkg);
         return true;
     }
 
-    /** 支持完整包名或前缀，逗号分隔；例：tv.danmaku 能盖住 tv.danmaku.bili */
-    private static boolean pkgMatches(String list, String pkg) {
-        for (String raw : list.split(",")) {
+    /** 支持完整包名或前缀；例：tv.danmaku 能盖住 tv.danmaku.bili */
+    private static boolean pkgMatches(List<String> list, String pkg) {
+        for (String raw : list) {
             String entry = raw.trim();
             if (entry.isEmpty()) continue;
             if (pkg.equals(entry) || pkg.startsWith(entry)) return true;

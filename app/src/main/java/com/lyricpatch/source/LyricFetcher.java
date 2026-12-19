@@ -110,24 +110,29 @@ public final class LyricFetcher {
                                  String packageName, String mediaId) {
         boolean withTranslation = Conf.bool(ConfKeys.TRANSLATION, true);
 
-        String order = Conf.get(ConfKeys.PROVIDERS, "netease,lrclib");
-        String key = cacheKey(title, artist, album, durationMs, withTranslation, order);
+        List<String> configured = Conf.getList(ConfKeys.PROVIDERS, "netease", "lrclib");
+        List<String> chain = new ArrayList<>();
+        // 设置里填的 base（通常是音理/lyricon 的本地服务）优先，因为它们可能带 yrc
+        if (!Texts.isEmpty(sUpstream)) {
+            for (String part : sUpstream.split(";")) {
+                String provider = part.trim();
+                if (!provider.isEmpty()) chain.add(provider);
+            }
+            Logs.d("upstream first: " + sUpstream);
+        }
+        for (String provider : configured) {
+            if (!provider.isEmpty() && !chain.contains(provider)) chain.add(provider);
+        }
+        String key = cacheKey(title, artist, album, durationMs, withTranslation, chain.toString());
         long now = System.currentTimeMillis();
         Entry cached = CACHE.get(key);
         if (cached != null && cached.expireAt > now) return cached.bundle;
 
-        // 设置里填的 base（通常是音理/lyricon 的本地服务）优先，因为它们可能带 yrc
-        if (!Texts.isEmpty(sUpstream)) {
-            order = sUpstream.replace(';', ',') + "," + order;
-            Logs.d("upstream first: " + sUpstream);
-        }
-
         List<String> providers = new ArrayList<>();
         // mediaId 是纯数字时，“按 id 直取”也当一个候选并行跑，不再串行地先等它
         if (Texts.isNumeric(mediaId)) providers.add(ID_PROVIDER);
-        for (String raw : order.split(",")) {
-            String provider = raw.trim();
-            if (!provider.isEmpty() && !providers.contains(provider)) providers.add(provider);
+        for (String provider : chain) {
+            if (!providers.contains(provider)) providers.add(provider);
         }
 
         // 一次没取到不直接放弃：网络抖一下、某个源临时抽风都很常见，重试 3 次再算“没词”。
@@ -414,7 +419,7 @@ public final class LyricFetcher {
         return title + '\0' + artist + '\0' + album + '\0' + durationMs
                 + '\0' + withTranslation
                 + '\0' + order
-                + '\0' + Conf.get(ConfKeys.TRANSLATION_PROVIDERS, "")
+                + '\0' + Conf.getList(ConfKeys.TRANSLATION_PROVIDERS).toString()
                 + '\0' + Conf.bool(ConfKeys.PARSE_WORD_FORMATS, true)
                 + '\0' + Conf.bool(ConfKeys.KUGOU_WORD_TIMING, true)
                 + '\0' + Conf.bool(ConfKeys.PREFER_TTML, true)

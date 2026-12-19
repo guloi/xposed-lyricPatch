@@ -33,6 +33,7 @@ import com.lyricpatch.lib.rememberBouncePop
 import com.lyricpatch.lib.SectionLabel
 import com.lyricpatch.lib.SettingsCard
 import com.lyricpatch.lib.SwitchRow
+import com.lyricpatch.lib.listLabel
 import com.lyricpatch.ui.ConfigSession
 import com.lyricpatch.ui.UiPrefs
 
@@ -141,13 +142,13 @@ fun HomePage(modifier: Modifier = Modifier) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ConfigTile(
                             label = "歌词源",
-                            value = session.raw(ConfKeys.PROVIDERS).ifBlank { "默认" },
+                            value = listLabel(session.raw(ConfKeys.PROVIDERS)).ifBlank { "默认" },
                             mono = true,
                             modifier = Modifier.weight(1f),
                         )
                         ConfigTile(
                             label = "翻译源",
-                            value = session.raw(ConfKeys.TRANSLATION_PROVIDERS).ifBlank { "未指定" },
+                            value = listLabel(session.raw(ConfKeys.TRANSLATION_PROVIDERS)).ifBlank { "未指定" },
                             mono = true,
                             modifier = Modifier.weight(1f),
                         )

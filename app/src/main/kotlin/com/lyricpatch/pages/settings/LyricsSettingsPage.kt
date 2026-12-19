@@ -18,6 +18,7 @@ import com.lyricpatch.lib.SettingsSectionsLayout
 import com.lyricpatch.lib.SwitchRow
 import com.lyricpatch.lib.ValueRow
 import com.lyricpatch.lib.joinList
+import com.lyricpatch.lib.listLabel
 import com.lyricpatch.lib.list.MACHINE_MODES
 import com.lyricpatch.pages.dialog.ChoiceDialog
 import com.lyricpatch.pages.dialog.ColorPickerDialog
@@ -40,7 +41,7 @@ internal fun lyricsSettingsSections(session: ConfigSession): List<SettingsSectio
         ValueRow(
             title = "歌词源",
             subtitle = "按顺序匹配，第一个返回歌词的源生效",
-            value = if (providers.isBlank()) "内置" else providers,
+            value = listLabel(providers).ifBlank { "内置" },
             onClick = { editing = true },
         )
         RowDivider()
@@ -119,7 +120,7 @@ internal fun lyricsSettingsSections(session: ConfigSession): List<SettingsSectio
         ValueRow(
             title = "翻译源",
             subtitle = "主源没译文时，按这个顺序去问",
-            value = providers,
+            value = listLabel(providers).ifBlank { "未指定" },
             onClick = { editProviders = true },
         )
         RowDivider()

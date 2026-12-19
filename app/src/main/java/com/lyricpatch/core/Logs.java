@@ -228,10 +228,12 @@ public final class Logs {
     /** SystemUI 启动时打一行，排查先看这条 */
     public static String summary() {
         return "level=" + name(level())
-                + " providers=" + Conf.get(ConfKeys.PROVIDERS, "netease,lrclib")
+                + " providers=" + String.join(",", Conf.getList(ConfKeys.PROVIDERS,
+                        "netease", "lrclib"))
                 + " word_scroll=" + (Conf.bool(ConfKeys.WORD_SCROLL, true) ? "on" : "off")
                 + " translation=" + (Conf.bool(ConfKeys.TRANSLATION, true) ? "on" : "off")
-                + " whitelist=" + Texts.brief(Conf.get(ConfKeys.APP_WHITELIST, ""), 32);
+                + " whitelist=" + Texts.brief(
+                        String.join(",", Conf.getList(ConfKeys.APP_WHITELIST)), 32);
     }
 
     private static String nz(String s) {

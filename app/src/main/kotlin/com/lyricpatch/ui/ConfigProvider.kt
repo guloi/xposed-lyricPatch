@@ -14,7 +14,7 @@ import java.io.File
 /**
  * 模块 App ↔ SystemUI 的配置通道，另外兼一个“心跳”接口。
  *
- *  - read   ：SystemUI 侧的 hook 来拿配置文本（JSON；没有 JSON 时退回旧 conf）
+ *  - read   ：SystemUI 侧的 hook 来拿配置 JSON 文本
  *  - report ：hook 装上了 / 收到 ping 时回写一次，界面拿它显示“已启用”
  *  - status ：（可选）读当前报活信息
  *
@@ -73,7 +73,6 @@ class ConfigProvider : ContentProvider() {
         reply.putBoolean("ok", true)
         reply.putString("text", raw.text)
         reply.putLong("mtime", raw.mtime)
-        reply.putString("format", if (raw.json) "json" else "conf")
     }
 
     /**
