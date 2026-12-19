@@ -8,13 +8,15 @@ import java.util.List;
  * 逐字高亮脚本（SystemUI 侧）：多行赋值脚本，逐词执行。
  *
  * 每行 name = 表达式（可写 let name = ...），按顺序执行，后面的行能用前面的变量。
- * 支持简单 if：if (条件) { ... } else { ... }、else if、单行 if (条件) name = 表达式；
- * else 要和前面的 } 写在同一行。App 预览直接复用这个引擎。
+ * 支持简单 if：if (条件) { ... } else { ... }、else if、单行 if 条件和紧凑花括号块；
+ * 分号分隔同一行的多条赋值，else 可以另起一行。App 预览直接复用这个引擎。
  * 支持 #、// 行注释，以及 C 风格块注释。
  * 内置变量：t 当前词进度、i 词序号、n 总词数、p 整行进度、pi、e；
  * 歌曲封面莫奈取色：pr/pg/pb、ph/pl（主色 RGB/色相/明度），
  * sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）。RGB 0~1，色相 0~360，明度 0~1。
- * 输出变量：alpha(0~1) / mix(0~1) / hue(度) / light(0~2)。
+ * 输出变量：alpha(0~1) / mix(0~1) / hue(度) / light(0~2) / r,g,b(0~1)；
+ * 整行背景：lyric_bg(0关/1纯色/2渐变)、lyric_bg_color_1/2（用 rgb(r,g,b)）、
+ * lyric_bg_alpha(0~100)、lyric_bg_radius(0~24)，背景是整行设置，取 i=0 的求值。
  *
  * 纯解释执行：不联网、不读写文件、不反射、不执行任意代码；有行数 / 行长上限。
  */
@@ -42,6 +44,12 @@ public final class Script {
         public float r = 0f;
         public float g = 0f;
         public float b = 0f;
+        /** 未高亮/背景的整行参数；Double.NaN 表示脚本没有覆盖。 */
+        public double bgMode = Double.NaN;
+        public double bgColor1 = Double.NaN;
+        public double bgColor2 = Double.NaN;
+        public double bgAlpha = Double.NaN;
+        public double bgRadius = Double.NaN;
     }
 
     private static final class Line {
@@ -85,9 +93,29 @@ public final class Script {
 
     public static final class Plan {
         private final List<Line> lines;
+        private final boolean hasBackgroundOutputs;
 
         Plan(List<Line> lines) {
             this.lines = lines;
+            boolean bg = false;
+            for (Line line : lines) {
+                switch (line.name) {
+                    case "lyric_bg":
+                    case "lyric_bg_color_1":
+                    case "lyric_bg_color_2":
+                    case "lyric_bg_alpha":
+                    case "lyric_bg_radius":
+                        bg = true;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            this.hasBackgroundOutputs = bg;
+        }
+
+        public boolean hasBackgroundOutputs() {
+            return hasBackgroundOutputs;
         }
 
         public Output run(double t, int i, int n, double p) {
@@ -170,6 +198,26 @@ public final class Script {
                 out.r = channel(r);
                 out.g = channel(g);
                 out.b = channel(b);
+            }
+            Double bgMode = env.get("lyric_bg");
+            if (bgMode != null && !bgMode.isNaN() && !bgMode.isInfinite()) {
+                out.bgMode = Math.max(0.0, Math.min(2.0, Math.round(bgMode)));
+            }
+            Double bg1 = env.get("lyric_bg_color_1");
+            if (bg1 != null && !bg1.isNaN() && !bg1.isInfinite()) {
+                out.bgColor1 = Math.max(0.0, Math.min(0xFFFFFF, Math.round(bg1)));
+            }
+            Double bg2 = env.get("lyric_bg_color_2");
+            if (bg2 != null && !bg2.isNaN() && !bg2.isInfinite()) {
+                out.bgColor2 = Math.max(0.0, Math.min(0xFFFFFF, Math.round(bg2)));
+            }
+            Double bgAlpha = env.get("lyric_bg_alpha");
+            if (bgAlpha != null && !bgAlpha.isNaN() && !bgAlpha.isInfinite()) {
+                out.bgAlpha = Math.max(0.0, Math.min(100.0, bgAlpha));
+            }
+            Double bgRadius = env.get("lyric_bg_radius");
+            if (bgRadius != null && !bgRadius.isNaN() && !bgRadius.isInfinite()) {
+                out.bgRadius = Math.max(0.0, Math.min(24.0, bgRadius));
             }
             return out;
         }
@@ -884,6 +932,14 @@ public final class Script {
                         double e1 = Math.max(args.get(0).eval(v), args.get(1).eval(v));
                         double x = clamp((args.get(2).eval(v) - e0) / Math.max(1e-9, e1 - e0), 0, 1);
                         return x * x * (3 - 2 * x);
+                    };
+                case "rgb":
+                    need(args, 3);
+                    return v -> {
+                        int r = (int) Math.round(clamp(args.get(0).eval(v), 0, 1) * 255);
+                        int g = (int) Math.round(clamp(args.get(1).eval(v), 0, 1) * 255);
+                        int b = (int) Math.round(clamp(args.get(2).eval(v), 0, 1) * 255);
+                        return (double) ((r << 16) | (g << 8) | b);
                     };
                 case "select":
                 case "if":

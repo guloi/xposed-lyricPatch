@@ -66,6 +66,8 @@ object Script {
     data class Check(val line: Int, val reason: String, val column: Int = 0)
 
     class Plan internal constructor(private val plan: CoreScript.Plan) {
+        fun hasBackgroundOutputs(): Boolean = plan.hasBackgroundOutputs()
+
         fun run(
             t: Float,
             i: Int,
@@ -74,7 +76,10 @@ object Script {
             cover: FloatArray? = null,
         ): Output {
             val out = plan.run(t.toDouble(), i, n, p.toDouble(), cover)
-            return Output(out.alpha, out.mix, out.hue, out.light, out.hasColor, out.r, out.g, out.b)
+            return Output(
+                out.alpha, out.mix, out.hue, out.light, out.hasColor, out.r, out.g, out.b,
+                out.bgMode, out.bgColor1, out.bgColor2, out.bgAlpha, out.bgRadius,
+            )
         }
     }
 
@@ -87,5 +92,10 @@ object Script {
         val r: Float,
         val g: Float,
         val b: Float,
+        val bgMode: Double,
+        val bgColor1: Double,
+        val bgColor2: Double,
+        val bgAlpha: Double,
+        val bgRadius: Double,
     )
 }

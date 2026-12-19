@@ -860,8 +860,31 @@ public final class LyricStyle {
      */
     public static void drawBaseText(Canvas canvas, View view) {
         String mode = sBgMode;
+        int bgAlphaPercent = sBgAlpha;
+        int bgColor1 = sBgColors[0];
+        int bgColor2 = sBgColors[1];
+        int bgRadius = sBgRadius;
+        // 背景配置是整行的；脚本按词执行，这里固定取 i=0 那次求值。
+        if (sChScript && sChScriptPlan != null && sChScriptPlan.hasBackgroundOutputs()) {
+            try {
+                boolean dark = (view.getResources().getConfiguration().uiMode
+                        & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                Object wordsRaw = resolve(view.getClass()) ? read(sWords, view) : null;
+                int n = wordsRaw instanceof List ? ((List<?>) wordsRaw).size() : 0;
+                Script.Output bg = sChScriptPlan.run(0.0, 0, n, 0.0, CoverMonet.constants(dark));
+                if (!Double.isNaN(bg.bgMode)) {
+                    mode = bg.bgMode >= 2 ? "gradient" : bg.bgMode >= 1 ? "solid" : "off";
+                }
+                if (!Double.isNaN(bg.bgColor1)) bgColor1 = 0xFF000000 | ((int) bg.bgColor1 & 0xFFFFFF);
+                if (!Double.isNaN(bg.bgColor2)) bgColor2 = 0xFF000000 | ((int) bg.bgColor2 & 0xFFFFFF);
+                if (!Double.isNaN(bg.bgAlpha)) bgAlphaPercent = (int) Math.round(bg.bgAlpha);
+                if (!Double.isNaN(bg.bgRadius)) bgRadius = (int) Math.round(bg.bgRadius);
+            } catch (Throwable ignored) {
+                // 脚本背景失败就退回配置值
+            }
+        }
         if (mode == null || "off".equals(mode)) return;
-        int alpha = (int) (255f * sBgAlpha / 100f);
+        int alpha = (int) (255f * bgAlphaPercent / 100f);
         if (alpha <= 0) return;
         int w = view.getWidth();
         int h = view.getHeight();
@@ -872,8 +895,8 @@ public final class LyricStyle {
         paint.setAlpha(alpha);
         paint.setXfermode(SRC_ATOP);
         if ("gradient".equals(mode)) {
-            int c1 = sBgColors[0];
-            int c2 = sBgColors[1];
+            int c1 = bgColor1;
+            int c2 = bgColor2;
             if (sBaseShader == null || sBaseWidth != w || sBaseC1 != c1 || sBaseC2 != c2) {
                 sBaseShader = new LinearGradient(0f, 0f, w, 0f, c1, c2, Shader.TileMode.CLAMP);
                 sBaseWidth = w;
@@ -882,7 +905,7 @@ public final class LyricStyle {
             }
             paint.setShader(sBaseShader);
         } else {
-            paint.setColor(sBgColors[0]);
+            paint.setColor(bgColor1);
             paint.setAlpha(alpha);
         }
         try {

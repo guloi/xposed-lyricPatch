@@ -147,16 +147,33 @@ internal fun HighlightPreview(
     for (i in 0 until sungCount) usedWidth += widths[i]
 
     val plan = remember(scriptCode) { Script.compile(scriptCode) }
-    val bgMode = ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
-    val bgColor1 = parseColor(
+    val scriptBg = if (script && plan != null && plan.hasBackgroundOutputs()) {
+        plan.run(0f, 0, words.size.coerceAtLeast(1), 0f, cover)
+    } else {
+        null
+    }
+    val bgMode = scriptBg?.bgMode?.takeIf { !it.isNaN() }?.let {
+        when {
+            it >= 2.0 -> "gradient"
+            it >= 1.0 -> "solid"
+            else -> "off"
+        }
+    } ?: ConfigSession.raw(ConfKeys.LYRIC_BG).ifBlank { "off" }
+    val bgColor1 = scriptBg?.bgColor1?.takeIf { !it.isNaN() }?.let {
+        Color(0xFF000000.toInt() or (it.toInt() and 0xFFFFFF))
+    } ?: parseColor(
         ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_1).ifBlank { "#000000" },
         Color.Black,
     )
-    val bgColor2 = parseColor(
+    val bgColor2 = scriptBg?.bgColor2?.takeIf { !it.isNaN() }?.let {
+        Color(0xFF000000.toInt() or (it.toInt() and 0xFFFFFF))
+    } ?: parseColor(
         ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
         Color.Black,
     )
-    val bgAlpha = ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100) / 100f
+    val bgAlpha = scriptBg?.bgAlpha?.takeIf { !it.isNaN() }?.let {
+        (it.coerceIn(0.0, 100.0) / 100.0).toFloat()
+    } ?: (ConfigSession.number(ConfKeys.LYRIC_BG_ALPHA, 30).coerceIn(0, 100) / 100f)
     val baseDefault = MaterialTheme.colorScheme.onSurface
 
     Box(
