@@ -87,6 +87,9 @@ private val SETTING_SEARCH_INDEX = listOf(
     SearchEntry("颜色 2", "动画", "自定义高亮的颜色 2"),
     SearchEntry("弹动幅度", "动画", "已唱部分明暗起伏的幅度"),
     SearchEntry("未高亮颜色", "动画", "没唱到的那部分歌词的颜色"),
+    SearchEntry("自定义翻译颜色", "动画", "状态栏翻译副标题单独上色"),
+    SearchEntry("翻译颜色", "动画", "状态栏翻译副标题的颜色"),
+    SearchEntry("翻译不透明度", "动画", "翻译副标题的不透明度"),
     SearchEntry("不透明度", "动画", "0 完全透明，等于不改字色"),
     SearchEntry("动画时长", "动画", "界面动效速度，100% 为默认"),
 

@@ -540,6 +540,28 @@ public final class LyricPatchModule extends XposedModule {
         }
     }
 
+    /** 当前媒体控制器：优先 ROM 字段，找不到时在本对象里找一个非空的 MediaController。 */
+    private static Object currentMediaController(Object self) {
+        Object mc = readField(self, "mCurrentMediaController");
+        if (mc instanceof android.media.session.MediaController) return mc;
+        if (self == null) return null;
+        for (Class<?> c = self.getClass(); c != null; c = c.getSuperclass()) {
+            for (Field f : c.getDeclaredFields()) {
+                try {
+                    if (!android.media.session.MediaController.class.isAssignableFrom(f.getType())) {
+                        continue;
+                    }
+                    f.setAccessible(true);
+                    Object v = f.get(self);
+                    if (v instanceof android.media.session.MediaController) return v;
+                } catch (Throwable ignored) {
+                    // 继续找下一个字段
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * 修另一个 ROM 显示 bug：逐字（word timing）模式下的长句不会滚，右边一截直接被裁掉。
      *
@@ -858,7 +880,7 @@ public final class LyricPatchModule extends XposedModule {
                 Object ctx = readField(self, "mContext");
                 if (ctx instanceof Context) {
                     Conf.setContext((Context) ctx);
-                    Object mediaController = readField(self, "mCurrentMediaController");
+                    Object mediaController = currentMediaController(self);
                     if (mediaController != null) {
                         CoverMonet.updateIfNeeded((Context) ctx, mediaController);
                     }

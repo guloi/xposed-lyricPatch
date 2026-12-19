@@ -48,7 +48,7 @@ internal fun ScriptHelpCard() {
             )
             HelpRow("函数", "sin/cos、min/max/clamp、select(cond,a,b)、rgb(r,g,b) 等")
             Text(
-                "无封面时用播放器图标取色；else 可以写在 } 同一行或下一行。背景是整行配置，取 i=0 的求值；翻译颜色也是整行取 i=0，没写时保持翻译原色。语法检查会列出所有错误行和原因；表达式错误还会给出大致字符位置，出错片段用当前主题的莫奈强调色标出。",
+                "无封面时用播放器图标取色；else 可以写在 } 同一行或下一行。背景是整行配置，取 i=0 的求值；翻译颜色也是整行取 i=0，没写时保持翻译原色；也可在 设置 → 动画 → 自定义翻译颜色 里配置，脚本输出优先。语法检查会列出所有错误行和原因；表达式错误还会给出大致字符位置，出错片段用当前主题的莫奈强调色标出。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(top = 6.dp),

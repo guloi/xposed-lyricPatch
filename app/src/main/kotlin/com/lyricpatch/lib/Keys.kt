@@ -84,6 +84,11 @@ object ConfKeys {
     const val LYRIC_BG_ALPHA = "lyric_bg_alpha"
     const val LYRIC_BG_RADIUS = "lyric_bg_radius"
 
+    /** 状态栏翻译副标题的自定义颜色 */
+    const val TRANSLATION_COLOR_CUSTOM = "translation_color_custom"
+    const val TRANSLATION_COLOR = "translation_color"
+    const val TRANSLATION_ALPHA = "translation_alpha"
+
     const val APP_WHITELIST = "app_whitelist"
     const val APP_BLACKLIST = "app_blacklist"
 

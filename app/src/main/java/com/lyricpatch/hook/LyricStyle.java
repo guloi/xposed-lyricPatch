@@ -141,6 +141,10 @@ public final class LyricStyle {
     private static volatile int[] sBgColors = {0xFF000000, 0xFF000000};
     private static volatile int sBgAlpha = 30;
     private static volatile int sBgRadius = 12;
+    /** 翻译副标题自定义颜色（脚本 translation_* 可按字段覆盖） */
+    private static volatile boolean sTrCustom = false;
+    private static volatile int sTrColor = 0xFFFFFFFF;
+    private static volatile int sTrAlpha = 100;
     private static final Paint BASE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private static Field sWords;
@@ -225,6 +229,9 @@ public final class LyricStyle {
         };
         sBgAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.LYRIC_BG_ALPHA, 30)));
         sBgRadius = Math.max(0, Math.min(24, Conf.getInt(ConfKeys.LYRIC_BG_RADIUS, 12)));
+        sTrCustom = Conf.bool(ConfKeys.TRANSLATION_COLOR_CUSTOM, false);
+        sTrColor = parseColor(Conf.get(ConfKeys.TRANSLATION_COLOR, "#FFFFFF"), 0xFFFFFFFF);
+        sTrAlpha = Math.max(0, Math.min(100, Conf.getInt(ConfKeys.TRANSLATION_ALPHA, 100)));
 
         Typeface font = sFont;
         String fontKey = sFontKey;
@@ -888,6 +895,11 @@ public final class LyricStyle {
         return sChScriptPlan.run(0.0, 0, 1, 0.0, CoverMonet.constants(dark));
     }
 
+    private static boolean translationActive(Script.Output out) {
+        return sTrCustom || (out != null && (out.hasTranslationColor
+                || out.hasTranslationAlpha || out.hasTranslationHue || out.hasTranslationLight));
+    }
+
     private static boolean isCustomLyricView(View view) {
         for (Class<?> c = view == null ? null : view.getClass(); c != null; c = c.getSuperclass()) {
             if (c.getName().endsWith("LyricTextView")) return true;
@@ -910,8 +922,7 @@ public final class LyricStyle {
             SUBTITLE_VIEWS.put(tv, Boolean.TRUE);
             ensureFresh();
             Script.Output out = translationOutput(tv);
-            boolean active = out != null && (out.hasTranslationColor
-                    || out.hasTranslationAlpha || out.hasTranslationHue || out.hasTranslationLight);
+            boolean active = translationActive(out);
             // 自绘 LyricTextView 的副标题由 onDraw 里的 SRC_ATOP 染色，
             // setTextColor 对这种 View 不生效，还会把透明度叠两次。
             if (isCustomLyricView(tv)) return;
@@ -928,16 +939,19 @@ public final class LyricStyle {
                 SUBTITLE_ORIGINAL.put(tv, original);
             }
             int base = original;
-            if (out.hasTranslationColor) {
+            if (out != null && out.hasTranslationColor) {
                 base = rgb(out.translationR, out.translationG, out.translationB);
+            } else if (sTrCustom) {
+                base = sTrColor;
             }
-            if (out.hasTranslationHue || out.hasTranslationLight) {
+            if (out != null && (out.hasTranslationHue || out.hasTranslationLight)) {
                 float hue = out.hasTranslationHue ? out.translationHue : 0f;
                 float light = out.hasTranslationLight ? out.translationLight : 1f;
                 base = shade(base, hue, light);
             }
             float alpha = (original >>> 24) / 255f;
-            if (out.hasTranslationAlpha) alpha = out.translationAlpha;
+            if (out != null && out.hasTranslationAlpha) alpha = out.translationAlpha;
+            else if (sTrCustom) alpha = sTrAlpha / 100f;
             int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
             tv.setTextColor((a << 24) | (base & 0xFFFFFF));
         } catch (Throwable ignored) {
@@ -949,20 +963,23 @@ public final class LyricStyle {
     private static void drawSubtitleColor(Canvas canvas, View view) {
         if (!(view instanceof TextView)) return;
         Script.Output out = translationOutput(view);
-        if (out == null || (!out.hasTranslationColor && !out.hasTranslationAlpha
-                && !out.hasTranslationHue && !out.hasTranslationLight)) return;
+        if (!translationActive(out)) return;
         TextView tv = (TextView) view;
         int original = tv.getCurrentTextColor();
-        int color = out.hasTranslationColor
-                ? rgb(out.translationR, out.translationG, out.translationB)
-                : original;
-        if (out.hasTranslationHue || out.hasTranslationLight) {
+        int color = original;
+        if (out != null && out.hasTranslationColor) {
+            color = rgb(out.translationR, out.translationG, out.translationB);
+        } else if (sTrCustom) {
+            color = sTrColor;
+        }
+        if (out != null && (out.hasTranslationHue || out.hasTranslationLight)) {
             float hue = out.hasTranslationHue ? out.translationHue : 0f;
             float light = out.hasTranslationLight ? out.translationLight : 1f;
             color = shade(color, hue, light);
         }
-        float alpha = out.hasTranslationAlpha
-                ? out.translationAlpha : ((original >>> 24) / 255f);
+        float alpha = (original >>> 24) / 255f;
+        if (out != null && out.hasTranslationAlpha) alpha = out.translationAlpha;
+        else if (sTrCustom) alpha = sTrAlpha / 100f;
         int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
         int w = view.getWidth();
         int h = view.getHeight();

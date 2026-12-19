@@ -1,13 +1,24 @@
 package com.lyricpatch.core;
 
+import android.app.Notification;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
+import android.media.MediaDescription;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.net.Uri;
+import android.os.Bundle;
+import android.service.notification.StatusBarNotification;
 
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,6 +51,7 @@ public final class CoverMonet {
     private static volatile int sSeed = DEFAULT_SEED;
     private static volatile float[] sLight = compute(DEFAULT_SEED, false);
     private static volatile float[] sDark = compute(DEFAULT_SEED, true);
+    private static volatile String sArtSource = "none";
 
     private CoverMonet() {
     }
@@ -91,7 +103,13 @@ public final class CoverMonet {
             // 忽略
         }
 
-        String key = packageName + '\0' + title + '\0' + artist + '\0' + album + '\0' + duration;
+        String artUri = "";
+        if (metadata != null) {
+            artUri = nz(metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI))
+                    + '\0' + nz(metadata.getString(MediaMetadata.METADATA_KEY_ART_URI));
+        }
+        String key = packageName + '\0' + title + '\0' + artist + '\0' + album + '\0' + duration
+                + '\0' + artUri;
         if (key.equals(sKey)) return;
         sKey = key;
 
@@ -106,23 +124,150 @@ public final class CoverMonet {
         }
     }
 
+    /**
+     * 尽量拿播放器实际显示的封面：MediaMetadata 的位图/URI、MediaDescription 图标，
+     * 再到播放器通知的大图。很多播放器只在通知/URI 里放封面，MediaMetadata 的
+     * ALBUM_ART 位图为空，直接退回应用图标就会把封面取成播放器图标的颜色。
+     */
+    private static Bitmap artwork(Context context, MediaMetadata metadata, String packageName) {
+        sArtSource = "none";
+        if (metadata != null) {
+            try {
+                Bitmap b = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+                if (b == null) b = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                if (b != null) {
+                    sArtSource = "metadata-bitmap";
+                    return b;
+                }
+            } catch (Throwable ignored) {
+                // 继续尝试 URI
+            }
+            try {
+                Bitmap b = fromUri(context, metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI));
+                if (b == null) b = fromUri(context, metadata.getString(MediaMetadata.METADATA_KEY_ART_URI));
+                if (b != null) {
+                    sArtSource = "metadata-uri";
+                    return b;
+                }
+            } catch (Throwable ignored) {
+                // 继续尝试 MediaDescription
+            }
+            try {
+                MediaDescription description = metadata.getDescription();
+                if (description != null) {
+                    Bitmap b = description.getIconBitmap();
+                    if (b == null) b = fromUri(context, description.getIconUri() == null
+                            ? null : description.getIconUri().toString());
+                    if (b != null) {
+                        sArtSource = "description";
+                        return b;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // 继续尝试通知
+            }
+        }
+        try {
+            Bitmap b = fromNotification(context, packageName);
+            if (b != null) {
+                sArtSource = "notification";
+                return b;
+            }
+        } catch (Throwable ignored) {
+            // 继续尝试应用图标
+        }
+        if (metadata != null) {
+            try {
+                Bitmap b = metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+                if (b == null) {
+                    b = fromUri(context, metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI));
+                }
+                if (b != null) {
+                    sArtSource = "display-icon";
+                    return b;
+                }
+            } catch (Throwable ignored) {
+                // 最后退回应用图标
+            }
+        }
+        return null;
+    }
+
+    private static Bitmap fromUri(Context context, String value) {
+        if (value == null || value.trim().isEmpty()) return null;
+        try {
+            Uri uri = Uri.parse(value.trim());
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = 2;
+            String scheme = uri.getScheme();
+            if ("http".equals(scheme) || "https".equals(scheme)) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = (HttpURLConnection) new URL(value).openConnection();
+                    conn.setConnectTimeout(1800);
+                    conn.setReadTimeout(2500);
+                    try (InputStream in = conn.getInputStream()) {
+                        return BitmapFactory.decodeStream(in, null, opts);
+                    }
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }
+            try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+                return in == null ? null : BitmapFactory.decodeStream(in, null, opts);
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static Bitmap fromNotification(Context context, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return null;
+        NotificationManager manager = (NotificationManager) context.getSystemService(
+                Context.NOTIFICATION_SERVICE);
+        if (manager == null) return null;
+        try {
+            for (StatusBarNotification sbn : manager.getActiveNotifications()) {
+                if (!packageName.equals(sbn.getPackageName())) continue;
+                Notification n = sbn.getNotification();
+                if (n == null) continue;
+                Bitmap b = null;
+                try {
+                    Icon icon = n.getLargeIcon();
+                    if (icon != null) {
+                        Drawable drawable = icon.loadDrawable(context);
+                        if (drawable != null) b = drawableBitmap(drawable, SAMPLE_SIZE);
+                    }
+                } catch (Throwable ignored) {
+                    // 继续看 extras
+                }
+                if (b == null) {
+                    try {
+                        Bundle extras = n.extras;
+                        if (extras != null) {
+                            Object big = extras.get(Notification.EXTRA_LARGE_ICON_BIG);
+                            if (big instanceof Bitmap) b = (Bitmap) big;
+                            if (b == null) {
+                                Object picture = extras.get(Notification.EXTRA_PICTURE);
+                                if (picture instanceof Bitmap) b = (Bitmap) picture;
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                        // 继续找下一条通知
+                    }
+                }
+                if (b != null) return b;
+            }
+        } catch (Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
     private static void updateFrom(Context context, MediaMetadata metadata, String packageName,
                                    String key) {
         int seed = 0;
-        Bitmap artwork = null;
-        if (metadata != null) {
-            try {
-                artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-                if (artwork == null) {
-                    artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
-                }
-                if (artwork == null) {
-                    artwork = metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-                }
-            } catch (Throwable ignored) {
-                // 封面解析失败时退回应用图标
-            }
-        }
+        Bitmap artwork = artwork(context, metadata, packageName);
         if (artwork != null) {
             seed = extractSeed(artwork);
         }
@@ -144,6 +289,17 @@ public final class CoverMonet {
         sSeed = seed;
         sLight = compute(seed, false);
         sDark = compute(seed, true);
+        try {
+            Logs.i("封面种子 #" + String.format(java.util.Locale.ROOT, "%06X", seed & 0xFFFFFF)
+                    + " 来源=" + sArtSource + " " + packageName);
+        } catch (Throwable ignored) {
+            // 日志失败不影响取色
+        }
+        try {
+            Conf.reportAlive();
+        } catch (Throwable ignored) {
+            // App 不在前台/未安装时忽略
+        }
     }
 
     private static float[] compute(int seed, boolean dark) {

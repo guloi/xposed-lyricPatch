@@ -186,7 +186,8 @@ public final class Conf {
     }
 
     /** 告诉 App：SystemUI 里的 hook 还活着 */
-    private static void reportAlive() {
+    /** SystemUI 算完新的封面种子后，主动回传 App，让预览不滞后。 */
+    public static void reportAlive() {
         Context ctx = appContext();
         if (ctx == null) return;
         try {
