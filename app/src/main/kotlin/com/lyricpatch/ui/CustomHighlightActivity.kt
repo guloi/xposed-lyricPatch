@@ -4,15 +4,19 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import com.lyricpatch.R
 import com.lyricpatch.lib.debug.CrashLogger
 import com.lyricpatch.pages.highlight.CustomHighlightPage
 
 /** 自定义逐字高亮的独立编辑页面 */
-class CustomHighlightActivity : ComponentActivity() {
+class CustomHighlightActivity : PredictiveBackActivity() {
 
     companion object {
         /** 从设置页进入；跟着「页面过渡」开关决定是否加自定义切页动画 */
@@ -36,16 +40,14 @@ class CustomHighlightActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashLogger.install(this)
         UiPrefs.load(this)
-        applyPredictiveBackTransition()
         setContent {
             LyricPatchTheme {
-                CustomHighlightPage(onBack = { finishWithTransition() })
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                ) {
+                    CustomHighlightPage(onBack = { finishPage() })
+                }
             }
         }
-    }
-
-    /** 返回由系统预测性手势预览；关闭时的过渡在 applyPredictiveBackTransition 中注册。 */
-    private fun finishWithTransition() {
-        finish()
     }
 }

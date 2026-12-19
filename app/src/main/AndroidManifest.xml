@@ -62,7 +62,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:parentActivityName=".ui.HomeActivity"
-            android:theme="@style/Theme.LyricPatch"
+            android:theme="@style/Theme.LyricPatch.Predictive"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
 
@@ -72,7 +72,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:parentActivityName=".ui.SettingsActivity"
-            android:theme="@style/Theme.LyricPatch"
+            android:theme="@style/Theme.LyricPatch.Predictive"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 底边栏设置：外观、底栏样式与页面动画 -->
@@ -81,7 +81,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:parentActivityName=".ui.SettingsActivity"
-            android:theme="@style/Theme.LyricPatch"
+            android:theme="@style/Theme.LyricPatch.Predictive"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- 动画编辑器：自定义行动画的列表、编辑、叠加和 JSON -->
@@ -90,7 +90,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:parentActivityName=".ui.SettingsActivity"
-            android:theme="@style/Theme.LyricPatch"
+            android:theme="@style/Theme.LyricPatch.Predictive"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
 
@@ -100,7 +100,7 @@
             android:exported="false"
             android:label="@string/app_name"
             android:parentActivityName=".ui.SettingsActivity"
-            android:theme="@style/Theme.LyricPatch"
+            android:theme="@style/Theme.LyricPatch.Predictive"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize" />
 
