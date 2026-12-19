@@ -170,7 +170,7 @@ private fun CustomAnimsContent(onBack: () -> Unit, initialPage: Int) {
     }
 
     // 编辑 / 叠加 / JSON 页的系统返回先回上一级；用进度回调支持预测性返回。
-    val leaveNow = rememberUpdatedState(leaveSubpage)
+    val leaveNow = rememberUpdatedState<() -> Unit> { leaveSubpage() }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     DisposableEffect(backDispatcher, page) {
         if (page == 0 || backDispatcher == null) {
