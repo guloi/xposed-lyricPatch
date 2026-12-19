@@ -8,12 +8,13 @@
 - 逐字：真逐字优先；没有时按行时间轴估算或合成，补逐字时可优先问支持 TTML 的源
 - 显示：自定义字体（ttf / otf / ttc）与字重；长句自动滚动
 - 动画：歌词行切换（淡入 / 上滑 / 下滑 / 左滑 / 右滑 / 缩放 / 弹入）、逐字渐变高亮、界面弹簧动效
+- 脚本：逐字高亮支持多行数学脚本、简单 `if` / `else`；可读取当前歌曲封面的莫奈主色 / 辅色 / 三色常量，App 预览与状态栏同一套引擎
 - 配置是扁平 JSON，改完直接写盘；SystemUI 通过 ContentProvider 读取，不用重启
 
 ## 安装
 
 1. 安装 APK（CI 产物在 `ci` release：`LyricPatch-<版本>-<code>.apk`）
-2. LSPosed 里启用「歌词补丁」，作用域勾选 **系统界面**
+2. LSPosed 里启用「歌词补丁」，作用域勾选 **系统界面**（模块已声明 `staticScope=true`，一般会自动勾上）
 3. 重启 SystemUI（或重启手机）
    - 之后只改代码：装新 APK 会自动热更新，不用再重启
 4. 确认总开关：
@@ -50,6 +51,14 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 - 整句弹入：换行时整句带一点缩放
 - 逐字高亮：关闭 / 颜色渐变 / 渐变 + 弹动。有真逐字时按已唱进度染色，没有真逐字时整句染成渐变
 - 界面动画：App 内弹簧动画的速度倍率（50–200%）
+
+### 自定义高亮脚本
+
+逐字高亮可选「脚本控制」，逐词执行。每行 `name = 表达式`，内置 `t / i / n / p`，可输出 `alpha / mix / hue / light`；支持 `if (条件) { ... } else { ... }`、`else if`，也支持单行 `if (条件) alpha = 1`（`else` 要和前面的 `}` 同行）。
+
+脚本还能读取当前歌曲封面的莫奈色：`pr/pg/pb`、`ph/pl`（主色），`sr/sg/sb`、`sh/sl`（辅色），`tr/tg/tb`、`th/tl`（三色），RGB 0~1、色相 0~360、明度 0~1。没有封面时回退播放器图标；App 预览与状态栏使用同一份种子色。
+
+脚本由内置解释器执行，只支持数学表达式、变量赋值和简单条件，不联网、不读写文件、不反射、不执行任意代码。完整变量、函数和示例见文档的「动画与高亮 → 脚本」。
 
 ## 配置
 
@@ -127,7 +136,7 @@ chmod +x gradlew            # 仓库里的 gradlew 没带可执行位
 | 项 | 版本 |
 |---|---|
 | compileSdk / targetSdk | 37 |
-| minSdk | 29 |
+| minSdk | 37 |
 | AGP / Gradle | 9.0.0 / 9.3.0 |
 | Kotlin | 2.2.0（AGP 内置） |
 | Compose BOM | 2024.12.01 |
@@ -148,20 +157,26 @@ adb logcat -s LyricPatch LyricViewController AppleMusicLyricSource LrcLibLyricSo
 app/src/main/java/com/lyricpatch/
 ├─ LyricPatchModule.java   入口与钩子安装
 ├─ hook/                   源代理、长句滚动、歌词外观（字体 / 动画 / 高亮）
+├─ core/                   配置、日志、文本、表达式、脚本、封面莫奈取色
 ├─ source/                 歌词源、翻译、TTML / 逐字格式转换
-└─ lib/                    Util、Version
+└─ lib/                    Version（唯一版本源）
 
 app/src/main/kotlin/com/lyricpatch/
-├─ lib/                    Api.kt、键名、动效、可复用 UI 组件
+├─ lib/                    键名、动效、可复用 UI 组件
+├─ lib/custom/             自定义动画、缓动、表达式和脚本预览适配
+├─ lib/color/              颜色模型和配色选项
 ├─ lib/list/               固定选项表（颜色风格、日志级别、动画样式…）
-├─ pages/                  页面（首页 / 设置 / 外观）
+├─ lib/debug/              本机调试日志
+├─ pages/home|settings|highlight|anim|common|dialog
+│                          页面按功能分类；所有弹窗在 pages/dialog
 └─ ui/                     Activity / 主题 / 配置读写
 ```
 
 约定：
 
-1. 第三方歌词接口只改 `lib/Api.kt`，请求和解析留在 `source/`
-2. 和 SystemUI 交互的代码放 `hook/`，通用工具放 `lib/`
+1. 第三方歌词接口只改 `lib/api.kt`，请求和解析留在 `source/`
+2. 和 SystemUI 交互的代码放 `hook/`，Java 通用基础放 `core/`
 3. 新增配置项先加 `ConfKeys`（同步 `ConfigStore.ORDER` / `DEFAULTS`），界面偏好加 `UiKeys`
 4. 动效统一走 `lib/Motion.kt`：弹簧、按压反馈、弹窗进出场都在那里，别在页面里手写 `tween`
 5. 给 SystemUI 用的钩子只读 volatile 快照，不在 `onDraw` 里读配置、读文件或建字体
+6. 页面按功能放 `pages/<category>/`，所有弹窗放 `pages/dialog/`；脚本只保留 `core/Script.java` 一份，App 预览直接复用它
