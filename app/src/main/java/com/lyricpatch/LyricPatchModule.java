@@ -725,6 +725,19 @@ public final class LyricPatchModule extends XposedModule {
      * TextSwitcher 里有两层 TextView（current / next），只清 current 的话，
      * 下次 setText 动画会把残留的旧译文翻上来。
      */
+    /** 翻译副标题独立颜色：脚本 translation_* 输出。 */
+    private static void styleSubtitle(Object holder) {
+        Object switcher = readField(holder, "mSubtitleTextSwitcher");
+        if (!(switcher instanceof TextSwitcher)) return;
+        try {
+            TextSwitcher ts = (TextSwitcher) switcher;
+            LyricStyle.styleSubtitleText(ts.getCurrentView());
+            LyricStyle.styleSubtitleText(ts.getNextView());
+        } catch (Throwable ignored) {
+            // 翻译着色失败不影响显示
+        }
+    }
+
     private void clearSubtitle(Object holder) {
         Object switcher = readField(holder, "mSubtitleTextSwitcher");
         if (!(switcher instanceof TextSwitcher)) return;
