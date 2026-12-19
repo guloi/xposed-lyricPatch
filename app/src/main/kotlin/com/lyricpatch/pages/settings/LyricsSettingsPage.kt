@@ -1,5 +1,6 @@
 package com.lyricpatch.pages.settings
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -8,8 +9,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.lib.BouncyVisibility
 import com.lyricpatch.lib.ConfKeys
 import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.SliderRow
 import com.lyricpatch.lib.SettingsSection
 import com.lyricpatch.lib.SettingsSectionsLayout
 import com.lyricpatch.lib.SwitchRow
@@ -17,6 +20,7 @@ import com.lyricpatch.lib.ValueRow
 import com.lyricpatch.lib.joinList
 import com.lyricpatch.lib.list.MACHINE_MODES
 import com.lyricpatch.pages.dialog.ChoiceDialog
+import com.lyricpatch.pages.dialog.ColorPickerDialog
 import com.lyricpatch.pages.dialog.ListEditDialog
 import com.lyricpatch.ui.ConfigSession
 
@@ -62,6 +66,49 @@ internal fun lyricsSettingsSections(session: ConfigSession): List<SettingsSectio
         val mode = session.raw(ConfKeys.MACHINE_TRANSLATION)
         var editProviders by remember { mutableStateOf(false) }
         var editMode by remember { mutableStateOf(false) }
+        var pickTranslationColor by remember { mutableStateOf(false) }
+        val trCustom = session.flag(ConfKeys.TRANSLATION_COLOR_CUSTOM)
+        SwitchRow(
+            title = "自定义翻译颜色",
+            subtitle = "状态栏翻译副标题单独上色；关闭则跟随系统",
+            checked = trCustom,
+            onCheckedChange = { session.setFlag(ConfKeys.TRANSLATION_COLOR_CUSTOM, it) },
+        )
+        BouncyVisibility(visible = trCustom) {
+            Column {
+                val trColor = session.raw(ConfKeys.TRANSLATION_COLOR).ifBlank { "#FFFFFF" }
+                val trAlpha = session.number(ConfKeys.TRANSLATION_ALPHA, 100).coerceIn(0, 100)
+                RowDivider()
+                ValueRow(
+                    title = "翻译颜色",
+                    subtitle = "翻译副标题的字色",
+                    value = trColor,
+                    onClick = { pickTranslationColor = true },
+                )
+                RowDivider()
+                SliderRow(
+                    title = "翻译不透明度",
+                    subtitle = "0 完全透明",
+                    value = trAlpha,
+                    range = 0f..100f,
+                    steps = 19,
+                    display = "${trAlpha}%",
+                    onChange = { session.setNumber(ConfKeys.TRANSLATION_ALPHA, it) },
+                )
+            }
+        }
+        if (pickTranslationColor) {
+            ColorPickerDialog(
+                title = "翻译颜色",
+                initial = session.raw(ConfKeys.TRANSLATION_COLOR).ifBlank { "#FFFFFF" },
+                onDismiss = { pickTranslationColor = false },
+                onConfirm = {
+                    session.set(ConfKeys.TRANSLATION_COLOR, it)
+                    session.setFlag(ConfKeys.TRANSLATION_COLOR_CUSTOM, true)
+                },
+            )
+        }
+        RowDivider()
         SwitchRow(
             title = "显示翻译",
             subtitle = "关闭后不再请求翻译",

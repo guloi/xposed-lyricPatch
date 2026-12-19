@@ -60,7 +60,6 @@ private fun LyricAnimSection() {
     var pickBg by remember { mutableStateOf(false) }
     var pickBg1 by remember { mutableStateOf(false) }
     var pickBg2 by remember { mutableStateOf(false) }
-    var pickTranslationColor by remember { mutableStateOf(false) }
     val customAnims = CustomAnim.parse(ConfigSession.raw(CustomAnim.KEY))
     val lineOptions = LYRIC_LINE_ANIM_OPTIONS +
         customAnims.map { "custom:${it.id}" to "自定义·${it.name}" }
@@ -209,37 +208,6 @@ private fun LyricAnimSection() {
         )
         }
     }
-    RowDivider()
-    val trCustom = ConfigSession.flag(ConfKeys.TRANSLATION_COLOR_CUSTOM)
-    SwitchRow(
-        title = "自定义翻译颜色",
-        subtitle = "状态栏翻译副标题单独上色；关闭则跟随系统",
-        checked = trCustom,
-        onCheckedChange = { ConfigSession.setFlag(ConfKeys.TRANSLATION_COLOR_CUSTOM, it) },
-    )
-    BouncyVisibility(visible = trCustom) {
-        Column {
-            val trColor = ConfigSession.raw(ConfKeys.TRANSLATION_COLOR).ifBlank { "#FFFFFF" }
-            val trAlpha = ConfigSession.number(ConfKeys.TRANSLATION_ALPHA, 100).coerceIn(0, 100)
-            RowDivider()
-            ValueRow(
-                title = "翻译颜色",
-                subtitle = "翻译副标题的字色",
-                value = trColor,
-                onClick = { pickTranslationColor = true },
-            )
-            RowDivider()
-            SliderRow(
-                title = "翻译不透明度",
-                subtitle = "0 完全透明",
-                value = trAlpha,
-                range = 0f..100f,
-                steps = 19,
-                display = "${trAlpha}%",
-                onChange = { ConfigSession.setNumber(ConfKeys.TRANSLATION_ALPHA, it) },
-            )
-        }
-    }
     if (pickLine) {
         ChoiceDialog(
             title = "行切换动画",
@@ -301,17 +269,6 @@ private fun LyricAnimSection() {
             initial = ConfigSession.raw(ConfKeys.LYRIC_BG_COLOR_2).ifBlank { "#000000" },
             onDismiss = { pickBg2 = false },
             onConfirm = { ConfigSession.set(ConfKeys.LYRIC_BG_COLOR_2, it) },
-        )
-    }
-    if (pickTranslationColor) {
-        ColorPickerDialog(
-            title = "翻译颜色",
-            initial = ConfigSession.raw(ConfKeys.TRANSLATION_COLOR).ifBlank { "#FFFFFF" },
-            onDismiss = { pickTranslationColor = false },
-            onConfirm = {
-                ConfigSession.set(ConfKeys.TRANSLATION_COLOR, it)
-                ConfigSession.setFlag(ConfKeys.TRANSLATION_COLOR_CUSTOM, true)
-            },
         )
     }
     if (pickHighlight) {
