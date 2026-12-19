@@ -1,11 +1,15 @@
 package com.lyricpatch.ui
 
 import android.content.Context
+import androidx.compose.foundation.Indication
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -362,6 +366,10 @@ private val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(14.dp),
 )
 
+@Suppress("DEPRECATION")
+private object NoIndication : Indication
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LyricPatchTheme(
     dark: Boolean = isSystemInDarkTheme(),
@@ -383,7 +391,11 @@ fun LyricPatchTheme(
         typography = ExpressiveTypography,
         shapes = ExpressiveShapes,
     ) {
-        CompositionLocalProvider(LocalTouchDebug provides UiPrefs.touchDebug) {
+        CompositionLocalProvider(
+            LocalTouchDebug provides UiPrefs.touchDebug,
+            LocalIndication provides NoIndication,
+            LocalRippleConfiguration provides null,
+        ) {
             // 页面内容 + 全局弹窗遮罩：遮罩放在 Activity 这一层，
             // 才能连状态栏那一条一起压暗（弹窗窗口会被系统栏挤在下面）
             Box(Modifier.fillMaxSize()) {

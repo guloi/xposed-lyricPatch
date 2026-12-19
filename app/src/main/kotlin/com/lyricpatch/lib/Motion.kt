@@ -131,13 +131,13 @@ fun rememberPressScale(pressed: Boolean, enabled: Boolean = true): Float {
 }
 
 /**
- * 可点区域的统一封装：按下缩放 + 官方 ripple + 触摸调试描边。
+ * 可点区域的统一封装：按下缩放 + 触摸调试描边。
  * 弹窗按钮、行、卡片都用它，按压弹动由外观设置统一调整。
  */
 @Composable
 fun Modifier.bouncyClick(
     enabled: Boolean = true,
-    noRipple: Boolean = false,
+    noRipple: Boolean = true,
     onClick: () -> Unit,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }

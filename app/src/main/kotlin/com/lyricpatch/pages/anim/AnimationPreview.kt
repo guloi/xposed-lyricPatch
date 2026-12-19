@@ -197,28 +197,29 @@ internal fun CompoundPreview(text: String, layers: List<CustomAnim>, progress: F
     ) {
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }
-        Text(
-            text,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .graphicsLayer {
-                    translationX = dxSum * widthPx
-                    translationY = dySum * heightPx
-                    scaleX = scaleMul
-                    scaleY = scaleMul
-                    alpha = if (progress < 0.02f) maxOf(alphaMul, 0.35f) else alphaMul
-                    rotationZ = rotSum
-                    transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY.coerceIn(0f, 1f))
-                },
-        )
         if (layers.isEmpty()) {
             Text(
                 "没有勾选动画",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Center),
+            )
+        } else {
+            Text(
+                text,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        translationX = dxSum * widthPx
+                        translationY = dySum * heightPx
+                        scaleX = scaleMul
+                        scaleY = scaleMul
+                        alpha = if (progress < 0.02f) maxOf(alphaMul, 0.35f) else alphaMul
+                        rotationZ = rotSum
+                        transformOrigin = TransformOrigin(pivotX.coerceIn(0f, 1f), pivotY.coerceIn(0f, 1f))
+                    },
             )
         }
     }

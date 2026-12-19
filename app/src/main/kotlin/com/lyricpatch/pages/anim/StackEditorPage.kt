@@ -152,14 +152,6 @@ fun StackEditorPage(
                     }
                 }
             }
-            if (layers.isEmpty()) {
-                Text(
-                    "至少勾一条才有预览",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                )
-            }
             Spacer(Modifier.height(8.dp))
         }
 
