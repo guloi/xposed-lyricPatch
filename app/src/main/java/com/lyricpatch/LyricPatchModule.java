@@ -771,7 +771,8 @@ public final class LyricPatchModule extends XposedModule {
         tv.setText("");
         writeField(v, "mText", "");      // LyricTextView#mText
         writeField(v, "mOffset", 0);      // LyricTextView#mOffset
-        writeField(v, "mWordTiming", null);   // 逐字高亮数据也清掉
+        // ROM 的 onDraw 会直接对 mWordTiming 调 isEmpty()，清成 null 下一帧就抛 NPE。
+        writeField(v, "mWordTiming", java.util.Collections.emptyList());
     }
 
     /**
