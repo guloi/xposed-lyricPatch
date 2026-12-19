@@ -3,6 +3,9 @@ package com.lyricpatch.core;
 import android.os.SystemClock;
 import android.util.Log;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.Map;
@@ -39,7 +42,7 @@ public final class Logs {
     /** 配置读失败会反过来打日志，靠这个标记防递归 */
     private static final ThreadLocal<Boolean> WRITING = ThreadLocal.withInitial(() -> Boolean.FALSE);
     private static final Map<String, Long> RATE = new ConcurrentHashMap<>();
-    private static final ArrayDeque<String> REPORT = new ArrayDeque<>();
+    private static final ArrayDeque<JSONObject> REPORT = new ArrayDeque<>();
     private static final int REPORT_MAX = 60;
     private static final int REPORT_CHARS = 1800;
 
@@ -186,7 +189,10 @@ public final class Logs {
                 text = text + "\n" + Log.getStackTraceString(t);
             }
             if (text.length() > REPORT_CHARS) text = text.substring(0, REPORT_CHARS) + "…";
-            String line = name(level) + "|" + System.currentTimeMillis() + "|" + text;
+            JSONObject line = new JSONObject();
+            line.put("level", name(level));
+            line.put("time", System.currentTimeMillis());
+            line.put("message", text);
             synchronized (REPORT) {
                 REPORT.addLast(line);
                 while (REPORT.size() > REPORT_MAX) REPORT.removeFirst();
@@ -196,13 +202,14 @@ public final class Logs {
         }
     }
 
-    /** 取出并清空待上报的日志；没有时返回空数组。 */
-    public static String[] drainReportLogs() {
+    /** 取出并清空待上报的日志；直接返回 JSON 数组文本，没有时返回空串。 */
+    public static String drainReportLogsJson() {
         synchronized (REPORT) {
-            if (REPORT.isEmpty()) return new String[0];
-            String[] out = REPORT.toArray(new String[0]);
+            if (REPORT.isEmpty()) return "";
+            JSONArray out = new JSONArray();
+            for (JSONObject line : REPORT) out.put(line);
             REPORT.clear();
-            return out;
+            return out.toString();
         }
     }
 

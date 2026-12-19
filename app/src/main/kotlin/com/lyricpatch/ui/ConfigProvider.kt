@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import com.lyricpatch.lib.debug.AppLog
+import org.json.JSONArray
 import java.io.File
 
 /**
@@ -36,14 +37,17 @@ class ConfigProvider : ContentProvider() {
                 }
                 if (ctx != null) {
                     AppLog.ensureLoaded(ctx)
-                    extras?.getStringArray("logs")?.forEach { line ->
-                        val parts = line.split('|', limit = 3)
-                        if (parts.size == 3) {
-                            AppLog.hook(
-                                level = parts[0],
-                                time = parts[1].toLongOrNull() ?: 0L,
-                                message = parts[2],
-                            )
+                    extras?.getString("logs_json")?.let { raw ->
+                        runCatching {
+                            val array = JSONArray(raw)
+                            for (i in 0 until array.length()) {
+                                val item = array.optJSONObject(i) ?: continue
+                                AppLog.hook(
+                                    level = item.optString("level"),
+                                    time = item.optLong("time"),
+                                    message = item.optString("message"),
+                                )
+                            }
                         }
                     }
                 }
