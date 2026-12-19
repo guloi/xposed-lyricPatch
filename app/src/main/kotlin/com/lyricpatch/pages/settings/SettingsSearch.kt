@@ -1,5 +1,11 @@
 package com.lyricpatch.pages.settings
 
+import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,10 +31,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -36,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.lyricpatch.lib.ActionRow
 import com.lyricpatch.lib.BouncyIconButton
 import com.lyricpatch.lib.RowDivider
+import com.lyricpatch.lib.dialogWindowOf
 import com.lyricpatch.lib.SettingsCard
 
 /** 设置搜索索引：标题和说明都参与匹配，打开时跳到对应分类。 */
@@ -138,10 +148,12 @@ internal fun SettingsSearchDialog(
     onOpenCategory: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    var shown by remember { mutableStateOf(false) }
     val results = remember(query) { searchSettings(query) }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
+        shown = true
         focusRequester.requestFocus()
     }
 
@@ -152,11 +164,49 @@ internal fun SettingsSearchDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
+        val view = LocalView.current
+        val lightBackground = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        LaunchedEffect(view) {
+            // Dialog 的窗口默认缩在状态栏下面；撑到整屏，背景才能盖住状态栏/导航栏。
+            var window = dialogWindowOf(view)
+            var tries = 0
+            while (window == null && tries < 10) {
+                withFrameNanos { }
+                window = dialogWindowOf(view)
+                tries++
+            }
+            if (window != null) {
+                window.setDimAmount(0f)
+                window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                window.setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                )
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = lightBackground
+                    isAppearanceLightNavigationBars = lightBackground
+                }
+                // Compose 后面可能再 setLayout 一次，等它画完再钉一遍。
+                withFrameNanos { }
+                window.setLayout(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                )
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+                visible = shown,
+                modifier = Modifier.fillMaxSize(),
+                enter = slideInHorizontally(tween(300)) { it } + fadeIn(tween(150)),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    Column(
                 Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
@@ -214,6 +264,8 @@ internal fun SettingsSearchDialog(
                                 )
                             }
                         }
+                    }
+                }
                     }
                 }
             }
