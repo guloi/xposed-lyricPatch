@@ -154,7 +154,13 @@ internal fun SettingsSearchDialog(
 
     LaunchedEffect(Unit) {
         shown = true
-        focusRequester.requestFocus()
+    }
+    LaunchedEffect(shown) {
+        if (shown) {
+            // 内容在 AnimatedVisibility 里，等一帧挂上窗口后再拿焦点。
+            withFrameNanos { }
+            focusRequester.requestFocus()
+        }
     }
 
     Dialog(
