@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="240dp"
+            android:height="240dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:name="root"
+                android:pivotX="54"
+                android:pivotY="54">
+                <group
+                    android:name="note"
+                    android:translateX="25"
+                    android:translateY="26"
+                    android:scaleX="1.9"
+                    android:scaleY="1.9">
+                    <path
+                        android:fillColor="#FFFFFF"
+                        android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
+                </group>
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M68.5,41h7a2.5,2.5 0 0 1 0,5h-7a2.5,2.5 0 0 1 0,-5z" />
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M68.5,53h4a2.5,2.5 0 0 1 0,5h-4a2.5,2.5 0 0 1 0,-5z" />
+                <path
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M68.5,65h6a2.5,2.5 0 0 1 0,5h-6a2.5,2.5 0 0 1 0,-5z" />
+                <group
+                    android:name="highlight"
+                    android:pivotX="66"
+                    android:pivotY="55.5"
+                    android:scaleX="0">
+                    <path
+                        android:pathData="M68.5,53h4a2.5,2.5 0 0 1 0,5h-4a2.5,2.5 0 0 1 0,-5z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:type="linear"
+                                android:startX="66"
+                                android:startY="0"
+                                android:endX="75"
+                                android:endY="0">
+                                <item android:color="#8A6CFF" android:offset="0" />
+                                <item android:color="#FF7AD9" android:offset="1" />
+                            </gradient>
+                        </aapt:attr>
+                    </path>
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="root">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="alpha"
+                android:duration="220"
+                android:valueType="floatType"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="highlight">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:propertyName="scaleX"
+                android:duration="420"
+                android:startOffset="140"
+                android:valueType="floatType"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+</animated-vector>

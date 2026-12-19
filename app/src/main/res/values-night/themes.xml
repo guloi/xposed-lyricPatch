@@ -7,4 +7,11 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <style name="Theme.LyricPatch.Splash" parent="@style/Theme.LyricPatch">
+        <item name="android:windowSplashScreenBackground">#141218</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_splash_bg</item>
+        <item name="android:windowSplashScreenAnimationDuration">600</item>
+    </style>
 </resources>

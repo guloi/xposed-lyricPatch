@@ -8,4 +8,11 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+
+    <style name="Theme.LyricPatch.Splash" parent="@style/Theme.LyricPatch">
+        <item name="android:windowSplashScreenBackground">#FFFBFE</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_splash_bg</item>
+        <item name="android:windowSplashScreenAnimationDuration">600</item>
+    </style>
 </resources>
