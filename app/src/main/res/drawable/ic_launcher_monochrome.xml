@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 启动器主题图标（monochrome）只保留白色的音符和歌词条轮廓 -->
+    <group
+        android:translateX="25"
+        android:translateY="26"
+        android:scaleX="1.9"
+        android:scaleY="1.9">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z" />
+    </group>
+
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.5,41h7a2.5,2.5 0 0 1 0,5h-7a2.5,2.5 0 0 1 0,-5z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.5,53h4a2.5,2.5 0 0 1 0,5h-4a2.5,2.5 0 0 1 0,-5z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M68.5,65h6a2.5,2.5 0 0 1 0,5h-6a2.5,2.5 0 0 1 0,-5z" />
+</vector>
