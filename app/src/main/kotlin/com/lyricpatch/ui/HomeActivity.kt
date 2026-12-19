@@ -3,9 +3,13 @@ package com.lyricpatch.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableIntStateOf
 import com.lyricpatch.lib.debug.CrashLogger
@@ -18,7 +22,7 @@ import com.lyricpatch.pages.home.MainPage
  * onResume 递增 reloadKey，从分类设置页返回时重新读一次配置；
  * 首次 onResume 不递增，交给 MainPage 的初次加载。
  */
-class HomeActivity : ComponentActivity() {
+class HomeActivity : PredictiveBackActivity() {
 
     private val reloadKey = mutableIntStateOf(0)
     private var firstResume = true
@@ -38,7 +42,11 @@ class HomeActivity : ComponentActivity() {
         UiPrefs.load(this)
         setContent {
             LyricPatchTheme {
-                MainPage(reloadKey = reloadKey.intValue)
+                Box(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                ) {
+                    MainPage(reloadKey = reloadKey.intValue)
+                }
             }
         }
     }

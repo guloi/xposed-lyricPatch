@@ -47,7 +47,7 @@
             android:name=".ui.HomeActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.LyricPatch.Splash"
+            android:theme="@style/Theme.LyricPatch.Predictive.Splash"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|smallestScreenSize">
             <intent-filter>

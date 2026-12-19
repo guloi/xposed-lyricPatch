@@ -13,6 +13,11 @@
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
+    <style name="Theme.LyricPatch.Predictive.Splash" parent="@style/Theme.LyricPatch.Splash">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
     <style name="Theme.LyricPatch.Splash" parent="@style/Theme.LyricPatch">
         <item name="android:windowSplashScreenBackground">#141218</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_splash</item>
