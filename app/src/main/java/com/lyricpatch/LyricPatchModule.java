@@ -894,10 +894,18 @@ public final class LyricPatchModule extends XposedModule {
             }
             if (subtitle != null) {
                 mount(subtitle, chain -> {
-                    if (!Conf.bool(ConfKeys.HIDE_TRANSLATION_ALWAYS, false)) return chain.proceed();
                     List<?> args = chain.getArgs();
-                    if (args == null || args.size() < 2) return chain.proceed();
-                    return chain.proceed(new Object[]{args.get(0), null});
+                    Object holder = args != null && !args.isEmpty() ? args.get(0) : null;
+                    Object result;
+                    if (!Conf.bool(ConfKeys.HIDE_TRANSLATION_ALWAYS, false)) {
+                        result = chain.proceed();
+                    } else if (args != null && args.size() >= 2) {
+                        result = chain.proceed(new Object[]{args.get(0), null});
+                    } else {
+                        result = chain.proceed();
+                    }
+                    if (holder != null) styleSubtitle(holder);
+                    return result;
                 });
                 log(Log.INFO, TAG, "hooked " + CLS_CONTROLLER + "#setSubtitle", null);
             }

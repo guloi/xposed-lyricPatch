@@ -16,7 +16,8 @@ import java.util.List;
  * sr/sg/sb、sh/sl（辅色），tr/tg/tb、th/tl（三色）。RGB 0~1，色相 0~360，明度 0~1。
  * 输出变量：alpha(0~1) / mix(0~1) / hue(度) / light(0~2) / r,g,b(0~1)；
  * 整行背景：lyric_bg(0关/1纯色/2渐变)、lyric_bg_color_1/2（用 rgb(r,g,b)）、
- * lyric_bg_alpha(0~100)、lyric_bg_radius(0~24)，背景是整行设置，取 i=0 的求值。
+ * lyric_bg_alpha(0~100)、lyric_bg_radius(0~24)，背景是整行设置，取 i=0 的求值；
+ * 翻译副标题：translation_r/g/b 或 translation_color、translation_alpha、translation_hue/light。
  *
  * 纯解释执行：不联网、不读写文件、不反射、不执行任意代码；有行数 / 行长上限。
  */
@@ -50,6 +51,17 @@ public final class Script {
         public double bgColor2 = Double.NaN;
         public double bgAlpha = Double.NaN;
         public double bgRadius = Double.NaN;
+        /** 翻译副标题的独立颜色输出；不写时保持原样。 */
+        public boolean hasTranslationColor = false;
+        public float translationR = 0f;
+        public float translationG = 0f;
+        public float translationB = 0f;
+        public boolean hasTranslationAlpha = false;
+        public float translationAlpha = 1f;
+        public boolean hasTranslationHue = false;
+        public float translationHue = 0f;
+        public boolean hasTranslationLight = false;
+        public float translationLight = 1f;
     }
 
     private static final class Line {
@@ -106,6 +118,7 @@ public final class Script {
     public static final class Plan {
         private final List<Line> lines;
         private final boolean hasBackgroundOutputs;
+        private final boolean hasTranslationOutputs;
 
         Plan(List<Line> lines) {
             this.lines = lines;
@@ -124,10 +137,31 @@ public final class Script {
                 }
             }
             this.hasBackgroundOutputs = bg;
+            boolean tr = false;
+            for (Line line : lines) {
+                switch (line.name) {
+                    case "translation_r":
+                    case "translation_g":
+                    case "translation_b":
+                    case "translation_color":
+                    case "translation_alpha":
+                    case "translation_hue":
+                    case "translation_light":
+                        tr = true;
+                        break;
+                    default:
+                        break;
+                }
+            }
+            this.hasTranslationOutputs = tr;
         }
 
         public boolean hasBackgroundOutputs() {
             return hasBackgroundOutputs;
+        }
+
+        public boolean hasTranslationOutputs() {
+            return hasTranslationOutputs;
         }
 
         public Output run(double t, int i, int n, double p) {
@@ -230,6 +264,37 @@ public final class Script {
             Double bgRadius = env.get("lyric_bg_radius");
             if (bgRadius != null && !bgRadius.isNaN() && !bgRadius.isInfinite()) {
                 out.bgRadius = Math.max(0.0, Math.min(24.0, bgRadius));
+            }
+            Double tr = env.get("translation_r");
+            Double tg = env.get("translation_g");
+            Double tb = env.get("translation_b");
+            Double tcolor = env.get("translation_color");
+            if (tr != null || tg != null || tb != null) {
+                out.hasTranslationColor = true;
+                out.translationR = channel(tr);
+                out.translationG = channel(tg);
+                out.translationB = channel(tb);
+            } else if (tcolor != null && !tcolor.isNaN() && !tcolor.isInfinite()) {
+                int packed = (int) Math.max(0.0, Math.min(0xFFFFFF, Math.round(tcolor)));
+                out.hasTranslationColor = true;
+                out.translationR = ((packed >> 16) & 0xFF) / 255f;
+                out.translationG = ((packed >> 8) & 0xFF) / 255f;
+                out.translationB = (packed & 0xFF) / 255f;
+            }
+            Double ta = env.get("translation_alpha");
+            if (ta != null && !ta.isNaN() && !ta.isInfinite()) {
+                out.hasTranslationAlpha = true;
+                out.translationAlpha = (float) Math.max(0.0, Math.min(1.0, ta));
+            }
+            Double th = env.get("translation_hue");
+            if (th != null && !th.isNaN() && !th.isInfinite()) {
+                out.hasTranslationHue = true;
+                out.translationHue = (float) Math.max(-180.0, Math.min(180.0, th));
+            }
+            Double tl = env.get("translation_light");
+            if (tl != null && !tl.isNaN() && !tl.isInfinite()) {
+                out.hasTranslationLight = true;
+                out.translationLight = (float) Math.max(0.0, Math.min(2.0, tl));
             }
             return out;
         }

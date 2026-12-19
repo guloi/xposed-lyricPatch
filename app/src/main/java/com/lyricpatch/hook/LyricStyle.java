@@ -46,6 +46,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -90,6 +92,10 @@ public final class LyricStyle {
 
     private static final Map<View, String> FONT_APPLIED = new WeakHashMap<>();
     private static final Map<View, Typeface> FONT_ORIGINAL = new WeakHashMap<>();
+    private static final Map<TextView, Boolean> SUBTITLE_VIEWS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<TextView, Integer> SUBTITLE_ORIGINAL =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<TextSwitcher, String> SWITCHER_KEY = new WeakHashMap<>();
     private static final Map<TextSwitcher, Animation> SWITCHER_IN = new WeakHashMap<>();
     private static final Map<TextSwitcher, Animation> SWITCHER_OUT = new WeakHashMap<>();
@@ -243,6 +249,21 @@ public final class LyricStyle {
         sHighlight = highlight;
         sCustomAnims = customAnims;
         sLoaded = true;
+        try {
+            List<TextView> views;
+            synchronized (SUBTITLE_VIEWS) {
+                views = new ArrayList<>(SUBTITLE_VIEWS.keySet());
+            }
+            for (TextView tv : views) {
+                try {
+                    tv.post(() -> styleSubtitleText(tv));
+                } catch (Throwable ignored) {
+                    // 视图已回收就跳过
+                }
+            }
+        } catch (Throwable ignored) {
+            // 副标题刷新失败不影响歌词
+        }
     }
 
     private static Typeface loadFont(String stamp) {
@@ -851,6 +872,54 @@ public final class LyricStyle {
             }
         } catch (Throwable ignored) {
             // 染色失败就保持 ROM 原样
+        }
+    }
+
+    /**
+     * 给翻译副标题上色；脚本的 translation_* 输出独立于主歌词高亮，
+     * 整行取 i=0 的那次求值。没有输出时恢复原始颜色。
+     */
+    public static void styleSubtitleText(View view) {
+        if (!(view instanceof TextView)) return;
+        TextView tv = (TextView) view;
+        try {
+            SUBTITLE_VIEWS.put(tv, Boolean.TRUE);
+            ensureFresh();
+            Script.Output out = null;
+            if (sChScript && sChScriptPlan != null && sChScriptPlan.hasTranslationOutputs()) {
+                boolean dark = (tv.getResources().getConfiguration().uiMode
+                        & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+                out = sChScriptPlan.run(0.0, 0, 1, 0.0, CoverMonet.constants(dark));
+            }
+            boolean active = out != null && (out.hasTranslationColor
+                    || out.hasTranslationAlpha || out.hasTranslationHue || out.hasTranslationLight);
+            Integer original = SUBTITLE_ORIGINAL.get(tv);
+            if (!active) {
+                if (original != null) {
+                    tv.setTextColor(original);
+                    SUBTITLE_ORIGINAL.remove(tv);
+                }
+                return;
+            }
+            if (original == null) {
+                original = tv.getCurrentTextColor();
+                SUBTITLE_ORIGINAL.put(tv, original);
+            }
+            int base = original;
+            if (out.hasTranslationColor) {
+                base = rgb(out.translationR, out.translationG, out.translationB);
+            }
+            if (out.hasTranslationHue || out.hasTranslationLight) {
+                float hue = out.hasTranslationHue ? out.translationHue : 0f;
+                float light = out.hasTranslationLight ? out.translationLight : 1f;
+                base = shade(base, hue, light);
+            }
+            float alpha = (original >>> 24) / 255f;
+            if (out.hasTranslationAlpha) alpha = out.translationAlpha;
+            int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
+            tv.setTextColor((a << 24) | (base & 0xFFFFFF));
+        } catch (Throwable ignored) {
+            // 翻译着色失败不影响状态栏歌词
         }
     }
 
