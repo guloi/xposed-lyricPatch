@@ -277,27 +277,24 @@ private fun AppBottomBar(
                 tonalElevation = 2.dp,
                 shadowElevation = 4.dp,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                NavigationBar(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color.Transparent,
+                    tonalElevation = 0.dp,
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                 ) {
-                    FloatingItem(
-                        modifier = Modifier.weight(1f),
+                    NavigationBarItem(
                         selected = selected == 0,
-                        icon = Icons.Filled.Home,
-                        label = "首页",
-                        showLabel = labels,
                         onClick = { onSelect(0) },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                        label = homeLabel,
                     )
-                    FloatingItem(
-                        modifier = Modifier.weight(1f),
+                    NavigationBarItem(
                         selected = selected == 1,
-                        icon = Icons.Filled.Settings,
-                        label = "设置",
-                        showLabel = labels,
                         onClick = { onSelect(1) },
-                        onLongClick = onSearch,
+                        icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                        label = settingsLabel,
+                        modifier = Modifier.longPressOnly(onSearch),
                     )
                 }
             }
@@ -351,63 +348,6 @@ private fun AppBottomBar(
                     onLongClick = onSearch,
                 )
             }
-        }
-    }
-}
-
-/** 悬浮底栏：选中项是圆角胶囊，整体浮在页面底部 */
-@Composable
-private fun FloatingItem(
-    modifier: Modifier,
-    selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    showLabel: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    val pill by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = bouncy(),
-        label = "pill",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = bouncy(),
-        label = "item-color",
-    )
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .bouncyClick(onLongClick = onLongClick, onClick = onClick)
-            .padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // 选中只给图标一个窄胶囊，不铺满整格
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = pill))
-                .padding(horizontal = 16.dp, vertical = 3.dp)
-                .graphicsLayer {
-                    val scale = 0.88f + 0.12f * pill
-                    scaleX = scale
-                    scaleY = scale
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = label, tint = contentColor)
-        }
-        if (showLabel) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-            )
         }
     }
 }
