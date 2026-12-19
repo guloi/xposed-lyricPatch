@@ -294,6 +294,43 @@ public final class Script {
     }
 
     /**
+     * 把同一行里的 if 花括号展开成独立语句行：
+     * if (a){a = 1} -> if (a){ / a = 1 / }
+     * 也保留 } else { 的写法，方便单行 if / else。
+     */
+    private static List<String> splitBraces(String raw) {
+        List<String> out = new ArrayList<>();
+        StringBuilder buf = new StringBuilder();
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '{') {
+                buf.append(c);
+                out.add(buf.toString());
+                buf.setLength(0);
+            } else if (c == '}') {
+                if (buf.toString().trim().length() > 0) {
+                    out.add(buf.toString());
+                    buf.setLength(0);
+                }
+                buf.append(c);
+                int j = i + 1;
+                while (j < raw.length() && Character.isWhitespace(raw.charAt(j))) j++;
+                boolean followedByElse = raw.startsWith("else", j)
+                        && (j + 4 >= raw.length()
+                        || !Character.isLetterOrDigit(raw.charAt(j + 4)));
+                if (!followedByElse) {
+                    out.add(buf.toString());
+                    buf.setLength(0);
+                }
+            } else {
+                buf.append(c);
+            }
+        }
+        if (buf.length() > 0) out.add(buf.toString());
+        return out;
+    }
+
+    /**
      * 括号没闭合时把后续行接到当前表达式，手动换行不破坏逻辑；
      * 续行保留第一行的行号用于错误提示。
      */
@@ -305,24 +342,26 @@ public final class Script {
         int lineNo = 0;
         for (String raw : code.split("\n", -1)) {
             lineNo++;
-            String part = raw.trim();
-            if (buffer.length() == 0) {
-                if (part.isEmpty()) continue;
-                startLine = lineNo;
-            } else if (!part.isEmpty()) {
-                buffer.append(' ');
-            }
-            if (!part.isEmpty()) {
-                buffer.append(part);
-                for (int i = 0; i < part.length(); i++) {
-                    char c = part.charAt(i);
-                    if (c == '(') depth++;
-                    else if (c == ')') depth = Math.max(0, depth - 1);
+            for (String segment : splitBraces(raw)) {
+                String part = segment.trim();
+                if (buffer.length() == 0) {
+                    if (part.isEmpty()) continue;
+                    startLine = lineNo;
+                } else if (!part.isEmpty()) {
+                    buffer.append(' ');
                 }
-            }
-            if (buffer.length() > 0 && depth == 0) {
-                out.add(new SourceLine(buffer.toString(), startLine));
-                buffer.setLength(0);
+                if (!part.isEmpty()) {
+                    buffer.append(part);
+                    for (int i = 0; i < part.length(); i++) {
+                        char c = part.charAt(i);
+                        if (c == '(') depth++;
+                        else if (c == ')') depth = Math.max(0, depth - 1);
+                    }
+                }
+                if (buffer.length() > 0 && depth == 0) {
+                    out.add(new SourceLine(buffer.toString(), startLine));
+                    buffer.setLength(0);
+                }
             }
         }
         if (buffer.length() > 0) {
@@ -391,6 +430,14 @@ public final class Script {
         if (cond == null) return null;
         String rest = s.substring(close + 1).trim();
         if ("{".equals(rest)) return new IfClause(cond, true, "");
+        // 支持单行块：if (a) { a = 1 }
+        if (rest.startsWith("{") && rest.endsWith("}")) {
+            String inner = rest.substring(1, rest.length() - 1).trim();
+            if (!inner.isEmpty() && inner.indexOf('{') < 0 && inner.indexOf('}') < 0) {
+                return new IfClause(cond, false, inner);
+            }
+            return null;
+        }
         if (rest.isEmpty()) return null;
         return new IfClause(cond, false, rest);
     }

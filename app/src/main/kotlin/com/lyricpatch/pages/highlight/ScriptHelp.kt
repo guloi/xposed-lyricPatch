@@ -41,7 +41,7 @@ internal fun ScriptHelpCard() {
             HelpRow("编辑器", "左侧行号；注释标灰；超出宽度自动换行；括号未闭合时自动续行；下方实时语法检查")
             HelpRow("变量", "t 当前词进度 · i 词序号 · n 总词数 · p 整行进度 · pi / e")
             HelpRow("输出", "alpha 透明度 · mix 混色 · hue 色相 · light 明度 · r / g / b 直接指定颜色（0~1）")
-            HelpRow("条件", "if (条件) { ... } else { ... }、else if；也可以单行 if (条件) alpha = 1")
+            HelpRow("条件", "if (条件) { ... } else { ... }、else if；也可以单行 if (条件) alpha = 1 或紧凑块 if (条件) { alpha = 1 }")
             HelpRow(
                 "莫奈色",
                 "主色 pr pg pb · ph pl\n辅色 sr sg sb · sh sl\n三色 tr tg tb · th tl\nRGB 0~1，色相 0~360，明度 0~1",

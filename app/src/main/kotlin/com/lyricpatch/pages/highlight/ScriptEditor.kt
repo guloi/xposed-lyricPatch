@@ -199,7 +199,10 @@ private class CommentTransformation(
                     val contentStart = lineStart + leading
                     val at = (contentStart + errorColumn - 1).coerceIn(contentStart, lineEnd - 1)
                     styled.addStyle(
-                        SpanStyle(background = markColor.copy(alpha = 0.35f)),
+                        SpanStyle(
+                            color = markColor,
+                            background = markColor.copy(alpha = 0.18f),
+                        ),
                         at,
                         (at + 1).coerceAtMost(lineEnd),
                     )
