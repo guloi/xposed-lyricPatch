@@ -745,6 +745,10 @@ public final class LyricStyle {
     public static void drawHighlight(Canvas canvas, View view) {
         try {
             ensureFresh();
+            if (isSubtitleView(view)) {
+                drawSubtitleColor(canvas, view);
+                return;
+            }
             String mode = sHighlight;
             if ("off".equals(mode) || !(view instanceof TextView)) return;
             TextView tv = (TextView) view;
@@ -875,6 +879,26 @@ public final class LyricStyle {
         }
     }
 
+    private static Script.Output translationOutput(View view) {
+        if (!sChScript || sChScriptPlan == null || !sChScriptPlan.hasTranslationOutputs()) {
+            return null;
+        }
+        boolean dark = (view.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        return sChScriptPlan.run(0.0, 0, 1, 0.0, CoverMonet.constants(dark));
+    }
+
+    private static boolean isCustomLyricView(View view) {
+        for (Class<?> c = view == null ? null : view.getClass(); c != null; c = c.getSuperclass()) {
+            if (c.getName().endsWith("LyricTextView")) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSubtitleView(View view) {
+        return view != null && SUBTITLE_VIEWS.containsKey(view);
+    }
+
     /**
      * 给翻译副标题上色；脚本的 translation_* 输出独立于主歌词高亮，
      * 整行取 i=0 的那次求值。没有输出时恢复原始颜色。
@@ -885,14 +909,12 @@ public final class LyricStyle {
         try {
             SUBTITLE_VIEWS.put(tv, Boolean.TRUE);
             ensureFresh();
-            Script.Output out = null;
-            if (sChScript && sChScriptPlan != null && sChScriptPlan.hasTranslationOutputs()) {
-                boolean dark = (tv.getResources().getConfiguration().uiMode
-                        & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-                out = sChScriptPlan.run(0.0, 0, 1, 0.0, CoverMonet.constants(dark));
-            }
+            Script.Output out = translationOutput(tv);
             boolean active = out != null && (out.hasTranslationColor
                     || out.hasTranslationAlpha || out.hasTranslationHue || out.hasTranslationLight);
+            // 自绘 LyricTextView 的副标题由 onDraw 里的 SRC_ATOP 染色，
+            // setTextColor 对这种 View 不生效，还会把透明度叠两次。
+            if (isCustomLyricView(tv)) return;
             Integer original = SUBTITLE_ORIGINAL.get(tv);
             if (!active) {
                 if (original != null) {
@@ -923,11 +945,37 @@ public final class LyricStyle {
         }
     }
 
+    /** 自绘翻译副标题的整行脚本颜色。 */
+    private static void drawSubtitleColor(Canvas canvas, View view) {
+        if (!(view instanceof TextView)) return;
+        Script.Output out = translationOutput(view);
+        if (out == null || (!out.hasTranslationColor && !out.hasTranslationAlpha
+                && !out.hasTranslationHue && !out.hasTranslationLight)) return;
+        TextView tv = (TextView) view;
+        int original = tv.getCurrentTextColor();
+        int color = out.hasTranslationColor
+                ? rgb(out.translationR, out.translationG, out.translationB)
+                : original;
+        if (out.hasTranslationHue || out.hasTranslationLight) {
+            float hue = out.hasTranslationHue ? out.translationHue : 0f;
+            float light = out.hasTranslationLight ? out.translationLight : 1f;
+            color = shade(color, hue, light);
+        }
+        float alpha = out.hasTranslationAlpha
+                ? out.translationAlpha : ((original >>> 24) / 255f);
+        int a = Math.max(0, Math.min(255, Math.round(alpha * 255f)));
+        int w = view.getWidth();
+        int h = view.getHeight();
+        if (w <= 0 || h <= 0 || a <= 0) return;
+        tintRange(canvas, 0f, w, h, a, color, color, false);
+    }
+
     /**
      * 未高亮部分的颜色：整行先铺一层（SRC_ATOP 只改已经画出来的字），
      * 之后逐字高亮再盖住已唱部分，于是没唱到的字就是这里的颜色。
      */
     public static void drawBaseText(Canvas canvas, View view) {
+        if (isSubtitleView(view)) return;
         String mode = sBgMode;
         int bgAlphaPercent = sBgAlpha;
         int bgColor1 = sBgColors[0];

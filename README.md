@@ -65,7 +65,7 @@ adb shell settings get secure status_bar_show_lyric   # 需要是 1
 
 ### 自定义高亮脚本
 
-逐字高亮可选「脚本控制」，逐词执行。每行 `name = 表达式`，内置 `t / i / n / p`，可输出 `alpha / mix / hue / light / r / g / b`，还可输出整行背景 `lyric_bg / lyric_bg_color_1 / lyric_bg_color_2 / lyric_bg_alpha / lyric_bg_radius`，以及翻译副标题独立颜色 `translation_r/g/b`（或 `translation_color`）、`translation_alpha`、`translation_hue/light`；支持 `if (条件) { ... } else { ... }`、`else if`；也支持单行 `if (条件) alpha = 1`、紧凑块 `if (条件) { alpha = 1 }`；同一行多条赋值用 `;` 分隔，`else` / `else if` 可以另起一行。注释支持 `#`、`//` 行内注释和 `/* ... */` 块注释。
+逐字高亮可选「脚本控制」，逐词执行。每行 `name = 表达式`，内置 `t / i / n / p`，可输出 `alpha / mix / hue / light / r / g / b`，还可输出整行背景 `lyric_bg / lyric_bg_color_1 / lyric_bg_color_2 / lyric_bg_alpha / lyric_bg_radius`，以及翻译副标题独立颜色 `translation_r/g/b`（或 `translation_color`）、`translation_alpha`、`translation_hue/light`（没写时保持翻译原色）；支持 `if (条件) { ... } else { ... }`、`else if`；也支持单行 `if (条件) alpha = 1`、紧凑块 `if (条件) { alpha = 1 }`；同一行多条赋值用 `;` 分隔，`else` / `else if` 可以另起一行。注释支持 `#`、`//` 行内注释和 `/* ... */` 块注释。
 
 脚本还能用 `rgb(r,g,b)` 构造颜色并读取当前歌曲封面的莫奈色：`pr/pg/pb`、`ph/pl`（主色），`sr/sg/sb`、`sh/sl`（辅色），`tr/tg/tb`、`th/tl`（三色），RGB 0~1、色相 0~360、明度 0~1。没有封面时回退播放器图标；App 预览与状态栏使用同一份种子色。
 
