@@ -29,7 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,8 +143,11 @@ internal fun EasingSection(
                                 .padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
                                 .bouncyTextField(),
                         )
+                        val showDelete = exprs.size > 1
+                        var deleteVisible by remember { mutableStateOf(false) }
+                        LaunchedEffect(showDelete) { deleteVisible = showDelete }
                         AnimatedVisibility(
-                            visible = exprs.size > 1,
+                            visible = deleteVisible,
                             enter = expandHorizontally(
                                 animationSpec = bouncyExpand(),
                             ) + fadeIn(animationSpec = bouncyExpand()),

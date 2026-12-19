@@ -434,8 +434,11 @@ fun AnimEditorPage(
                                                     .bouncyTextField(),
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                                             )
+                                            val showDelete = exprs.size > 1
+                                            var deleteVisible by remember { mutableStateOf(false) }
+                                            LaunchedEffect(showDelete) { deleteVisible = showDelete }
                                             AnimatedVisibility(
-                                                visible = exprs.size > 1,
+                                                visible = deleteVisible,
                                                 enter = expandHorizontally(
                                                     animationSpec = bouncyExpand(),
                                                 ) + fadeIn(animationSpec = bouncyExpand()),
