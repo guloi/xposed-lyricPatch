@@ -22,9 +22,11 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import dev.sasikanth.material.color.utilities.dynamiccolor.MaterialDynamicColors;
-import dev.sasikanth.material.color.utilities.hct.Hct;
-import dev.sasikanth.material.color.utilities.scheme.SchemeTonalSpot;
+import com.materialkolor.dynamiccolor.ColorSpec;
+import com.materialkolor.dynamiccolor.DynamicScheme;
+import com.materialkolor.dynamiccolor.MaterialDynamicColors;
+import com.materialkolor.hct.Hct;
+import com.materialkolor.scheme.SchemeTonalSpot;
 
 /**
  * 当前歌曲封面的莫奈取色。
@@ -304,13 +306,16 @@ public final class CoverMonet {
 
     private static float[] compute(int seed, boolean dark) {
         try {
-            Hct source = Hct.Companion.fromInt(seed);
-            SchemeTonalSpot scheme = new SchemeTonalSpot(source, dark, 0.0);
+            Hct source = Hct.fromInt(seed);
+            SchemeTonalSpot scheme = new SchemeTonalSpot(
+                    source, dark, 0.0,
+                    ColorSpec.SpecVersion.SPEC_2021,
+                    DynamicScheme.Platform.PHONE);
             MaterialDynamicColors material = new MaterialDynamicColors();
             int[] colors = {
-                    material.primary().getArgb(scheme),
-                    material.secondary().getArgb(scheme),
-                    material.tertiary().getArgb(scheme),
+                    material.getPrimary().getArgb(scheme),
+                    material.getSecondary().getArgb(scheme),
+                    material.getTertiary().getArgb(scheme),
             };
             float[] out = new float[15];
             for (int i = 0; i < colors.length; i++) {
@@ -319,7 +324,7 @@ public final class CoverMonet {
                 out[base] = ((color >> 16) & 0xFF) / 255f;
                 out[base + 1] = ((color >> 8) & 0xFF) / 255f;
                 out[base + 2] = (color & 0xFF) / 255f;
-                Hct hct = Hct.Companion.fromInt(color);
+                Hct hct = Hct.fromInt(color);
                 out[base + 3] = (float) hct.getHue();
                 out[base + 4] = (float) (hct.getTone() / 100.0);
             }

@@ -50,21 +50,25 @@ fun BottomBarPage(onBack: () -> Unit) {
                 SectionBody(!dynamicActive) {
                     RowDivider()
                     AccentPicker()
-                    RowDivider()
-                    ValueRow(
-                        title = "色彩风格",
-                        subtitle = "Material 调色板方案，仅在关闭莫奈取色时生效",
-                        value = UiPrefs.colorStyle.label,
-                        onClick = { pickStyle = true },
-                    )
-                    RowDivider()
-                    ValueRow(
-                        title = "色彩标准",
-                        subtitle = "对比度与容器明度档位",
-                        value = UiPrefs.colorSpec.label,
-                        onClick = { pickSpec = true },
-                    )
                 }
+                RowDivider()
+                ValueRow(
+                    title = "色彩风格",
+                    subtitle = if (dynamicActive) {
+                        "动态取色时也使用的调色板方案"
+                    } else {
+                        "Material 调色板方案"
+                    },
+                    value = UiPrefs.colorStyle.label,
+                    onClick = { pickStyle = true },
+                )
+                RowDivider()
+                ValueRow(
+                    title = "色彩标准",
+                    subtitle = "Material 规范版本与对比度档位",
+                    value = UiPrefs.colorSpec.label,
+                    onClick = { pickSpec = true },
+                )
             },
             SettingsSection("底栏") {
                 SwitchRow(

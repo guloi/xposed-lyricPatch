@@ -1,5 +1,7 @@
 package com.lyricpatch.lib.color
 
+import com.materialkolor.dynamiccolor.ColorSpec as MaterialColorSpec
+
 /**
  * 色彩风格：对应 Material Color Utilities 的官方调色板方案。
  *
@@ -23,14 +25,17 @@ enum class ColorStyle(
 }
 
 /**
- * 色彩标准：Material 的对比度档位。2025 使用略高的对比度，2021 使用经典档位。
+ * 色彩标准：Material 的规范版本 + 对比度档位。
+ * 2021 / 2025 / 2026 使用对应版本的 ColorSpec 算法，2025/2026 沿用略高的对比度。
  */
 enum class ColorSpec(
     val label: String,
+    val version: MaterialColorSpec.SpecVersion,
     val contrast: Double,
 ) {
-    SPEC_2021("SPEC 2021", 0.0),
-    SPEC_2025("SPEC 2025", 0.5),
+    SPEC_2021("SPEC 2021", MaterialColorSpec.SpecVersion.SPEC_2021, 0.0),
+    SPEC_2025("SPEC 2025", MaterialColorSpec.SpecVersion.SPEC_2025, 0.5),
+    SPEC_2026("SPEC 2026", MaterialColorSpec.SpecVersion.SPEC_2026, 0.5),
     ;
 
     companion object {

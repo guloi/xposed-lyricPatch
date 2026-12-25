@@ -139,6 +139,14 @@ android {
 
 // Kotlin 由 AGP 内置提供：jvmTarget 取自上面的 compileOptions（17）
 
+// 新版 Material Color Utilities 由更新的 Kotlin 编译，当前 AGP 9 内置 Kotlin 2.2
+// 先跳过依赖元数据版本检查；库的字节码 API 仍按 JVM 17 调用。
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
+}
+
 dependencies {
     // libxposed API（Maven Central，注意版本号是 102.0.0）
     compileOnly 'io.github.libxposed:api:102.0.0'
@@ -157,7 +165,7 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     // 官方 Material Color Utilities 的 KMM 移植：按 HCT 生成 M3 配色。
     // 参考 piliruao 的取色方式，不再用 HSL 手搓主色 / 容器色。
-    implementation 'dev.sasikanth:material-color-utilities-jvm:1.0.0-alpha01'
+    implementation 'com.materialkolor:material-color-utilities-jvm:6.0.0-beta01'
     implementation 'androidx.activity:activity-compose:1.9.3'
     implementation 'androidx.core:core-ktx:1.15.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'

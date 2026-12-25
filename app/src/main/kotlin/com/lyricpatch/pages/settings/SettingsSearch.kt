@@ -95,8 +95,8 @@ private val SETTING_SEARCH_INDEX = listOf(
     SearchEntry("跳过这些应用", "应用", "黑名单；命中就跳过，优先于白名单"),
 
     SearchEntry("莫奈取色", "外观", "使用壁纸生成的 Material You 配色"),
-    SearchEntry("色彩风格", "外观", "Material 调色板方案"),
-    SearchEntry("色彩标准", "外观", "对比度与容器明度档位"),
+    SearchEntry("色彩风格", "外观", "动态取色和自定义取色都会使用的调色板方案"),
+    SearchEntry("色彩标准", "外观", "Material 规范版本与对比度档位"),
     SearchEntry("MD3 样式", "外观", "非悬浮时使用 Material3 底栏"),
     SearchEntry("悬浮底栏", "外观", "浮在页面底部，选中项是圆角胶囊"),
     SearchEntry("显示文字", "外观", "关闭后只显示图标"),

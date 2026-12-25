@@ -42,7 +42,7 @@ object UiPrefs {
     var animSpeedPercent by mutableStateOf(100)
         private set
 
-    /** 色彩风格 / 色彩标准：仅在关闭莫奈取色、使用自定义颜色时生效 */
+    /** 色彩风格 / 色彩标准：动态取色和自定义颜色都会使用 */
     var colorStyle by mutableStateOf(ColorStyle.TONAL)
         private set
     var colorSpec by mutableStateOf(ColorSpec.SPEC_2025)
