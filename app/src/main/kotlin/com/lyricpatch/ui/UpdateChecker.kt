@@ -96,7 +96,12 @@ object UpdateChecker {
             val arr = JSONArray(json)
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                if (o.optString("tag_name") != "ci") continue
+                // 不只看 tag：CI 构建是 prerelease、名字为「CI 构建」或 tag 为空。
+                val tag = o.optString("tag_name", "")
+                val name = o.optString("name", "")
+                if (!o.optBoolean("prerelease", false) && tag.isNotEmpty() &&
+                    !tag.equals("ci", ignoreCase = true) && name != "CI 构建"
+                ) continue
                 val page = o.optString("html_url", "")
                 if (page.isEmpty()) return null
                 val body = o.optString("body", "")

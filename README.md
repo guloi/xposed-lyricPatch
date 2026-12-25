@@ -15,7 +15,7 @@
 
 ## 安装
 
-1. 安装 APK（CI 产物在 `ci` release：`LyricPatch-<版本>-<code>.apk`）
+1. 安装 APK（CI 产物在 `ci` release：`LyricPatch-<版本>-<code>.apk`；模块页和 module.prop 会标注 `ci`）
 2. LSPosed 里启用「歌词补丁」，作用域勾选 **系统界面**（模块已声明 `staticScope=true`，一般会自动勾上）
 3. 重启 SystemUI（或重启手机）
    - 之后只改代码：装新 APK 会自动热更新，不用再重启

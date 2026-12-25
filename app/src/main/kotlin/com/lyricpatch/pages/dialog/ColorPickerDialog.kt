@@ -42,12 +42,14 @@ fun ColorPickerDialog(
 ) {
     val motion = rememberDialogMotion(onDismiss)
     val start = remember(initial) { hexToHsv(initial) }
-    var hue by remember { mutableStateOf(start[0]) }
-    var sat by remember { mutableStateOf(start[1]) }
-    var value by remember { mutableStateOf(start[2]) }
-    // 十六进制输入：可以直接粘贴 #RRGGBB / #AARRGGBB
-    var hexText by remember { mutableStateOf("") }
-    var hexError by remember { mutableStateOf(false) }
+    var hue by remember(initial) { mutableStateOf(start[0]) }
+    var sat by remember(initial) { mutableStateOf(start[1]) }
+    var value by remember(initial) { mutableStateOf(start[2]) }
+    // 十六进制输入：打开时先填当前颜色，不要显示固定的示例色。
+    var hexText by remember(initial) {
+        mutableStateOf(formatHex(hsvToArgb(start[0], start[1], start[2])))
+    }
+    var hexError by remember(initial) { mutableStateOf(false) }
     val color = Color(hsvToArgb(hue, sat, value))
 
     MotionDialog(motion, onDismissRequest = { motion.close() }) {

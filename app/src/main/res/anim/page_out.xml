@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 打开分类页时，旧页面向左让一点并淡出 -->
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:interpolator="@android:interpolator/fast_out_linear_in">
-    <translate
-        android:duration="240"
-        android:fromXDelta="0"
-        android:toXDelta="-6%p" />
+<!-- 新页面打开时旧页面保持不动，避免透明窗口把底层桌面/页面露出来 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android">
     <alpha
-        android:duration="180"
+        android:duration="0"
         android:fromAlpha="1"
-        android:toAlpha="0" />
+        android:toAlpha="1" />
 </set>

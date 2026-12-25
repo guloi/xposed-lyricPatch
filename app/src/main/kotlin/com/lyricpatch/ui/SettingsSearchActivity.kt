@@ -67,9 +67,11 @@ class SettingsSearchActivity : PredictiveBackActivity() {
                 R.anim.page_out,
             ).toBundle()
             startActivity(intent, options)
+            // 等新页面打开动画播完再移除搜索页，避免两个窗口同时退场导致动画异常。
+            window.decorView.postDelayed({ finish() }, 320L)
         } else {
             startActivity(intent)
+            finish()
         }
-        finish()
     }
 }

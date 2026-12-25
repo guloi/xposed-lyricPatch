@@ -59,6 +59,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # tag 为空（分支 push / 手动未填 tag）就是 CI 构建；在模块页和 module.prop 标 ci
+          CI_BUILD: ${{ github.ref_type == 'branch' && steps.tag.outputs.name == '' }}
         # tee 一份到 build.log，同时靠 pipefail 保留 gradle 的退出码
         run: |
           set -o pipefail

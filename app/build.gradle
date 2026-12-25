@@ -8,12 +8,14 @@ plugins {
 def versionSource = file('src/main/java/com/lyricpatch/lib/Version.java').text
 def appVersionCode = (versionSource =~ /CODE\s*=\s*(\d+)/)[0][1] as int
 def appVersionName = (versionSource =~ /NAME\s*=\s*"([^"]+)"/)[0][1]
+// tag 为空的分支构建（CI）打 ci 标记；正式 tag 不加
+def ciBuild = System.getenv("CI_BUILD") == "true"
 
 // module.prop 是 LSPosed 读的模块信息，version 也从 Version.java 注入。
 // 构建前自动同步（内容一样就不写），不用手动改第二处。
 def modulePropFile = file('src/main/resources/META-INF/xposed/module.prop')
 tasks.register('syncModulePropVersion') {
-    def versionName = appVersionName
+    def versionName = ciBuild ? "${appVersionName}-ci" : appVersionName
     doLast {
         def lines = modulePropFile.readLines('UTF-8')
         def index = lines.findIndexOf { it.startsWith('version=') }
@@ -50,10 +52,12 @@ android {
         targetSdk 37
         versionCode appVersionCode
         versionName appVersionName
+        buildConfigField "boolean", "CI_BUILD", ciBuild.toString()
     }
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     // 纯 JVM 单测里 android.* 的静态方法返回默认值（比如 SystemClock.uptimeMillis() = 0），

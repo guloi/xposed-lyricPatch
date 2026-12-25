@@ -1,6 +1,7 @@
 package com.lyricpatch.pages.dialog
 
 import com.lyricpatch.lib.DialogMotion
+import com.lyricpatch.lib.DialogScrim
 import com.lyricpatch.lib.dialogWindowOf
 import com.lyricpatch.lib.imeBounce
 import android.view.WindowManager
@@ -87,6 +88,11 @@ fun MotionDialog(
             )
         }
         Box(Modifier.fillMaxSize()) {
+            // 叠了两层弹窗时，Activity 层的遮罩在第一层弹窗后面，压不暗第一层；
+            // 上层弹窗自己铺一层遮罩，让取色器和数值输入弹窗有清楚的前后层次。
+            if (DialogScrim.depth > 1) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+            }
             // 变暗交给 Activity 层的 DialogScrimOverlay：弹窗窗口盖不到状态栏那一条。
             // 这里只留“点空白关闭”的透明层
             Box(

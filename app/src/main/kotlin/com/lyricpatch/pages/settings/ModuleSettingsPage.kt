@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lyricpatch.BuildConfig
 import com.lyricpatch.lib.ActionRow
 import com.lyricpatch.lib.BouncyTextButton
 import com.lyricpatch.lib.ConfKeys
@@ -55,7 +56,7 @@ internal fun ModuleSettingsPage(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    "LyricPatch v$version($currentCode)",
+                    "LyricPatch v$version($currentCode)" + if (BuildConfig.CI_BUILD) " ci" else "",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center,
