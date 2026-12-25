@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -55,7 +57,10 @@ fun MotionDialog(
         ),
     ) {
         val view = LocalView.current
-        LaunchedEffect(view) {
+        val depth = DialogScrim.depth
+        val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+        // 键盘弹出/收起时把弹窗窗口重新钉回全屏，避免遮罩只盖住上半截。
+        LaunchedEffect(view, depth, ime) {
             // 弹窗的 window 不是一开始就有：Dialog 要等第一次组合之后才把窗口挂到 view 上，
             // 这时候 dialogWindowOf(view) 还是 null。以前只取一次，经常取空，
             // 结果就是窗口没被撑开、状态栏那一条永远不跟着变暗。
@@ -70,8 +75,8 @@ fun MotionDialog(
 
             // 窗口别自己躲键盘，位置动画由下面的 imeBounce 负责
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-            // dim 固定 0：变暗由内容里的 scrim 负责，叠两层弹窗时关掉上层不会闪
-            window.setDimAmount(0f)
+            // 顶层弹窗用窗口 dim 压暗下面那层弹窗，避免键盘/窗口高度变化时遮罩漏边。
+            window.setDimAmount(if (depth > 1) 0.6f else 0f)
             // 弹窗窗口默认被系统栏挤在“内容区”里，遮罩只能盖住状态栏下面那一块。
             // 让窗口按整块屏幕布局，遮罩才能连状态栏、导航栏一起压暗；
             // 里面的卡片再用 safeDrawing 内边距躲开系统栏，别被状态栏压住。
