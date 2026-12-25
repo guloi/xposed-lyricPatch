@@ -194,20 +194,20 @@ private data class PaletteSpec(
 private fun paletteSpec(colors: IntArray): PaletteSpec {
     var bestHue = 0.0
     var bestChroma = -1.0
-    var keyColor = colors.firstOrNull ?: 0
+    var keyColor = colors.firstOrNull() ?: 0
     for (argb in colors) {
         val hct = Hct.fromInt(argb)
-        if (hct.getTone() > 98.0) continue
-        val chroma = hct.getChroma()
+        if (hct.tone > 98.0) continue
+        val chroma = hct.chroma
         if (chroma > bestChroma) {
             bestChroma = chroma
-            bestHue = hct.getHue()
+            bestHue = hct.hue
             keyColor = argb
         }
     }
     if (bestChroma < 0.0) {
         bestChroma = 0.0
-        bestHue = Hct.fromInt(keyColor).getHue()
+        bestHue = Hct.fromInt(keyColor).hue
     }
     return PaletteSpec(bestHue, bestChroma, keyColor)
 }
@@ -330,15 +330,6 @@ private fun dynamicCoreScheme(context: Context, dark: Boolean): ColorScheme? {
         materialScheme(seed, style, spec, dark)
     }
     return schemeToColorScheme(scheme, dark)
-}
-
-/** 动态取色也统一到 piliruao 的 legacy 表面色档位（10 / 99）。 */
-private fun withLegacySurface(base: ColorScheme, dark: Boolean): ColorScheme {
-    val hct = Hct.fromInt(base.surface.toArgb())
-    val surface = Color(
-        Hct.from(hct.getHue(), hct.getChroma(), if (dark) 10.0 else 99.0).toInt(),
-    )
-    return base.copy(surface = surface, background = surface)
 }
 
 /** 只取三个角色给取色面板画色块，避免为每个预设都构造整套 ColorScheme。 */
