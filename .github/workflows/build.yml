@@ -15,8 +15,51 @@ permissions:
   contents: write
 
 jobs:
+  # 纯 JVM 单测：先跑测试，失败则 apk job 不会执行
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # 仓库里 gradlew 没带可执行位，先补上
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          # AGP 9 需要 Gradle 9
+          gradle-version: '9.3.0'
+
+      # --continue 让所有测试都跑完再统一失败，日志能看到全部失败项
+      - name: Unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testDebugUnitTest --no-daemon --continue 2>&1 | tee test.log
+
+      - name: Test log tail
+        if: failure()
+        shell: bash
+        run: tail -n 200 test.log || true
+
+      - name: Upload test log
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-log
+          if-no-files-found: ignore
+          retention-days: 7
+          path: test.log
+
   apk:
     runs-on: ubuntu-latest
+    # 等 test 成功后再开始；test 失败则整个 workflow 失败，这里不会执行
+    needs: test
     # 放在 job 级，下面的 if 才能读到；step 级 env 在 if 里不可靠
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -103,13 +146,6 @@ jobs:
           retention-days: 7
           path: build.log
 
-      # 纯 JVM 单测：文本归一化、相似度、歌词解析这类逻辑，跑得快也不会碰 Android API
-      - name: Unit tests
-        shell: bash
-        run: |
-          set -o pipefail
-          gradle testDebugUnitTest --no-daemon 2>&1 | tee test.log | tail -n 120
-
       - uses: actions/upload-artifact@v5
         with:
           name: LyricPatch-${{ steps.ver.outputs.name }}-${{ steps.ver.outputs.code }}
@@ -128,13 +164,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ci
-          name: CI 构建
+          name: CI
           prerelease: true
           overwrite_files: true
           make_latest: false
           fail_on_unmatched_files: false
           body: |
-            此为 CI 自动构建，不是正式发布版本。
+            CI 自动构建
             versionCode: ${{ steps.ver.outputs.code }}
             versionName: ${{ steps.ver.outputs.name }}
             提交：`${{ github.sha }}`
