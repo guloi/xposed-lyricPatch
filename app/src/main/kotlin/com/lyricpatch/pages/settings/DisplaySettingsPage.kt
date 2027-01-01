@@ -190,6 +190,40 @@ internal fun displaySettingsSections(
     SettingsSection("字体") {
         FontSection(pickFont)
     },
+    SettingsSection("字体大小") {
+        val allScale = session.number(ConfKeys.ALL_SCALE, 100).coerceIn(50, 200)
+        val fontScale = session.number(ConfKeys.FONT_SCALE, 100).coerceIn(50, 200)
+        val translationScale = session.number(ConfKeys.TRANSLATION_SCALE, 100).coerceIn(50, 200)
+        SliderRow(
+            title = "全部",
+            subtitle = "整体缩放，同时作用于歌词和翻译",
+            value = allScale,
+            range = 50f..200f,
+            steps = 29,
+            display = "${allScale}%",
+            onChange = { session.setNumber(ConfKeys.ALL_SCALE, it) },
+        )
+        RowDivider()
+        SliderRow(
+            title = "字体",
+            subtitle = "歌词正文的字体大小",
+            value = fontScale,
+            range = 50f..200f,
+            steps = 29,
+            display = "${fontScale}%",
+            onChange = { session.setNumber(ConfKeys.FONT_SCALE, it) },
+        )
+        RowDivider()
+        SliderRow(
+            title = "翻译",
+            subtitle = "翻译副标题的字体大小",
+            value = translationScale,
+            range = 50f..200f,
+            steps = 29,
+            display = "${translationScale}%",
+            onChange = { session.setNumber(ConfKeys.TRANSLATION_SCALE, it) },
+        )
+    },
 )
 
 @Composable

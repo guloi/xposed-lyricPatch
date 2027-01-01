@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -48,13 +48,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** 运行日志：每条默认折叠，可单条展开、单条复制，也可以复制全部。 */
+/** 运行日志：按时间从早到晚排序并编号，每条默认折叠，可单条展开、单条复制，也可以复制全部。 */
 @Composable
 fun LogsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val timeFormat = remember { SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()) }
-    val logs = AppLog.entries.asReversed().toList()
+    // 按时间升序（从早到晚）；时间相同再按 id 升序，保证编号稳定
+    val logs = AppLog.entries.sortedWith(
+        compareBy<AppLogEntry>({ it.time }, { it.id }),
+    )
     var confirmClear by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -84,7 +87,7 @@ fun LogsPage(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "每条默认折叠，点开看全文",
+                    "按时间从早到晚排序，每条默认折叠，点开看全文",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -124,9 +127,13 @@ fun LogsPage(onBack: () -> Unit) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(logs, key = { it.id to it.time }) { entry ->
+                    itemsIndexed(
+                        items = logs,
+                        key = { _, entry -> entry.id to entry.time },
+                    ) { index, entry ->
                         SettingsCard(horizontalPadding = 0.dp) {
                             LogEntryRow(
+                                index = index + 1,
                                 entry = entry,
                                 time = timeFormat.format(Date(entry.time)),
                                 onCopy = { text ->
@@ -154,6 +161,7 @@ fun LogsPage(onBack: () -> Unit) {
 
 @Composable
 private fun LogEntryRow(
+    index: Int,
     entry: AppLogEntry,
     time: String,
     onCopy: (String) -> Unit,
@@ -174,6 +182,12 @@ private fun LogEntryRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "#$index",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
                         entry.sourceLabel(),
                         style = MaterialTheme.typography.labelSmall,

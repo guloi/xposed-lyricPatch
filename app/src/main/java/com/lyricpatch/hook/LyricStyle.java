@@ -39,6 +39,7 @@ import android.view.animation.ScaleAnimation;
 import android.view.animation.TranslateAnimation;
 import android.widget.TextSwitcher;
 import android.widget.TextView;
+import android.util.TypedValue;
 
 import com.lyricpatch.lib.ConfKeys;
 
@@ -81,6 +82,9 @@ public final class LyricStyle {
     private static volatile boolean sCustomFont;
     private static volatile int sWeight = 400;
     private static volatile String sFontStamp = "";
+    private static volatile int sAllScale = 100;
+    private static volatile int sFontScale = 100;
+    private static volatile int sTrScale = 100;
     private static volatile String sLineAnim = "fade";
     private static volatile int sAnimMs = 260;
     private static volatile boolean sAppear = true;
@@ -92,6 +96,10 @@ public final class LyricStyle {
 
     private static final Map<View, String> FONT_APPLIED = new WeakHashMap<>();
     private static final Map<View, Typeface> FONT_ORIGINAL = new WeakHashMap<>();
+    private static final Map<TextView, Float> FONT_ORIGINAL_SIZE =
+        Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<TextView, String> SIZE_APPLIED =
+        Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<TextView, Boolean> SUBTITLE_VIEWS =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<TextView, Integer> SUBTITLE_ORIGINAL =
@@ -255,6 +263,9 @@ public final class LyricStyle {
         sAppear = appear;
         sHighlight = highlight;
         sCustomAnims = customAnims;
+        sAllScale = clamp(Conf.getInt(ConfKeys.ALL_SCALE, 100), 50, 200);
+        sFontScale = clamp(Conf.getInt(ConfKeys.FONT_SCALE, 100), 50, 200);
+        sTrScale = clamp(Conf.getInt(ConfKeys.TRANSLATION_SCALE, 100), 50, 200);
         sLoaded = true;
         try {
             List<TextView> views;
@@ -325,11 +336,26 @@ public final class LyricStyle {
     }
 
     private static void applyFont(TextView tv) {
-        boolean custom = sCustomFont;
-        int weight = sWeight;
-        String key = (custom ? sFontKey : "raw") + "#" + weight;
-        if (key.equals(FONT_APPLIED.get(tv))) return;
+    // 记录原始字号（在任何 setTextSize 之前）
+    Float recordedOrig = FONT_ORIGINAL_SIZE.get(tv);
+    if (recordedOrig == null || recordedOrig <= 0f) {
+        float current = tv.getTextSize();
+        if (current > 0f) {
+            recordedOrig = current;
+            FONT_ORIGINAL_SIZE.put(tv, current);
+        }
+    }
 
+    boolean custom = sCustomFont;
+    int weight = sWeight;
+    // 副标题走翻译缩放，主歌词走字体缩放；两者再乘“全部”
+    boolean isSubtitle = SUBTITLE_VIEWS.containsKey(tv);
+    int scale = isSubtitle ? sTrScale : sFontScale;
+    float effective = (sAllScale / 100f) * (scale / 100f);
+
+    // ── Typeface ──
+    String tfKey = (custom ? sFontKey : "raw") + "#" + weight;
+    if (!tfKey.equals(FONT_APPLIED.get(tv))) {
         Typeface original = FONT_ORIGINAL.get(tv);
         if (original == null) {
             original = tv.getTypeface();
@@ -338,8 +364,7 @@ public final class LyricStyle {
         }
         Typeface base = custom ? sFont : original;
         Typeface tf = (custom || weight != 400) ? Typeface.create(base, weight, false) : original;
-        FONT_APPLIED.put(tv, key);
-
+        FONT_APPLIED.put(tv, tfKey);
         // setTypeface 会 requestLayout，放到下一帧做，别在 draw 里改布局
         tv.post(() -> {
             try {
@@ -348,6 +373,25 @@ public final class LyricStyle {
                 // 单次设置失败就保持原样
             }
         });
+    }
+
+        // ── 字号 ──
+        if (recordedOrig != null && recordedOrig > 0f) {
+            String sizeKey = String.format(java.util.Locale.ROOT, "%.3f", effective);
+            if (!sizeKey.equals(SIZE_APPLIED.get(tv))) {
+                SIZE_APPLIED.put(tv, sizeKey);
+                float target = recordedOrig * effective;
+                tv.post(() -> {
+                    try {
+                        if (Math.abs(tv.getTextSize() - target) >= 0.5f) {
+                            tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, target);
+                        }
+                    } catch (Throwable ignored) {
+                        // 设置失败保持原样
+                    }
+                });
+            }
+        }
     }
 
     private static void applyLineAnim(View view) {
@@ -915,11 +959,13 @@ public final class LyricStyle {
      * 整行取 i=0 的那次求值。没有输出时恢复原始颜色。
      */
     public static void styleSubtitleText(View view) {
-        if (!(view instanceof TextView)) return;
-        TextView tv = (TextView) view;
+    if (!(view instanceof TextView)) return;
+    TextView tv = (TextView) view;
         try {
             SUBTITLE_VIEWS.put(tv, Boolean.TRUE);
             ensureFresh();
+            // 字体 / 字重 / 字号（副标题走 translation_scale）
+            applyFont(tv);
             Script.Output out = translationOutput(tv);
             boolean active = translationActive(out);
             // 自绘 LyricTextView 的副标题由 onDraw 里的 SRC_ATOP 染色，

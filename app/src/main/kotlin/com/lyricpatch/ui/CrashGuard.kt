@@ -107,7 +107,7 @@ class CrashGuardReceiver : BroadcastReceiver() {
             )
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle("SystemUI 崩溃了")
+                .setContentTitle("SystemUI 崩溃了!")
                 .setContentText("已自动关闭 LyricPatch 总开关，点开看崩溃日志")
                 .setStyle(
                     NotificationCompat.BigTextStyle()

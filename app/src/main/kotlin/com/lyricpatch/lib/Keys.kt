@@ -39,6 +39,11 @@ object ConfKeys {
     const val FONT_NAME = "font_name"
     const val FONT_STAMP = "font_stamp"
     const val FONT_WEIGHT = "font_weight"
+    
+    /** 字体大小缩放（百分比 50..200）：全部 / 歌词 / 翻译 */
+    const val ALL_SCALE = "all_scale"
+    const val FONT_SCALE = "font_scale"
+    const val TRANSLATION_SCALE = "translation_scale"
 
     /** 歌词动画：整行切换样式、时长、整句弹入、逐字高亮 */
     const val LYRIC_LINE_ANIM = "lyric_line_anim"
