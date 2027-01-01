@@ -263,9 +263,9 @@ public final class LyricStyle {
         sAppear = appear;
         sHighlight = highlight;
         sCustomAnims = customAnims;
-        sAllScale = clamp(Conf.getInt(ConfKeys.ALL_SCALE, 100), 50, 200);
-        sFontScale = clamp(Conf.getInt(ConfKeys.FONT_SCALE, 100), 50, 200);
-        sTrScale = clamp(Conf.getInt(ConfKeys.TRANSLATION_SCALE, 100), 50, 200);
+        sAllScale = (int) clamp(Conf.getInt(ConfKeys.ALL_SCALE, 100), 50, 200);
+        sFontScale = (int) clamp(Conf.getInt(ConfKeys.FONT_SCALE, 100), 50, 200);
+        sTrScale = (int) clamp(Conf.getInt(ConfKeys.TRANSLATION_SCALE, 100), 50, 200);
         sLoaded = true;
         try {
             List<TextView> views;
